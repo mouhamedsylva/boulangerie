@@ -1,0 +1,156 @@
+// Clôture de la journée : récapitulatif validé puis journée verrouillée.
+// donnees.clotures = [{ id: 'AAAA-MM-JJ', date, le (ISO), recap, note? }]
+import { calculerInventaire } from './inventaire'
+import { depensesPeriode, totalDepenses } from './depenses'
+import { estPayee, livraisonsPeriode, montantLivraison, quantiteLivraison } from './livraisons'
+import { farineDuJour } from './farine'
+import { bilanInvendus } from './invendus'
+import { formatDateFr } from './format'
+import { repasDuJour } from './repas'
+import { ACTIVITES, activiteComptage, avecPatisserie, vueActivite } from './activite'
+
+export const clotureDu = (donnees, date) => (donnees.clotures || []).find((c) => c.date === date) || null
+export const estCloture = (donnees, date) => clotureDu(donnees, date) !== null
+
+// Dernier comptage du jour pour chaque activité (caisses séparées)
+function derniersComptages(donnees, date) {
+  const parActivite = new Map()
+  for (const c of donnees.comptages || []) {
+    if (c.date !== date) continue
+    const a = activiteComptage(c)
+    const p = parActivite.get(a)
+    if (!p || c.le > p.le) parActivite.set(a, c)
+  }
+  return parActivite
+}
+
+// Chiffres d'une activité pour un jour (ventes, argent attendu et compté)
+export function chiffresActivite(donnees, date, activite) {
+  const vue = vueActivite(donnees, activite)
+  const { total: t } = calculerInventaire(vue, date, date)
+  const boutique = t.montantBrut - t.montantLivre - t.montantRevente
+  const attendu = boutique + t.montantRevente - t.repas
+  const c = derniersComptages(donnees, date).get(activite)
+  const compte = c ? c.montant : null
+  return {
+    id: activite,
+    libelle: ACTIVITES.find((a) => a.id === activite)?.libelle,
+    fabrique: t.fabrique,
+    vendu: t.vendu,
+    boutique,
+    ventes: t.montant,
+    attendu,
+    compte,
+    ecart: compte === null ? null : compte - attendu,
+  }
+}
+
+// Récapitulatif d'une journée (enregistré tel quel dans la clôture)
+export function recapJournee(donnees, date) {
+  const { lignes, total: t } = calculerInventaire(donnees, date, date)
+  const livrees = livraisonsPeriode(donnees, date, date).filter((l) => l.statut === 'livree')
+  const aLivrer = (donnees.livraisons || []).filter((l) => l.date === date && l.statut === 'a-livrer')
+  const derniers = [...derniersComptages(donnees, date).values()].sort((a, b) => b.le.localeCompare(a.le))
+  const depenses = depensesPeriode(donnees, date, date)
+  const farine = farineDuJour(donnees, date)
+  const invendus = bilanInvendus(donnees, date, date, lignes)
+  const boutique = t.montantBrut - t.montantLivre - t.montantRevente
+  const repas = repasDuJour(donnees, date)
+  // Argent attendu en caisse : ventes boutique + revente des invendus de la veille − repas du personnel
+  const attendu = boutique + t.montantRevente - t.repas
+  const compte = derniers.length ? derniers.reduce((s, c) => s + c.montant, 0) : null
+  const totalDep = totalDepenses(depenses)
+
+  const alertes = []
+  if (t.fabrique === 0) alertes.push('Aucune production saisie')
+  const depassements = lignes.filter((l) => l.restant < 0)
+  if (depassements.length) alertes.push(`Ventes supérieures au stock : ${depassements.map((l) => l.nom).join(', ')}`)
+  if (invendus.nonRenseigne > 0) alertes.push(`${invendus.nonRenseigne} pain${invendus.nonRenseigne > 1 ? 's' : ''} restant${invendus.nonRenseigne > 1 ? 's' : ''} sans destination (invendus)`)
+  if (invendus.renseigne > invendus.restant) alertes.push(`Invendus déclarés (${invendus.renseigne}) supérieurs au stock restant (${invendus.restant})`)
+  if (farine.kg == null) alertes.push('Farine utilisée non saisie')
+  if (farine.restant == null) alertes.push('Farine restante non saisie')
+  const sansComptage = avecPatisserie(donnees) ? ACTIVITES.filter((a) => !derniersComptages(donnees, date).has(a.id)).map((a) => a.libelle) : []
+  if (compte === null) alertes.push('Aucun comptage de caisse')
+  else if (sansComptage.length) alertes.push(`Caisse non comptée : ${sansComptage.join(', ')}`)
+  if (aLivrer.length) alertes.push(`${aLivrer.length} livraison${aLivrer.length > 1 ? 's' : ''} encore « à livrer »`)
+  const sansPrix = livrees.filter((l) => montantLivraison(l) === 0)
+  if (sansPrix.length) alertes.push(`${sansPrix.length} livraison${sansPrix.length > 1 ? 's' : ''} à 0 FCFA (prix manquant)`)
+
+  return {
+    date,
+    production: { fabrique: t.fabrique },
+    boutique: { vendu: t.vendu, montant: boutique },
+    livraisons: {
+      nombre: livrees.length,
+      pains: livrees.reduce((s, l) => s + quantiteLivraison(l), 0),
+      montant: t.montantLivre,
+      aLivrer: aLivrer.length,
+      nonPayees: livrees.filter((l) => !estPayee(l)).reduce((s, l) => s + montantLivraison(l), 0),
+    },
+    revente: { pains: t.revendu, montant: t.montantRevente },
+    repas: { petitDejeuner: repas.petitDejeuner ?? null, dejeuner: repas.dejeuner ?? null, total: t.repas },
+    ventes: t.montant,
+    invendus,
+    farine: { kg: farine.kg ?? null, restant: farine.restant ?? null },
+    caisse: { compte, le: derniers[0]?.le ?? null, attendu, ecart: compte === null ? null : compte - attendu },
+    depenses: { total: totalDep, nombre: depenses.length, lignes: depenses.map((d) => ({ article: d.article, montant: d.montant })) },
+    resultat: t.montant - totalDep,
+    // Boulangerie et Pâtisserie séparées (seulement s'il existe des produits de pâtisserie)
+    activites: avecPatisserie(donnees) ? ACTIVITES.map((a) => chiffresActivite(donnees, date, a.id)) : null,
+    produits: lignes
+      .filter((l) => l.fabrique || l.vendu || l.livre || l.revendu)
+      .map((l) => ({ nom: l.nom, fabrique: l.fabrique, vendu: l.vendu, livre: l.livre, restant: l.restant, montant: l.montant })),
+    alertes,
+  }
+}
+
+// ---------- Verrouillage ----------
+const egal = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
+const COLLECTIONS_DATEES = ['farine', 'comptages', 'invendus', 'ventes', 'depenses', 'repas']
+// Livraisons d'un jour clôturé : seul le règlement (paye + historique) reste modifiable
+const sansReglement = (l) => {
+  if (!l) return l
+  const reste = { ...l }
+  delete reste.paye
+  delete reste.historique
+  return reste
+}
+
+// Dates clôturées touchées par le passage de `avant` à `apres` (liste vide = autorisé)
+export function joursVerrouillesModifies(avant, apres) {
+  const fermes = new Set((avant.clotures || []).map((c) => c.date))
+  if (!fermes.size) return []
+  const touches = new Set()
+  const sa = avant.saisies || {}
+  const sb = apres.saisies || {}
+  if (sa !== sb) for (const d of fermes) if (!egal(sa[d], sb[d])) touches.add(d)
+
+  const comparer = (col, normaliser = (x) => x) => {
+    const a = avant[col] || []
+    const b = apres[col] || []
+    if (a === b) return
+    const parId = (l) => new Map(l.map((x) => [x.id, x]))
+    const ma = parId(a)
+    const mb = parId(b)
+    for (const id of new Set([...ma.keys(), ...mb.keys()])) {
+      const xa = ma.get(id)
+      const xb = mb.get(id)
+      const dates = [xa?.date, xb?.date].filter((d) => fermes.has(d))
+      if (dates.length && !egal(normaliser(xa), normaliser(xb))) dates.forEach((d) => touches.add(d))
+    }
+  }
+  COLLECTIONS_DATEES.forEach((col) => comparer(col))
+  comparer('livraisons', sansReglement)
+  return [...touches].sort()
+}
+
+export const messageVerrouillage = (dates) =>
+  `${dates.length > 1 ? 'Les journées' : 'La journée'} du ${dates.map(formatDateFr).join(', ')} ${dates.length > 1 ? 'sont clôturées' : 'est clôturée'} : modification refusée.\n\nPour corriger, rouvrez la journée dans « Saisie journalière ».`
+
+// Clôturer / rouvrir
+export function avecCloture(d, date, note) {
+  const c = { id: date, date, le: new Date().toISOString(), recap: recapJournee(d, date), note: note?.trim() || undefined }
+  if (!c.note) delete c.note
+  return { ...d, clotures: [...(d.clotures || []).filter((x) => x.date !== date), c].sort((a, b) => a.date.localeCompare(b.date)) }
+}
+export const sansCloture = (d, date) => ({ ...d, clotures: (d.clotures || []).filter((x) => x.date !== date) })

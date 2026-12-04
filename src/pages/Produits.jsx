@@ -1,0 +1,253 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { ImageOff, ImagePlus, PackageOpen, Pencil, Plus, Power, Search, ShoppingBasket, Sparkles } from 'lucide-react'
+import { aujourdhui, bornesPeriode, formatFCFA, formatNombre } from '../lib/format'
+import { calculerInventaire } from '../lib/inventaire'
+import { CATEGORIES, IMAGES_CATALOGUE, categorieProduit, redimensionnerImage } from '../lib/produits'
+import { nouvelId } from '../lib/store'
+import { ACTIVITES, activiteParCategorie, activiteProduit, libelleActivite } from '../lib/activite'
+import { EnTetePage, Modale, Vide } from '../components/ui'
+import VisuelProduit from '../components/VisuelProduit'
+
+const FILTRES = [
+  ['tous', 'Tous'],
+  ['actifs', 'Actifs'],
+  ['inactifs', 'Désactivés'],
+]
+
+// Catalogue : ajouter, modifier ou désactiver un produit
+export default function Produits({ donnees, setDonnees }) {
+  const [recherche, setRecherche] = useState('')
+  const [filtre, setFiltre] = useState('tous')
+  const [filtreActivite, setFiltreActivite] = useState('tout')
+  const [edition, setEdition] = useState(null) // null | { id?, nom, prix, categorie, image }
+  const [erreur, setErreur] = useState('')
+  const champFichier = useRef(null)
+
+  const ventesMois = useMemo(() => {
+    const { debut, fin } = bornesPeriode('mois', aujourdhui())
+    return new Map(calculerInventaire(donnees, debut, fin).lignes.map((l) => [l.id, l]))
+  }, [donnees])
+
+  const q = recherche.trim().toLowerCase()
+  const liste = donnees.produits
+    .filter((p) => filtreActivite === 'tout' || activiteProduit(p) === filtreActivite)
+    .filter((p) => (filtre === 'actifs' ? p.actif : filtre === 'inactifs' ? !p.actif : true))
+    .filter((p) => !q || p.nom.toLowerCase().includes(q) || categorieProduit(p).toLowerCase().includes(q))
+    .sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'))
+
+  const nbActifs = donnees.produits.filter((p) => p.actif).length
+
+  function ouvrir(p) {
+    setErreur('')
+    setEdition(
+      p
+        ? { id: p.id, nom: p.nom, prix: String(p.prix), categorie: categorieProduit(p), activite: activiteProduit(p), image: p.image }
+        : { nom: '', prix: '', categorie: 'Pain', activite: filtreActivite === 'patisserie' ? 'patisserie' : 'boulangerie', image: undefined },
+    )
+  }
+  const fermer = useCallback(() => setEdition(null), [])
+
+  async function importerPhoto(e) {
+    const fichier = e.target.files?.[0]
+    e.target.value = ''
+    if (!fichier) return
+    try {
+      const image = await redimensionnerImage(fichier)
+      setEdition((x) => ({ ...x, image }))
+      setErreur('')
+    } catch {
+      setErreur('Cette image ne peut pas être lue. Choisissez une photo JPG ou PNG.')
+    }
+  }
+
+  function enregistrer(e) {
+    e.preventDefault()
+    const nom = edition.nom.trim()
+    const prix = parseInt(edition.prix, 10)
+    if (!nom) return setErreur('Indiquez le nom du produit.')
+    if (!Number.isInteger(prix) || prix <= 0) return setErreur('Le prix doit être un nombre entier positif.')
+    if (donnees.produits.some((p) => p.id !== edition.id && p.nom.toLowerCase() === nom.toLowerCase())) {
+      return setErreur('Un produit porte déjà ce nom.')
+    }
+    const valeurs = { nom, prix, categorie: edition.categorie, activite: edition.activite, image: edition.image }
+    setDonnees((d) => ({
+      ...d,
+      produits: edition.id
+        ? d.produits.map((p) => (p.id === edition.id ? { ...p, ...valeurs } : p))
+        : [...d.produits, { id: nouvelId(), ...valeurs, actif: true }],
+    }))
+    fermer()
+  }
+
+  function basculerActif(id) {
+    setDonnees((d) => ({
+      ...d,
+      produits: d.produits.map((p) => (p.id === id ? { ...p, actif: !p.actif } : p)),
+    }))
+  }
+
+  // Aperçu de l'image dans le formulaire (même règle que la carte)
+  const apercu = edition && { nom: edition.nom || '?', image: edition.image }
+  const choixImage = edition?.image === undefined ? 'auto' : edition?.image === '' ? 'aucune' : edition?.image
+
+  return (
+    <>
+      <EnTetePage
+        titre="Produits"
+        sousTitre={`${nbActifs} produit${nbActifs > 1 ? 's' : ''} actif${nbActifs > 1 ? 's' : ''} sur ${donnees.produits.length}`}
+      >
+        <button className="btn btn-principal" onClick={() => ouvrir(null)}>
+          <Plus size={16} /> Nouveau produit
+        </button>
+      </EnTetePage>
+
+      <section className="carte barre-catalogue">
+        <label className="champ-recherche">
+          <Search size={18} aria-hidden="true" />
+          <input
+            placeholder="Rechercher un produit…"
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+            aria-label="Rechercher un produit"
+          />
+        </label>
+        <div className="segment" role="tablist" aria-label="Activité">
+          {[...ACTIVITES, { id: 'tout', libelle: 'Toutes' }].map((a) => (
+            <button key={a.id} role="tab" aria-selected={filtreActivite === a.id} onClick={() => setFiltreActivite(a.id)}>{a.libelle}</button>
+          ))}
+        </div>
+        <div className="segment" role="tablist">
+          {FILTRES.map(([v, l]) => (
+            <button key={v} role="tab" aria-selected={filtre === v} onClick={() => setFiltre(v)}>{l}</button>
+          ))}
+        </div>
+      </section>
+
+      {liste.length === 0 ? (
+        <section className="carte">
+          <Vide icone={PackageOpen} titre="Aucun produit" texte="Aucun produit ne correspond à votre recherche." />
+        </section>
+      ) : (
+        <div className="grille-catalogue">
+          {liste.map((p) => {
+            const v = ventesMois.get(p.id)
+            return (
+              <article key={p.id} className={`carte-produit${p.actif ? '' : ' inactive'}`}>
+                <div className="carte-produit-visuel">
+                  <VisuelProduit produit={p} />
+                  {!p.actif && <span className="etiquette-inactif">Désactivé</span>}
+                  <div className="carte-produit-actions">
+                    <button className="btn-icone" onClick={() => ouvrir(p)} title="Modifier" aria-label={`Modifier ${p.nom}`}>
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      className="btn-icone"
+                      onClick={() => basculerActif(p.id)}
+                      title={p.actif ? 'Désactiver' : 'Réactiver'}
+                      aria-label={`${p.actif ? 'Désactiver' : 'Réactiver'} ${p.nom}`}
+                    >
+                      <Power size={16} />
+                    </button>
+                  </div>
+                </div>
+                <div className="carte-produit-corps">
+                  <div className="carte-produit-titre">
+                    <h3>{p.nom}</h3>
+                    <span className="pastille-categorie">{libelleActivite(activiteProduit(p))} · {categorieProduit(p)}</span>
+                  </div>
+                  <strong className="carte-produit-prix">{formatFCFA(p.prix)}</strong>
+                  <p className="carte-produit-info">
+                    <ShoppingBasket size={14} aria-hidden="true" />
+                    {formatNombre(v?.sortis || 0)} vendus ce mois · {formatFCFA(v?.montant || 0)}
+                  </p>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+
+      <Modale
+        ouverte={!!edition}
+        titre={edition?.id ? 'Modifier le produit' : 'Nouveau produit'}
+        onFermer={fermer}
+        pied={
+          <>
+            <button className="btn btn-secondaire" onClick={fermer}>Annuler</button>
+            <button className="btn btn-principal" type="submit" form="form-produit">
+              {edition?.id ? 'Enregistrer' : 'Ajouter le produit'}
+            </button>
+          </>
+        }
+      >
+        {edition && (
+          <form id="form-produit" className="formulaire" onSubmit={enregistrer}>
+            <div className="choix-image">
+              <div className="choix-image-apercu"><VisuelProduit produit={apercu} /></div>
+              <div className="choix-image-options" role="group" aria-label="Image du produit">
+                <button type="button" className={`vignette${choixImage === 'auto' ? ' active' : ''}`} title="Automatique (selon le nom)"
+                  onClick={() => setEdition({ ...edition, image: undefined })}>
+                  <Sparkles size={18} /><span>Auto</span>
+                </button>
+                {IMAGES_CATALOGUE.map((i) => (
+                  <button type="button" key={i.src} className={`vignette${choixImage === i.src ? ' active' : ''}`} title={i.libelle}
+                    onClick={() => setEdition({ ...edition, image: i.src })}>
+                    <img src={i.src} alt={i.libelle} />
+                  </button>
+                ))}
+                {edition.image?.startsWith('data:') && (
+                  <button type="button" className="vignette active" title="Photo importée"><img src={edition.image} alt="Photo importée" /></button>
+                )}
+                <button type="button" className="vignette" title="Importer une photo" onClick={() => champFichier.current?.click()}>
+                  <ImagePlus size={18} /><span>Photo</span>
+                </button>
+                <button type="button" className={`vignette${choixImage === 'aucune' ? ' active' : ''}`} title="Sans image"
+                  onClick={() => setEdition({ ...edition, image: '' })}>
+                  <ImageOff size={18} /><span>Aucune</span>
+                </button>
+                <input ref={champFichier} type="file" accept="image/*" hidden onChange={importerPhoto} />
+              </div>
+            </div>
+            <label className="champ">
+              <span>Nom du produit</span>
+              <input autoFocus value={edition.nom} onChange={(e) => setEdition({ ...edition, nom: e.target.value })} placeholder="ex. Pain long" />
+            </label>
+            <div className="champs-2">
+              <label className="champ">
+                <span>Prix unitaire</span>
+                <div className="champ-suffixe">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    step="1"
+                    value={edition.prix}
+                    onChange={(e) => setEdition({ ...edition, prix: e.target.value })}
+                    placeholder="150"
+                  />
+                  <span>FCFA</span>
+                </div>
+              </label>
+              <label className="champ">
+                <span>Catégorie</span>
+                <select value={edition.categorie} onChange={(e) => setEdition({ ...edition, categorie: e.target.value, ...(edition.id ? {} : { activite: activiteParCategorie(e.target.value) }) })}>
+                  {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </label>
+              <label className="champ">
+                <span>Activité</span>
+                <select value={edition.activite} onChange={(e) => setEdition({ ...edition, activite: e.target.value })} aria-label="Activité">
+                  {ACTIVITES.map((a) => <option key={a.id} value={a.id}>{a.libelle}</option>)}
+                </select>
+              </label>
+            </div>
+            {edition.id && (
+              <p className="aide">Un changement de prix s’applique aux prochaines ventes uniquement : l’historique est conservé.</p>
+            )}
+            {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
+          </form>
+        )}
+      </Modale>
+    </>
+  )
+}

@@ -1,0 +1,624 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Ban, Banknote, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
+} from 'lucide-react'
+import { ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
+import {
+  STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes,
+} from '../lib/livraisons'
+import { nouvelId } from '../lib/store'
+import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
+
+const VUES = [
+  ['jour', 'Jour'],
+  ['a-livrer', 'À livrer'],
+  ['releves', 'Relevés du mois'],
+  ['toutes', 'Historique'],
+]
+
+function BadgesLivraison({ l, jour }) {
+  const s = STATUTS_LIVRAISON[l.statut]
+  return (
+    <div className="badges">
+      <Badge ton={enRetard(l, jour) ? 'danger' : s.ton}>{enRetard(l, jour) ? 'En retard' : s.libelle}</Badge>
+      {l.statut !== 'annulee' && (estPayee(l) ? <Badge ton="succes">Payée</Badge> : <Badge>Fin de mois</Badge>)}
+    </div>
+  )
+}
+
+// Livraisons de pains aux clients, avec bon numéroté et historique horodaté
+// Texte du relevé mensuel envoyé au client (WhatsApp)
+function texteReleve(nomBoulangerie, r, mois) {
+  return [
+    `*${nomBoulangerie}* : relevé des livraisons de ${formatMois(mois).toLowerCase()}`,
+    `Client : ${r.client}`,
+    '',
+    ...r.livraisons.map((l) => `• ${formatDateFr(l.date)} (${l.numero}) : ${resumeLignes(l)} = ${formatFCFA(montantLivraison(l))}${estPayee(l) ? ' (réglé)' : ''}`),
+    '',
+    `Total du mois : ${formatFCFA(r.montant)}`,
+    ...(r.regle > 0 ? [`Déjà réglé : ${formatFCFA(r.regle)}`] : []),
+    `*Montant à régler : ${formatFCFA(r.reste)}*`,
+    '',
+    'Merci pour votre confiance.',
+  ].join('\n')
+}
+
+export default function Livraisons({ donnees, setDonnees }) {
+  const jour = aujourdhui()
+  // Le tableau de bord peut demander d'ouvrir directement les relevés
+  const [vue, setVue] = useState(() => sessionStorage.getItem('livraisons-vue') || 'jour')
+  const [mois, setMois] = useState(() => sessionStorage.getItem('livraisons-mois') || jour.slice(0, 8) + '01')
+  const [releveCle, setReleveCle] = useState(null)
+  useEffect(() => {
+    sessionStorage.removeItem('livraisons-vue')
+    sessionStorage.removeItem('livraisons-mois')
+  }, [])
+  const [date, setDate] = useState(jour)
+  const [recherche, setRecherche] = useState('')
+  const [edition, setEdition] = useState(null)
+  const [detailId, setDetailId] = useState(null)
+  const [erreur, setErreur] = useState('')
+
+  const livraisons = useMemo(() => donnees.livraisons || [], [donnees.livraisons])
+  const produitsActifs = donnees.produits.filter((p) => p.actif).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
+  const clients = useMemo(() => clientsConnus(donnees), [donnees])
+
+  // Indicateurs du jour sélectionné
+  const duJour = livraisons.filter((l) => l.date === date && l.statut !== 'annulee')
+  const aLivrer = duJour.filter((l) => l.statut === 'a-livrer')
+  const livrees = duJour.filter((l) => l.statut === 'livree')
+  const impayees = livraisons.filter((l) => l.statut === 'livree' && !estPayee(l))
+  const resteAEncaisser = impayees.reduce((t, l) => t + montantLivraison(l), 0)
+  const clientsAEncaisser = new Set(impayees.map((l) => l.client.trim().toLowerCase())).size
+
+  // Relevés mensuels (paiement en fin de mois)
+  const estMoisCourant = mois.slice(0, 7) === jour.slice(0, 7)
+  const releves = useMemo(() => relevesMois(donnees, mois), [donnees, mois])
+  const q = recherche.trim().toLowerCase()
+  const relevesFiltres = releves.filter((r) => !q || r.cle.includes(q) || r.lieu.toLowerCase().includes(q))
+  const totalReleves = releves.reduce((t, r) => ({ montant: t.montant + r.montant, reste: t.reste + r.reste }), { montant: 0, reste: 0 })
+  const releve = releves.find((r) => r.cle === releveCle)
+
+  const liste = livraisons
+    .filter((l) => {
+      if (vue === 'jour') return l.date === date
+      if (vue === 'a-livrer') return l.statut === 'a-livrer'
+      return true
+    })
+    .filter((l) => {
+      const q = recherche.trim().toLowerCase()
+      return !q || l.client.toLowerCase().includes(q) || l.numero.toLowerCase().includes(q) || (l.lieu || '').toLowerCase().includes(q)
+    })
+    .sort((a, b) =>
+      vue === 'toutes'
+        ? b.date.localeCompare(a.date) || b.numero.localeCompare(a.numero)
+        : a.date.localeCompare(b.date) || (a.heure || '99').localeCompare(b.heure || '99') || a.numero.localeCompare(b.numero),
+    )
+
+  const detail = livraisons.find((l) => l.id === detailId)
+
+  function majLivraison(id, modif, action) {
+    setDonnees((d) => ({
+      ...d,
+      livraisons: (d.livraisons || []).map((l) =>
+        l.id === id ? { ...modif(l), historique: [...(l.historique || []), evenement(action)] } : l,
+      ),
+    }))
+  }
+
+  // ---------- Formulaire ----------
+  function ouvrir(l) {
+    setErreur('')
+    setEdition(
+      l
+        ? {
+            id: l.id, client: l.client, telephone: l.telephone || '', lieu: l.lieu || '', date: l.date, heure: l.heure || '',
+            livreur: l.livreur || '', note: l.note || '',
+            lignes: l.lignes.map((x) => ({ ...x, quantite: String(x.quantite), prix: String(x.prix) })),
+          }
+        : {
+            client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '',
+            lignes: produitsActifs[0]
+              ? [{ produitId: produitsActifs[0].id, nom: produitsActifs[0].nom, quantite: '', prix: String(produitsActifs[0].prix) }]
+              : [],
+          },
+    )
+  }
+  const fermer = useCallback(() => setEdition(null), [setEdition])
+
+  function changerClient(nom) {
+    const connu = clients.find((c) => c.client.toLowerCase() === nom.trim().toLowerCase())
+    setEdition((e) => ({
+      ...e,
+      client: nom,
+      telephone: connu && !e.telephone ? connu.telephone || '' : e.telephone,
+      lieu: connu && !e.lieu ? connu.lieu || '' : e.lieu,
+    }))
+  }
+
+  function changerLigne(i, champ, valeur) {
+    setEdition((e) => {
+      const lignes = e.lignes.map((x, j) => {
+        if (j !== i) return x
+        if (champ === 'produitId') {
+          const p = donnees.produits.find((pp) => pp.id === valeur)
+          return { ...x, produitId: valeur, nom: p.nom, prix: String(p.prix) }
+        }
+        return { ...x, [champ]: valeur }
+      })
+      return { ...e, lignes }
+    })
+  }
+
+  function ajouterLigne() {
+    const dejaPris = new Set(edition.lignes.map((x) => x.produitId))
+    const p = produitsActifs.find((pp) => !dejaPris.has(pp.id)) || produitsActifs[0]
+    if (!p) return
+    setEdition((e) => ({ ...e, lignes: [...e.lignes, { produitId: p.id, nom: p.nom, quantite: '', prix: String(p.prix) }] }))
+  }
+
+  const totalSaisi = edition
+    ? edition.lignes.reduce((t, x) => t + (parseInt(x.quantite, 10) || 0) * (parseInt(x.prix, 10) || 0), 0)
+    : 0
+
+  function enregistrer(e) {
+    e.preventDefault()
+    const client = edition.client.trim().replace(/\s+/g, ' ')
+    if (!client) return setErreur('Indiquez le nom du client.')
+    if (!edition.date) return setErreur('Indiquez la date de livraison.')
+    const lignes = edition.lignes
+      .map((x) => ({ produitId: x.produitId, nom: x.nom, quantite: parseInt(x.quantite, 10), prix: parseInt(x.prix, 10) }))
+      .filter((x) => x.quantite > 0)
+    if (lignes.length === 0) return setErreur('Ajoutez au moins un pain avec une quantité.')
+    if (lignes.some((x) => !Number.isInteger(x.prix) || x.prix < 0)) return setErreur('Chaque prix doit être un nombre entier (FCFA).')
+    const valeurs = {
+      client, telephone: edition.telephone.trim(), lieu: edition.lieu.trim(), date: edition.date, heure: edition.heure,
+      livreur: edition.livreur.trim(), note: edition.note.trim(), lignes,
+    }
+    if (edition.id) {
+      majLivraison(edition.id, (l) => ({ ...l, ...valeurs }), 'Livraison modifiée')
+    } else {
+      setDonnees((d) => ({
+        ...d,
+        livraisons: [
+          ...(d.livraisons || []),
+          {
+            id: nouvelId(), numero: numeroLivraison(d, valeurs.date), ...valeurs,
+            statut: 'a-livrer', paye: false, historique: [evenement('Livraison créée')],
+          },
+        ],
+      }))
+    }
+    fermer()
+  }
+
+  // ---------- Actions ----------
+  const marquerLivree = (l) =>
+    majLivraison(l.id, (x) => ({ ...x, statut: 'livree' }), `Livrée${l.livreur ? ` par ${l.livreur}` : ''}`)
+  const basculerPaiement = (l) =>
+    majLivraison(l.id, (x) => ({ ...x, paye: !x.paye }), l.paye ? 'Paiement annulé' : `Paiement reçu (${formatFCFA(montantLivraison(l))})`)
+  function encaisserReleve(r) {
+    if (!confirm(`Encaisser ${formatFCFA(r.reste)} de ${r.client} pour ${formatMois(mois).toLowerCase()} ?\nToutes ses livraisons du mois seront marquées payées.`)) return
+    const action = `Payée avec le relevé de ${formatMois(mois).toLowerCase()} (${formatFCFA(r.reste)})`
+    setDonnees((d) => ({
+      ...d,
+      livraisons: (d.livraisons || []).map((l) =>
+        estDansReleve(l, r.cle, mois) ? { ...l, paye: true, historique: [...(l.historique || []), evenement(action)] } : l,
+      ),
+    }))
+  }
+  function envoyerReleve(r) {
+    const texte = encodeURIComponent(texteReleve(donnees.parametres.nomBoulangerie, r, mois))
+    window.open(`https://wa.me/${numeroWhatsApp(r.telephone)}?text=${texte}`, '_blank', 'noopener')
+  }
+
+  function annuler(l) {
+    const motif = prompt(`Annuler la livraison ${l.numero} pour ${l.client} ?\nMotif (facultatif) :`, '')
+    if (motif === null) return
+    majLivraison(l.id, (x) => ({ ...x, statut: 'annulee' }), `Livraison annulée${motif.trim() ? ` : ${motif.trim()}` : ''}`)
+  }
+  function supprimer(l) {
+    if (!confirm(`Supprimer définitivement le bon ${l.numero} ? Son historique sera perdu.`)) return
+    setDonnees((d) => ({ ...d, livraisons: (d.livraisons || []).filter((x) => x.id !== l.id) }))
+    setDetailId(null)
+  }
+
+  return (
+    <>
+      <EnTetePage titre="Livraisons" sousTitre="Pains livrés aux clients, avec bon numéroté et historique">
+        <button className="btn btn-principal" onClick={() => ouvrir(null)} disabled={produitsActifs.length === 0}>
+          <Plus size={16} /> Nouvelle livraison
+        </button>
+      </EnTetePage>
+
+      <div className="grille-kpi">
+        <Kpi accent libelle="Livré ce jour" valeur={formatNombre(livrees.reduce((t, l) => t + montantLivraison(l), 0))} unite="FCFA" icone={Banknote}
+          detail={<span className="discret">{livrees.length} livraison{livrees.length > 1 ? 's' : ''} · {formatNombre(livrees.reduce((t, l) => t + quantiteLivraison(l), 0))} pains</span>} />
+        <Kpi libelle="À livrer ce jour" valeur={formatNombre(aLivrer.length)} icone={Truck}
+          detail={<span className="discret">{formatNombre(aLivrer.reduce((t, l) => t + quantiteLivraison(l), 0))} pains à livrer</span>} />
+        <Kpi libelle="Pains livrés ce jour" valeur={formatNombre(livrees.reduce((t, l) => t + quantiteLivraison(l), 0))} icone={PackageCheck}
+          detail={<span className="discret">{formatDateFr(date)}</span>} />
+        <Kpi libelle="Reste à encaisser" valeur={formatNombre(resteAEncaisser)} unite="FCFA" icone={HandCoins}
+          detail={<span className="discret">Paiement en fin de mois · {clientsAEncaisser} client{clientsAEncaisser > 1 ? 's' : ''}</span>} />
+      </div>
+
+      <section className="carte">
+        <div className="barre-outils">
+          <div className="segment" role="tablist">
+            {VUES.map(([v, lib]) => (
+              <button key={v} role="tab" aria-selected={vue === v} onClick={() => setVue(v)}>{lib}</button>
+            ))}
+          </div>
+          {vue === 'jour' && (
+            <div className="navigateur-date">
+              <button className="btn-icone" onClick={() => setDate(ajouterJours(date, -1))} aria-label="Jour précédent"><ChevronLeft size={18} /></button>
+              <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Date" />
+              <button className="btn-icone" onClick={() => setDate(ajouterJours(date, 1))} aria-label="Jour suivant"><ChevronRight size={18} /></button>
+            </div>
+          )}
+          {vue === 'releves' && (
+            <div className="navigateur-date">
+              <button className="btn-icone" onClick={() => setMois(ajouterMois(mois, -1))} aria-label="Mois précédent"><ChevronLeft size={18} /></button>
+              <span className="mois-courant">{formatMois(mois)}</span>
+              <button className="btn-icone" onClick={() => setMois(ajouterMois(mois, 1))} disabled={estMoisCourant} aria-label="Mois suivant"><ChevronRight size={18} /></button>
+            </div>
+          )}
+          <label className="champ-recherche">
+            <Search size={16} aria-hidden="true" />
+            <input placeholder={vue === 'releves' ? 'Client ou lieu…' : 'Client, lieu ou n° de bon…'} value={recherche} onChange={(e) => setRecherche(e.target.value)} aria-label="Rechercher" />
+          </label>
+        </div>
+
+        {vue === 'releves' ? (
+          relevesFiltres.length === 0 ? (
+            <Vide icone={FileText} titre="Aucun relevé" texte={`Aucune livraison effectuée en ${formatMois(mois).toLowerCase()}.`} />
+          ) : (
+            <div className="tableau-conteneur">
+              <table className="tableau tableau-produits tableau-livraisons">
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    <th className="num">Livraisons</th>
+                    <th className="num">Pains</th>
+                    <th className="num">Total du mois</th>
+                    <th className="num">Reste à régler</th>
+                    <th>Statut</th>
+                    <th className="col-actions"><span className="visuellement-cache">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {relevesFiltres.map((r) => (
+                    <tr key={r.cle}>
+                      <td className="col-produit">
+                        <div className="cellule-produit">
+                          <span className="avatar-produit" aria-hidden="true">{r.client.charAt(0).toUpperCase()}</span>
+                          <div>
+                            <span className="nom">{r.client}</span>
+                            <span className="sous-texte discret">{[r.lieu, r.telephone].filter(Boolean).join(' · ') || '—'}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="num" data-label="Livraisons">{formatNombre(r.livraisons.length)}</td>
+                      <td className="num" data-label="Pains">{formatNombre(r.pains)}</td>
+                      <td className="num" data-label="Total du mois">{formatFCFA(r.montant)}</td>
+                      <td className={`num fort${r.reste > 0 ? ' texte-danger' : ''}`} data-label="Reste à régler">{formatFCFA(r.reste)}</td>
+                      <td data-label="Statut"><Badge ton={STATUTS_RELEVE[r.statut].ton}>{STATUTS_RELEVE[r.statut].libelle}</Badge></td>
+                      <td className="col-actions">
+                        {r.reste > 0 && (
+                          <button className="btn btn-secondaire btn-compact" onClick={() => encaisserReleve(r)}>
+                            <HandCoins size={15} /> Encaisser
+                          </button>
+                        )}
+                        <button className="btn-icone" title="Voir le relevé" aria-label={`Relevé de ${r.client}`} onClick={() => setReleveCle(r.cle)}>
+                          <Eye size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total {formatMois(mois).toLowerCase()}</td>
+                    <td className="masque-mobile"></td>
+                    <td className="masque-mobile"></td>
+                    <td className="num" data-label="Total du mois">{formatFCFA(totalReleves.montant)}</td>
+                    <td className="num" data-label="Reste à régler">{formatFCFA(totalReleves.reste)}</td>
+                    <td className="masque-mobile"></td>
+                    <td className="masque-mobile"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )
+        ) : liste.length === 0 ? (
+          <Vide
+            icone={Truck}
+            titre="Aucune livraison"
+            texte={vue === 'jour' ? `Aucune livraison prévue le ${formatDateFr(date)}.` : 'Aucune livraison ne correspond à ce filtre.'}
+            action={vue === 'jour' && produitsActifs.length > 0 && (
+              <button className="btn btn-principal" onClick={() => ouvrir(null)}><Plus size={16} /> Nouvelle livraison</button>
+            )}
+          />
+        ) : (
+          <div className="tableau-conteneur">
+            <table className="tableau tableau-produits tableau-livraisons">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Bon</th>
+                  <th>Pains</th>
+                  <th className="num">Montant</th>
+                  <th>Statut</th>
+                  <th className="col-actions"><span className="visuellement-cache">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {liste.map((l) => (
+                  <tr key={l.id} className={l.statut === 'annulee' ? 'ligne-inactive' : enRetard(l, jour) ? 'ligne-alerte' : ''}>
+                    <td className="col-produit">
+                      <div className="cellule-produit">
+                        <span className="avatar-produit" aria-hidden="true">{l.client.charAt(0).toUpperCase()}</span>
+                        <div>
+                          <span className="nom">{l.client}</span>
+                          <span className="sous-texte discret">
+                            {[l.lieu, l.telephone].filter(Boolean).join(' · ') || '—'}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Bon">
+                      <span className="code">{l.numero}</span>
+                      <span className="sous-texte discret">
+                        {vue === 'jour' ? '' : `${formatDateFr(l.date)} `}{l.heure ? `à ${l.heure}` : vue === 'jour' ? 'heure libre' : ''}
+                      </span>
+                    </td>
+                    <td data-label="Pains">{resumeLignes(l)}</td>
+                    <td className={`num fort${montantLivraison(l) > 0 ? '' : ' texte-danger'}`} data-label="Montant">{montantLivraison(l) > 0 ? formatFCFA(montantLivraison(l)) : 'À encaisser'}</td>
+                    <td data-label="Statut"><BadgesLivraison l={l} jour={jour} /></td>
+                    <td className="col-actions">
+                      {l.statut === 'a-livrer' && (
+                        <button className="btn btn-secondaire btn-compact" onClick={() => marquerLivree(l)}>
+                          <PackageCheck size={15} /> Livrée
+                        </button>
+                      )}
+                      <button className="btn-icone" title="Détail et historique" aria-label={`Détail ${l.numero}`} onClick={() => setDetailId(l.id)}>
+                        <Eye size={16} />
+                      </button>
+                      {l.statut !== 'annulee' && (
+                        <button className="btn-icone" title="Modifier" aria-label={`Modifier ${l.numero}`} onClick={() => ouvrir(l)}>
+                          <Pencil size={16} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* ---------- Formulaire ---------- */}
+      <Modale
+        ouverte={!!edition}
+        large
+        titre={edition?.id ? 'Modifier la livraison' : 'Nouvelle livraison'}
+        onFermer={fermer}
+        pied={
+          <>
+            <span className="pied-info fort">Total : {formatFCFA(totalSaisi)}</span>
+            <button className="btn btn-secondaire" onClick={fermer}>Annuler</button>
+            <button className="btn btn-principal" type="submit" form="form-livraison">
+              {edition?.id ? 'Enregistrer' : 'Créer le bon de livraison'}
+            </button>
+          </>
+        }
+      >
+        {edition && (
+          <form id="form-livraison" className="formulaire" onSubmit={enregistrer}>
+            <div className="champs-3">
+              <label className="champ">
+                <span>Client</span>
+                <input autoFocus list="clients-connus" value={edition.client} onChange={(e) => changerClient(e.target.value)} placeholder="ex. Boutique Ndiaye" />
+                <datalist id="clients-connus">{clients.map((c) => <option key={c.client} value={c.client} />)}</datalist>
+              </label>
+              <label className="champ">
+                <span>Téléphone <em className="facultatif">facultatif</em></span>
+                <input type="tel" value={edition.telephone} onChange={(e) => setEdition({ ...edition, telephone: e.target.value })} placeholder="77 000 00 00" />
+              </label>
+              <label className="champ">
+                <span>Lieu de livraison <em className="facultatif">facultatif</em></span>
+                <input value={edition.lieu} onChange={(e) => setEdition({ ...edition, lieu: e.target.value })} placeholder="ex. Marché Tilène" />
+              </label>
+            </div>
+            <div className="champs-3">
+              <label className="champ">
+                <span>Date</span>
+                <input type="date" value={edition.date} onChange={(e) => setEdition({ ...edition, date: e.target.value })} />
+              </label>
+              <label className="champ">
+                <span>Heure prévue <em className="facultatif">facultatif</em></span>
+                <input type="time" value={edition.heure} onChange={(e) => setEdition({ ...edition, heure: e.target.value })} />
+              </label>
+              <label className="champ">
+                <span>Livreur <em className="facultatif">facultatif</em></span>
+                <input value={edition.livreur} onChange={(e) => setEdition({ ...edition, livreur: e.target.value })} placeholder="ex. Modou" />
+              </label>
+            </div>
+
+            <div className="champ">
+              <span>Pains livrés</span>
+              <div className="lignes-livraison">
+                <div className="ligne-livraison entete-lignes" aria-hidden="true">
+                  <span>Produit</span><span>Quantité</span><span>Prix unitaire</span><span>Sous-total</span><span></span>
+                </div>
+                {edition.lignes.map((x, i) => (
+                  <div className="ligne-livraison" key={i}>
+                    <select value={x.produitId} onChange={(e) => changerLigne(i, 'produitId', e.target.value)} aria-label="Produit">
+                      {donnees.produits.filter((p) => p.actif || p.id === x.produitId).map((p) => (
+                        <option key={p.id} value={p.id}>{p.nom}</option>
+                      ))}
+                    </select>
+                    <input type="number" inputMode="numeric" min="0" step="1" placeholder="0" value={x.quantite}
+                      onChange={(e) => changerLigne(i, 'quantite', e.target.value)} aria-label="Quantité" />
+                    <div className="champ-suffixe">
+                      <input type="number" inputMode="numeric" min="0" step="1" value={x.prix}
+                        onChange={(e) => changerLigne(i, 'prix', e.target.value)} aria-label="Prix unitaire" />
+                      <span>FCFA</span>
+                    </div>
+                    <span className="num fort">{formatFCFA((parseInt(x.quantite, 10) || 0) * (parseInt(x.prix, 10) || 0))}</span>
+                    <button type="button" className="btn-icone" aria-label="Retirer la ligne" disabled={edition.lignes.length === 1}
+                      onClick={() => setEdition((e) => ({ ...e, lignes: e.lignes.filter((_, j) => j !== i) }))}>
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div><button type="button" className="btn-lien" onClick={ajouterLigne}><Plus size={14} /> Ajouter un pain</button></div>
+            </div>
+
+            <label className="champ">
+              <span>Note <em className="facultatif">facultatif</em></span>
+              <input value={edition.note} onChange={(e) => setEdition({ ...edition, note: e.target.value })} placeholder="ex. Livrer avant 7 h, porte de derrière" />
+            </label>
+            <p className="aide">Le prix est modifiable pour un tarif client négocié. La livraison compte dans le chiffre d’affaires une fois marquée « Livrée » (elle ne touche pas le stock de la table de vente). Le client paie en fin de mois, depuis l’onglet « Relevés du mois ».</p>
+            {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
+          </form>
+        )}
+      </Modale>
+
+      {/* ---------- Relevé mensuel d'un client ---------- */}
+      <Modale
+        ouverte={!!releve}
+        large
+        titre={releve ? `Relevé de ${formatMois(mois).toLowerCase()} : ${releve.client}` : ''}
+        onFermer={() => setReleveCle(null)}
+        pied={releve && (
+          <>
+            <span className="pied-info fort">
+              {releve.reste > 0 ? `Reste à régler : ${formatFCFA(releve.reste)}` : 'Relevé entièrement réglé'}
+            </span>
+            <button className="btn btn-whatsapp" onClick={() => envoyerReleve(releve)}>
+              <MessageCircle size={16} /> Envoyer le relevé
+            </button>
+            {releve.reste > 0 && (
+              <button className="btn btn-principal" onClick={() => encaisserReleve(releve)}>
+                <HandCoins size={15} /> Encaisser {formatFCFA(releve.reste)}
+              </button>
+            )}
+          </>
+        )}
+      >
+        {releve && (
+          <div className="detail-livraison">
+            <div className="detail-entete">
+              <div>
+                <strong className="detail-client">{releve.client}</strong>
+                <div className="detail-infos">
+                  {releve.lieu && <span><MapPin size={14} /> {releve.lieu}</span>}
+                  {releve.telephone && <span><Phone size={14} /> {releve.telephone}</span>}
+                  <span><Truck size={14} /> {releve.livraisons.length} livraison{releve.livraisons.length > 1 ? 's' : ''} · {formatNombre(releve.pains)} pains</span>
+                </div>
+              </div>
+              <Badge ton={STATUTS_RELEVE[releve.statut].ton}>{STATUTS_RELEVE[releve.statut].libelle}</Badge>
+            </div>
+            <div className="tableau-conteneur">
+              <table className="tableau">
+                <thead>
+                  <tr><th>Date</th><th>Bon</th><th>Pains</th><th>Paiement</th><th className="num">Montant</th></tr>
+                </thead>
+                <tbody>
+                  {releve.livraisons.map((l) => (
+                    <tr key={l.id}>
+                      <td>{formatDateFr(l.date)}</td>
+                      <td className="code">{l.numero}</td>
+                      <td>{resumeLignes(l)}</td>
+                      <td>{estPayee(l) ? <Badge ton="succes">Payée</Badge> : <Badge>À régler</Badge>}</td>
+                      <td className="num fort">{formatFCFA(montantLivraison(l))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr><td>Total du mois</td><td></td><td></td><td></td><td className="num">{formatFCFA(releve.montant)}</td></tr>
+                </tfoot>
+              </table>
+            </div>
+            {!releve.telephone && <p className="aide">Aucun téléphone enregistré pour ce client : WhatsApp vous demandera de choisir le contact.</p>}
+          </div>
+        )}
+      </Modale>
+
+      {/* ---------- Détail et historique ---------- */}
+      <Modale
+        ouverte={!!detail}
+        titre={detail ? `Bon de livraison ${detail.numero}` : ''}
+        onFermer={() => setDetailId(null)}
+        large
+        pied={detail && (
+          <>
+            {detail.statut === 'annulee' ? (
+              <button className="btn btn-secondaire texte-danger" onClick={() => supprimer(detail)}><Trash2 size={15} /> Supprimer</button>
+            ) : (
+              <button className="btn btn-secondaire" onClick={() => annuler(detail)}><Ban size={15} /> Annuler la livraison</button>
+            )}
+            <span className="pied-info"></span>
+            {detail.statut === 'livree' && montantLivraison(detail) === 0 && (
+              <button className="btn btn-secondaire" onClick={() => basculerPaiement(detail)}>
+                <HandCoins size={15} /> {detail.paye ? 'Marquer non payée' : 'Payée à part'}
+              </button>
+            )}
+            {detail.statut === 'a-livrer' && (
+              <button className="btn btn-principal" onClick={() => marquerLivree(detail)}><PackageCheck size={15} /> Marquer livrée</button>
+            )}
+          </>
+        )}
+      >
+        {detail && (
+          <div className="detail-livraison">
+            <div className="detail-entete">
+              <div>
+                <strong className="detail-client">{detail.client}</strong>
+                <div className="detail-infos">
+                  {detail.lieu && <span><MapPin size={14} /> {detail.lieu}</span>}
+                  {detail.telephone && <span><Phone size={14} /> {detail.telephone}</span>}
+                  {detail.livreur && <span><User size={14} /> Livreur : {detail.livreur}</span>}
+                  <span><Clock size={14} /> {formatDateLongue(detail.date)}{detail.heure ? ` à ${detail.heure}` : ''}</span>
+                </div>
+              </div>
+              <BadgesLivraison l={detail} jour={jour} />
+            </div>
+
+            <table className="tableau">
+              <thead>
+                <tr><th>Produit</th><th className="num">Quantité</th><th className="num">Prix unitaire</th><th className="num">Sous-total</th></tr>
+              </thead>
+              <tbody>
+                {detail.lignes.map((x) => (
+                  <tr key={x.produitId}>
+                    <td className="nom">{x.nom}</td>
+                    <td className="num">{formatNombre(x.quantite)}</td>
+                    <td className="num">{formatFCFA(x.prix)}</td>
+                    <td className="num fort">{formatFCFA(x.quantite * x.prix)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr><td>Total</td><td className="num">{formatNombre(quantiteLivraison(detail))}</td><td></td><td className="num">{formatFCFA(montantLivraison(detail))}</td></tr>
+              </tfoot>
+            </table>
+            {detail.note && <p className="aide">Note : {detail.note}</p>}
+
+            <div>
+              <span className="doc-etiquette">Historique</span>
+              <ol className="historique">
+                {[...(detail.historique || [])].reverse().map((h, i) => (
+                  <li key={i}><span className="historique-date">{formatHorodatage(h.le)}</span> {h.action}</li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+      </Modale>
+    </>
+  )
+}

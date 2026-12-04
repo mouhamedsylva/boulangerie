@@ -1,0 +1,498 @@
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
+import { formatNombre, formatFCFA, formatDateFr, formatPourcent, libellePeriode, aujourdhui } from './format'
+import { estPayee, montantLivraison, resumeLignes } from './livraisons'
+import { titreActivite } from './activite'
+import { formatKg, libelleRestant } from './farine'
+import { RAPPEL_CALCUL, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from './document'
+
+// Palette du document (partagée avec les autres documents PDF)
+export const ENCRE = [28, 25, 23]
+export const TEXTE = [68, 64, 60]
+export const GRIS = [120, 113, 108]
+export const BORD = [228, 223, 216]
+export const FOND = [248, 246, 242]
+export const ACCENT = [180, 98, 32]
+export const DANGER = [180, 35, 24]
+export const BLEU = [37, 99, 235]
+export const BLEU_ENCRE = [30, 58, 138]
+export const BLEU_FOND = [239, 246, 255]
+
+export const M = 16 // marge
+
+// Libellé en petites capitales grises
+export function etiquette(doc, texte, x, y, options, couleur = GRIS) {
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.8)
+  doc.setTextColor(...couleur)
+  doc.text(texte.toUpperCase(), x, y, options)
+}
+
+
+// ---------- Éléments communs des documents ----------
+export function enTeteDocument(doc, { nomBoulangerie, adresse, telephone, titre, sousTitre }) {
+  const L = doc.internal.pageSize.getWidth()
+  doc.setFillColor(...ACCENT)
+  doc.rect(0, 0, L, 3, 'F')
+
+  doc.setFillColor(...ENCRE)
+  doc.roundedRect(M, 13, 17, 17, 3, 3, 'F')
+  doc.setFillColor(...ACCENT)
+  doc.rect(M + 4, 26.2, 9, 0.9, 'F')
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(11.5)
+  doc.setTextColor(255, 255, 255)
+  doc.text(initiales(nomBoulangerie), M + 8.5, 23.4, { align: 'center' })
+
+  doc.setFontSize(15)
+  doc.setTextColor(...ENCRE)
+  doc.text(nomBoulangerie, M + 22, 19.5)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8.5)
+  doc.setTextColor(...GRIS)
+  const coord = coordonnees({ adresse, telephone })
+  ;(coord.length ? coord : ['Boulangerie']).forEach((t, i) => doc.text(t, M + 22, 24.5 + i * 4))
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(20)
+  doc.setTextColor(...ENCRE)
+  doc.text(titre, L - M, 20.5, { align: 'right' })
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8.5)
+  doc.setTextColor(...GRIS)
+  doc.text(sousTitre, L - M, 26, { align: 'right' })
+
+  doc.setDrawColor(...BORD)
+  doc.setLineWidth(0.3)
+  doc.line(M, 36, L - M, 36)
+}
+
+export function signatures(doc, y) {
+  const L = doc.internal.pageSize.getWidth()
+  const W = L - 2 * M
+  const lS = (W - 8) / 2
+  ;[['Établi par', 'Nom, date et signature'], ['Visa du responsable', 'Nom, date et signature']].forEach(([titre, aide], i) => {
+    const sx = M + i * (lS + 8)
+    doc.setDrawColor(...BORD)
+    doc.setLineWidth(0.3)
+    doc.roundedRect(sx, y, lS, 26, 2, 2, 'S')
+    etiquette(doc, titre, sx + 5, y + 6.5)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...GRIS)
+    doc.text(aide, sx + 5, y + 22)
+    doc.setDrawColor(...BORD)
+    doc.line(sx + 5, y + 18, sx + lS - 5, y + 18)
+  })
+}
+
+export function piedDePage(doc, nomBoulangerie, libelle) {
+  const L = doc.internal.pageSize.getWidth()
+  const H = doc.internal.pageSize.getHeight()
+  const pages = doc.getNumberOfPages()
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i)
+    doc.setDrawColor(...BORD)
+    doc.setLineWidth(0.3)
+    doc.line(M, H - 15, L - M, H - 15)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...GRIS)
+    doc.text(`${nomBoulangerie}  ·  ${libelle}`, M, H - 10)
+    doc.text('Document généré automatiquement', L / 2, H - 10, { align: 'center' })
+    doc.text(`Page ${i} / ${pages}`, L - M, H - 10, { align: 'right' })
+  }
+}
+
+function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements = [], depenses = [], livraisons = [], caisse, farine, invendus, activite, parActivite }) {
+  const doc = new jsPDF({ format: 'a4', unit: 'mm' })
+  const L = doc.internal.pageSize.getWidth()
+  const H = doc.internal.pageSize.getHeight()
+  const W = L - 2 * M
+  const { lignes, total } = inventaire
+  const ref = reference(debut, fin)
+  const heure = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  doc.setProperties({ title: `Inventaire ${titreActivite(activite)} ${nomBoulangerie} - ${ref}`, author: nomBoulangerie })
+  doc.setLineHeightFactor(1.35)
+
+  enTeteDocument(doc, { nomBoulangerie, adresse, telephone, titre: 'INVENTAIRE', sousTitre: `${titreActivite(activite)}  ·  Réf. ${ref}` })
+
+  // ---------- Bandeau d'informations ----------
+  const jours = nbJours(debut, fin)
+  const infos = [
+    ['Période', capitaliser(libellePeriode(debut, fin))],
+    ['Durée', `${jours} jour${jours > 1 ? 's' : ''}`],
+    ['Produits', `${lignes.length} référence${lignes.length > 1 ? 's' : ''}`],
+    ['Généré le', `${formatDateFr(aujourdhui())} à ${heure}`],
+  ]
+  const largeursInfos = [0.4, 0.17, 0.18, 0.25].map((f) => f * W)
+  doc.setFillColor(...FOND)
+  doc.roundedRect(M, 41, W, 15, 2, 2, 'F')
+  let x = M + 5
+  infos.forEach(([lib, val], i) => {
+    etiquette(doc, lib, x, 46.3)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9.3)
+    doc.setTextColor(...ENCRE)
+    doc.text(val, x, 51.8)
+    x += largeursInfos[i]
+  })
+
+  // ---------- Indicateurs ----------
+  const kpis = indicateurs(total, caisse, debut === fin, farine, fin)
+  // Plus de 6 cartes : deux rangées (production, puis farine et caisse)
+  const rangees = kpis.length > 6 ? [kpis.slice(0, 4), kpis.slice(4)] : [kpis]
+  const decalage = (rangees.length - 1) * 26
+  rangees.forEach((rangee, r) => {
+    const n = rangee.length
+    const ecart = n > 4 ? 3 : 4
+    const lk = (W - ecart * (n - 1)) / n
+    const y = r * 26
+    rangee.forEach(([lib, val, sous, alerte, ton, unite], i) => {
+      const kx = M + i * (lk + ecart)
+      const bleu = ton === 'bleu'
+      if (bleu) {
+        // Total en caisse : carte bleue encadrée
+        doc.setFillColor(...BLEU_FOND)
+        doc.setDrawColor(...BLEU)
+        doc.setLineWidth(0.6)
+        doc.roundedRect(kx, 61 + y, lk, 22, 2, 2, 'FD')
+      } else {
+        doc.setDrawColor(...BORD)
+        doc.setLineWidth(0.3)
+        doc.roundedRect(kx, 61 + y, lk, 22, 2, 2, 'S')
+      }
+      etiquette(doc, lib, kx + 4, 67 + y, undefined, bleu ? BLEU : GRIS)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(n > 5 ? 12.5 : n > 4 ? 13.5 : 15)
+      doc.setTextColor(...(alerte ? DANGER : bleu ? BLEU_ENCRE : ENCRE))
+      doc.text(val, kx + 4, 75 + y)
+      if (unite) {
+        const lv = doc.getTextWidth(val)
+        doc.setFontSize(7)
+        doc.text(unite, kx + 5.2 + lv, 75 + y)
+      }
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7)
+      doc.setTextColor(...(bleu ? BLEU : GRIS))
+      doc.text(sous, kx + 4, 79.8 + y)
+    })
+  })
+
+  // ---------- Tableau ----------
+  etiquette(doc, 'Détail par produit', M, 92 + decalage)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7.2)
+  doc.text('Quantités en unités · montants en FCFA', L - M, 92 + decalage, { align: 'right' })
+
+  // Colonne « Livré » seulement s'il y a eu des livraisons sur la période
+  const avecLivre = total.livre > 0
+  const sansLivre = (cols) => (avecLivre ? cols : cols.filter((_, i) => i !== 6))
+  const iRestant = 5
+  const iMontant = avecLivre ? 8 : 7
+
+  autoTable(doc, {
+    startY: 95 + decalage,
+    margin: { left: M, right: M, top: 18, bottom: 24 },
+    head: [sansLivre(['N°', 'Produit', 'Prix unit.', 'Boutique', 'Vendu', 'Restant', 'Livré', 'Écoul.', 'Montant'])],
+    body: lignes.map((l, i) => sansLivre([
+      String(i + 1).padStart(2, '0'),
+      l.nom,
+      l.prix == null ? 'variable' : formatNombre(l.prix),
+      formatNombre(l.fabrique),
+      formatNombre(l.vendu),
+      formatNombre(l.restant),
+      formatNombre(l.livre),
+      formatPourcent(taux(l.vendu, l.fabrique)),
+      formatNombre(l.montant),
+    ])),
+    foot: [sansLivre([
+      '', 'Total',
+      '',
+      formatNombre(total.fabrique),
+      formatNombre(total.vendu),
+      formatNombre(total.restant),
+      formatNombre(total.livre),
+      formatPourcent(taux(total.vendu, total.fabrique)),
+      formatNombre(total.montantBrut),
+    ])],
+    showFoot: 'lastPage',
+    theme: 'plain',
+    styles: {
+      font: 'helvetica', fontSize: 8.6, textColor: TEXTE, valign: 'middle',
+      cellPadding: { top: 3.2, bottom: 3.2, left: 2.6, right: 2.6 },
+    },
+    headStyles: { fillColor: ENCRE, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.4 },
+    bodyStyles: { lineWidth: { bottom: 0.2 }, lineColor: BORD },
+    alternateRowStyles: { fillColor: [252, 251, 249] },
+    footStyles: { fillColor: [242, 238, 231], textColor: ENCRE, fontStyle: 'bold' },
+    columnStyles: {
+      0: { cellWidth: 10, textColor: GRIS },
+      1: { cellWidth: 'auto', textColor: ENCRE, fontStyle: 'bold' },
+      [iMontant]: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' },
+    },
+    didParseCell: (data) => {
+      if (data.column.index >= 2) data.cell.styles.halign = 'right'
+      if (data.section === 'head' && data.column.index === 0) data.cell.styles.textColor = [200, 195, 190]
+      // Stock négatif (vente supérieure au stock) en rouge
+      if (data.section === 'body' && data.column.index === iRestant && lignes[data.row.index]?.restant < 0) {
+        data.cell.styles.textColor = DANGER
+        data.cell.styles.fontStyle = 'bold'
+      }
+    },
+  })
+
+  // Filet continu au-dessus de la ligne Total
+  const tableau = doc.lastAutoTable
+  const hTotal = tableau.foot?.[0]?.height || 0
+  if (hTotal) {
+    doc.setDrawColor(...ENCRE)
+    doc.setLineWidth(0.5)
+    doc.line(M, tableau.finalY - hTotal, L - M, tableau.finalY - hTotal)
+  }
+
+  // ---------- Sections complémentaires (seulement si non vides) ----------
+  const sup = sectionsComplementaires(abonnements, depenses, livraisons)
+  let yCourant = tableau.finalY
+
+  function tableauAnnexe(titre, sousTitre, head, body, foot, colonnesNum, largeurs = {}) {
+    let yt = yCourant + 10
+    // Titre + en-tête + jusqu'à 3 lignes + total sur la même page (pas d'en-tête orphelin)
+    const besoin = 3 + 11 * (Math.min(body.length, 3) + 2)
+    if (yt + besoin > H - 24) {
+      doc.addPage()
+      yt = 20
+    }
+    etiquette(doc, titre, M, yt)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.text(sousTitre, L - M, yt, { align: 'right' })
+    autoTable(doc, {
+      startY: yt + 3,
+      margin: { left: M, right: M, top: 18, bottom: 24 },
+      head: [head],
+      body,
+      foot: [foot],
+      showFoot: 'lastPage',
+      theme: 'plain',
+      styles: {
+        font: 'helvetica', fontSize: 8.6, textColor: TEXTE, valign: 'middle',
+        cellPadding: { top: 2.8, bottom: 2.8, left: 2.6, right: 2.6 },
+      },
+      headStyles: { fillColor: [242, 238, 231], textColor: ENCRE, fontStyle: 'bold', fontSize: 7.4 },
+      bodyStyles: { lineWidth: { bottom: 0.2 }, lineColor: BORD },
+      footStyles: { fillColor: [242, 238, 231], textColor: ENCRE, fontStyle: 'bold' },
+      columnStyles: { 0: { textColor: ENCRE, fontStyle: 'bold' }, ...largeurs },
+      didParseCell: (data) => {
+        if (colonnesNum.includes(data.column.index)) data.cell.styles.halign = 'right'
+      },
+    })
+    yCourant = doc.lastAutoTable.finalY
+  }
+
+  if (sup.avecLivraisons) {
+    const avecDate = debut !== fin
+    const ligne = (l) => [
+      l.numero,
+      ...(avecDate ? [formatDateFr(l.date)] : []),
+      l.client,
+      resumeLignes(l),
+      estPayee(l) ? 'Payée' : 'Fin de mois',
+      montantLivraison(l) > 0 ? formatNombre(montantLivraison(l)) : 'À encaisser',
+    ]
+    const iMt = avecDate ? 5 : 4
+    tableauAnnexe(
+      'Livraisons de la période',
+      'Bons de livraison effectués, en FCFA',
+      ['Bon', ...(avecDate ? ['Date'] : []), 'Client', 'Pains livrés', 'Paiement', 'Montant'],
+      sup.livraisons.map(ligne),
+      [`Total (${sup.livraisons.length} livraison${sup.livraisons.length > 1 ? 's' : ''})`, ...(avecDate ? [''] : []), '', '', '', formatNombre(sup.totalLivraisons)],
+      [iMt],
+      { 0: { cellWidth: 34, textColor: ENCRE, fontStyle: 'bold' }, [iMt]: { cellWidth: 26, textColor: ENCRE, fontStyle: 'bold' }, [iMt - 1]: { cellWidth: 22 } },
+    )
+  }
+
+  if (invendus?.lignes.length) {
+    const t = invendus.total
+    tableauAnnexe(
+      'Invendus et pertes',
+      'Devenir des pains restants · pertes = jetés + donnés, en FCFA',
+      ['Produit', 'Jetés', 'Donnés', 'Revendus', 'Transformés', 'Pertes'],
+      invendus.lignes.map((l) => [l.nom, formatNombre(l.jete), formatNombre(l.donne), formatNombre(l.revendu), formatNombre(l.transforme), formatNombre(l.pertes)]),
+      ['Total', formatNombre(t.jete), formatNombre(t.donne), formatNombre(t.revendu), formatNombre(t.transforme), formatNombre(t.pertes)],
+      [1, 2, 3, 4, 5],
+      { 5: { cellWidth: 26, textColor: ENCRE, fontStyle: 'bold' } },
+    )
+  }
+
+  if (sup.avecAbonnements) {
+    tableauAnnexe(
+      'Abonnements en cours',
+      'Somme payée par abonnement, en FCFA',
+      ['Abonné', 'Durée', 'Période couverte', 'Somme'],
+      sup.abonnements.map((a) => [a.nom, a.duree, `${formatDateFr(a.debut)} au ${formatDateFr(a.dernierJour)}`, formatNombre(a.montant)]),
+      [`Total (${sup.abonnements.length} abonnement${sup.abonnements.length > 1 ? 's' : ''})`, '', '', formatNombre(sup.totalAbonnements)],
+      [3],
+      { 3: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },
+    )
+  }
+
+  if (sup.avecDepenses) {
+    const avecDate = debut !== fin
+    tableauAnnexe(
+      'Dépenses de la période',
+      'Achats et consommations, en FCFA',
+      avecDate ? ['Article', 'Date', 'Quantité', 'Somme'] : ['Article', 'Quantité', 'Somme'],
+      sup.depenses.map((d) =>
+        avecDate
+          ? [d.article, formatDateFr(d.date), d.quantite || '-', formatNombre(d.montant)]
+          : [d.article, d.quantite || '-', formatNombre(d.montant)],
+      ),
+      avecDate ? ['Total des dépenses', '', '', formatNombre(sup.totalDepenses)] : ['Total des dépenses', '', formatNombre(sup.totalDepenses)],
+      [avecDate ? 3 : 2],
+      { [avecDate ? 3 : 2]: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },
+    )
+  }
+
+  // ---------- Observations + total ----------
+  let y = yCourant + 9
+  const hauteurBas = 46 + 38 // bloc total/observations + signatures
+  if (y + hauteurBas > H - 24) {
+    doc.addPage()
+    y = 20
+  }
+
+  const lObs = W * 0.5
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  const texteObs = doc.splitTextToSize(`${observations(lignes)} ${RAPPEL_CALCUL}`, lObs - 10)
+  const resultat = total.montant - sup.totalDepenses
+  const recap = [
+    ...(parActivite || []).map((a) => [`Ventes ${a.libelle}`, formatFCFA(a.montant)]),
+    ['Pains vendus', formatNombre(total.vendu)],
+    ...(avecLivre ? [['Pains livrés', formatNombre(total.livre)]] : []),
+    ['Prix moyen', formatFCFA(taux(total.montantBrut, total.sortis))],
+    ...(total.repas > 0 ? [['Repas du personnel', `- ${formatFCFA(total.repas)}`, DANGER]] : []),
+    ...(sup.resteAEncaisser > 0 ? [['Livraisons à encaisser', formatFCFA(sup.resteAEncaisser), DANGER]] : []),
+    ...(sup.avecDepenses
+      ? [
+          [`Dépenses${parActivite ? ' communes' : ''} de la période`, formatFCFA(sup.totalDepenses)],
+          ['Résultat (ventes - dépenses)', `${resultat > 0 ? '+' : ''}${formatFCFA(resultat)}`, resultat < 0 ? DANGER : [21, 128, 61]],
+        ]
+      : []),
+  ]
+  const hObs = Math.max(30, 12 + texteObs.length * 4, recap.length * 6 + 22)
+  doc.setFillColor(...FOND)
+  doc.roundedRect(M, y, lObs, hObs, 2, 2, 'F')
+  etiquette(doc, 'Observations', M + 5, y + 6.5)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(...TEXTE)
+  doc.text(texteObs, M + 5, y + 12)
+
+  const xT = M + lObs + 8
+  const lT = L - M - xT
+  recap.forEach(([lib, val, couleur], i) => {
+    const ly = y + 4 + i * 6
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...GRIS)
+    doc.text(lib, xT, ly)
+    doc.setTextColor(...(couleur || ENCRE))
+    if (couleur) doc.setFont('helvetica', 'bold')
+    doc.text(val, L - M, ly, { align: 'right' })
+  })
+  const yBoite = y + hObs - 18
+  doc.setFillColor(...ENCRE)
+  doc.roundedRect(xT, yBoite, lT, 18, 2, 2, 'F')
+  doc.setFillColor(...ACCENT)
+  doc.rect(xT, yBoite + 3, 1.4, 12, 'F')
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7)
+  doc.setTextColor(200, 195, 190)
+  doc.text('TOTAL VENDU', xT + 6, yBoite + 7.3)
+  doc.setFontSize(15)
+  doc.setTextColor(255, 255, 255)
+  doc.text(formatFCFA(total.montant), xT + 6, yBoite + 14)
+
+  // ---------- Signatures + pied de page ----------
+  signatures(doc, y + hObs + 10)
+  piedDePage(doc, nomBoulangerie, `Inventaire ${ref}`)
+
+  return doc
+}
+
+export const nomFichierPDF = (activite) => `inventaire${activite === 'boulangerie' || activite === 'patisserie' ? `_${activite}` : ''}_${aujourdhui()}.pdf`
+
+export function telechargerPDF(params) {
+  construirePDF(params).save(nomFichierPDF(params.activite))
+}
+
+// Résumé texte de l'inventaire (mise en forme WhatsApp : *gras*)
+export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnements = [], depenses = [], livraisons = [], caisse, farine, invendus, activite, parActivite }) {
+  const sup = sectionsComplementaires(abonnements, depenses, livraisons)
+  const lignes = inventaire.lignes
+    .filter((l) => l.fabrique || l.sortis)
+    .map((l) => `• ${l.nom} : ${formatNombre(l.vendu)} vendus${l.livre ? ` + ${formatNombre(l.livre)} livrés` : ''} / ${formatNombre(l.fabrique)} · ${formatFCFA(l.montant)}`)
+  return [
+    `*Inventaire ${nomBoulangerie} · ${titreActivite(activite)}*`,
+    `Période : ${libellePeriode(debut, fin)}`,
+    '',
+    ...lignes,
+    '',
+    `Stock restant : ${formatNombre(inventaire.total.restant)}`,
+    ...(inventaire.total.repas > 0 ? [`Repas du personnel : - ${formatFCFA(inventaire.total.repas)}`] : []),
+    `*Total vendu${inventaire.total.repas > 0 ? ' (après repas)' : ''} : ${formatFCFA(inventaire.total.montant)}*`,
+    ...(parActivite || []).map((a) => `• ${a.libelle} : ${formatFCFA(a.montant)}`),
+    ...(farine?.jours ? [`Farine utilisée : ${formatKg(farine.kg)} kg`] : []),
+    ...(farine?.restant != null ? [`Farine ${libelleRestant(farine, fin).replace('Reste', 'restante')}`] : []),
+    ...(caisse?.jours ? [`Total en caisse : ${formatFCFA(caisse.montant)}`] : []),
+    ...(invendus?.lignes.length
+      ? [`Invendus : ${formatNombre(invendus.total.jete)} jetés, ${formatNombre(invendus.total.donne)} donnés, ${formatNombre(invendus.total.revendu)} revendus, ${formatNombre(invendus.total.transforme)} transformés · pertes ${formatFCFA(invendus.total.pertes)}`]
+      : []),
+    ...(sup.avecLivraisons
+      ? [
+          '',
+          `Livraisons : ${sup.livraisons.length} (${formatFCFA(sup.totalLivraisons)})`,
+          ...sup.livraisons.map((l) => `• ${l.client} : ${resumeLignes(l)}${estPayee(l) ? '' : ' (fin de mois)'}`),
+          ...(sup.resteAEncaisser > 0 ? [`Reste à encaisser : ${formatFCFA(sup.resteAEncaisser)}`] : []),
+        ]
+      : []),
+    ...(sup.avecAbonnements
+      ? ['', `Abonnements en cours : ${sup.abonnements.length} (${formatFCFA(sup.totalAbonnements)})`]
+      : []),
+    ...(sup.avecDepenses
+      ? [
+          `Dépenses : ${formatFCFA(sup.totalDepenses)}`,
+          `*Résultat : ${formatFCFA(inventaire.total.montant - sup.totalDepenses)}*`,
+        ]
+      : []),
+  ].join('\n')
+}
+
+// Partage du PDF : menu de partage natif (WhatsApp, etc.) si l'appareil
+// sait partager des fichiers ; sinon téléchargement + WhatsApp avec le résumé.
+// Renvoie 'partage', 'annule' ou 'repli'.
+export async function partagerPDF(params) {
+  const fichier = new File([construirePDF(params).output('blob')], nomFichierPDF(params.activite), { type: 'application/pdf' })
+  const texte = resumeTexte(params)
+
+  if (navigator.canShare?.({ files: [fichier] })) {
+    try {
+      await navigator.share({ files: [fichier], title: fichier.name, text: texte })
+      return 'partage'
+    } catch (e) {
+      if (e.name === 'AbortError') return 'annule'
+      // autre erreur : on passe au repli
+    }
+  }
+
+  const url = URL.createObjectURL(fichier)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fichier.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  window.open(`https://wa.me/?text=${encodeURIComponent(texte)}`, '_blank', 'noopener')
+  return 'repli'
+}

@@ -1,0 +1,84 @@
+:root {
+  /* Surfaces */
+  --fond: #f6f5f3;
+  --surface: #ffffff;
+  --surface-2: #faf8f5;
+  --bordure: #e8e4de;
+  --bordure-forte: #d6d0c7;
+  /* Texte */
+  --encre: #1c1917;
+  --texte: #44403c;
+  --discret: #78716c;
+  /* Marque */
+  --accent: #b46220;
+  --accent-fonce: #94501a;
+  --accent-doux: #fbf1e6;
+  --accent-rgb: 180, 98, 32;
+  --accent-clair: #d0843f;
+  --accent-vif: #e0974f;
+  --lateral: #1c1917;
+  --lateral-texte: #a8a29e;
+  /* États (réservés) */
+  --succes: #15803d; --succes-fond: #ecfdf3;
+  --avert: #a15c07;  --avert-fond: #fffaeb; --avert-bord: #f5d9a6;
+  --danger: #b42318; --danger-fond: #fef3f2;
+
+  --rayon: 10px;
+  --rayon-sm: 7px;
+  --ombre: 0 1px 2px rgba(28, 25, 23, .05);
+  --ombre-haute: 0 12px 32px -8px rgba(28, 25, 23, .25);
+
+  font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--texte);
+  background: var(--fond);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Thème Pâtisserie : appliqué quand l’activité Pâtisserie est choisie (App.jsx) */
+:root[data-theme='patisserie'] {
+  --fond: #f8f4f6;
+  --surface-2: #fcf8fa;
+  --bordure: #ecdfe5;
+  --bordure-forte: #dcc8d1;
+  --accent: #a3375f;
+  --accent-fonce: #852b4c;
+  --accent-doux: #fbedf2;
+  --accent-rgb: 163, 55, 95;
+  --accent-clair: #d0668f;
+  --accent-vif: #ec8fb4;
+  --lateral: #2b1621;
+  --lateral-texte: #bba5b0;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+h1, h2, h3 { margin: 0; color: var(--encre); letter-spacing: -0.01em; }
+p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+input, select {
+  width: 100%;
+  height: 40px;
+  padding: 0 .75rem;
+  border: 1px solid var(--bordure-forte);
+  border-radius: var(--rayon-sm);
+  background: var(--surface);
+  color: var(--encre);
+  transition: border-color .15s, box-shadow .15s;
+}
+select { cursor: pointer; }
+input:hover, select:hover { border-color: #b9b1a6; }
+input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .15); }
+input::placeholder { color: #a8a29e; }
+input[type='number']::-webkit-inner-spin-button { opacity: .4; }
+
+.visuellement-cache {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}

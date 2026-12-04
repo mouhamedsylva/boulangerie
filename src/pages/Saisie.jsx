@@ -1,0 +1,347 @@
+import { useState } from 'react'
+import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Truck, TriangleAlert, Wheat } from 'lucide-react'
+import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
+import { livresParProduit } from '../lib/livraisons'
+import VisuelProduit from '../components/VisuelProduit'
+import { avecFarine, farineDuJour, formatKg, libelleSacs } from '../lib/farine'
+import { Badge, EnTetePage, Kpi, Vide } from '../components/ui'
+import { estCloture } from '../lib/cloture'
+import { reventeParProduit } from '../lib/invendus'
+import CarteInvendus from '../components/Invendus'
+import ChampRepas from '../components/Repas'
+import { repasDuJour, totalRepas } from '../lib/repas'
+import ClotureJournee from '../components/ClotureJournee'
+import EtatCloture from '../components/EtatCloture'
+
+const CHAMPS = [
+  ['fabrique', 'Boutique'],
+  ['vendu', 'Vendu'],
+]
+
+// Une ligne de saisie en kilos (virgule acceptée)
+function LigneKg({ id, titre, description, valeur, aide, onValeur, verrouille }) {
+  const [texte, setTexte] = useState(valeur == null ? '' : formatKg(valeur).replace(/\s/g, ''))
+  const [invalide, setInvalide] = useState(false)
+
+  function changer(v) {
+    setTexte(v)
+    const propre = v.replace(/\s/g, '').replace(',', '.')
+    if (propre === '') {
+      setInvalide(false)
+      onValeur(undefined)
+      return
+    }
+    const ok = /^\d+(\.\d{0,2})?$/.test(propre)
+    setInvalide(!ok)
+    if (ok) onValeur(Math.round(Number(propre) * 100) / 100)
+  }
+
+  return (
+    <div className="ligne-farine">
+      <label htmlFor={id}>
+        <strong>{titre}</strong>
+        <span className="discret">{description}</span>
+      </label>
+      <div className="champ-suffixe">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          placeholder="0"
+          value={texte}
+          onChange={(e) => changer(e.target.value)}
+          disabled={verrouille}
+          aria-invalid={invalide || undefined}
+          className={invalide ? 'champ-invalide' : ''}
+        />
+        <span>kg</span>
+      </div>
+      <span className="discret champ-farine-aide">{invalide ? 'Nombre invalide (ex. : 37,5)' : aide}</span>
+    </div>
+  )
+}
+
+// Farine du jour : utilisée et restante en stock
+function ChampFarine({ donnees, setDonnees, date, verrouille }) {
+  const jour = farineDuJour(donnees, date)
+  const veille = farineDuJour(donnees, ajouterJours(date, -1))
+  const enregistrer = (champ) => (v) => setDonnees((d) => avecFarine(d, date, champ, v))
+  return (
+    <section className="carte champ-farine">
+      <span className="kpi-icone"><Wheat size={18} /></span>
+      <div className="champ-farine-lignes">
+        <LigneKg
+          id="farine-jour"
+          titre="Farine utilisée"
+          description="Kilos de farine utilisés dans la journée"
+          valeur={jour.kg}
+          aide={jour.kg != null ? libelleSacs(jour.kg) : 'Non saisie'}
+          onValeur={enregistrer('kg')}
+          verrouille={verrouille}
+        />
+        <LigneKg
+          id="farine-restante"
+          titre="Farine restante"
+          description="Kilos de farine qui restent en stock"
+          valeur={jour.restant}
+          aide={
+            jour.restant != null
+              ? libelleSacs(jour.restant)
+              : veille.restant != null
+                ? `Hier : ${formatKg(veille.restant)} kg restants`
+                : 'Non saisie'
+          }
+          onValeur={enregistrer('restant')}
+          verrouille={verrouille}
+        />
+      </div>
+    </section>
+  )
+}
+
+// Saisie quotidienne : fabriqué et vendu par produit
+export default function Saisie({ donnees, setDonnees, allerA }) {
+  const [date, setDate] = useState(aujourdhui())
+  const [recap, setRecap] = useState(false)
+  const verrouille = estCloture(donnees, date)
+  // Invendus de la veille revendus aujourd’hui (prix réduit)
+  const revente = reventeParProduit(donnees, date, date)
+  // Repas du personnel : retirés de la vente totale du jour
+  const repas = totalRepas(repasDuJour(donnees, date))
+  const estAujourdhui = date === aujourdhui()
+  const duJour = donnees.saisies[date] || {}
+  const veille = donnees.saisies[ajouterJours(date, -1)] || {}
+  // Livraisons effectuées ce jour : elles sortent aussi du stock
+  const livres = livresParProduit(donnees, date, date)
+  const avecLivraisons = livres.size > 0
+
+  // Produits actifs + produits désactivés ayant déjà une saisie ce jour-là
+  const produits = donnees.produits
+    .filter((p) => p.actif || duJour[p.id] || livres.has(p.id) || revente.has(p.id))
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
+
+  const lignes = produits.map((p) => {
+    const s = duJour[p.id] || { fabrique: 0, vendu: 0 }
+    const liv = livres.get(p.id) || { quantite: 0, montant: 0 }
+    // Les livraisons (commandées la veille) ne sortent pas du stock de la table de vente
+    const disponible = s.fabrique || 0
+    const prix = s.prixVente ?? p.prix
+    const rv = revente.get(p.id) || { quantite: 0, montant: 0 }
+    return {
+      p, s, disponible, prix, livre: liv.quantite, revendu: rv.quantite,
+      depassement: (s.vendu || 0) > disponible,
+      restant: disponible - (s.vendu || 0),
+      montant: (s.vendu || 0) * prix + liv.montant + rv.montant,
+      montantRevente: rv.montant,
+    }
+  })
+  const total = lignes.reduce(
+    (t, l) => ({
+      fabrique: t.fabrique + (l.s.fabrique || 0),
+      vendu: t.vendu + (l.s.vendu || 0),
+      livre: t.livre + l.livre,
+      restant: t.restant + l.restant,
+      montant: t.montant + l.montant,
+      revendu: t.revendu + l.revendu,
+      montantRevente: t.montantRevente + l.montantRevente,
+    }),
+    { fabrique: 0, vendu: 0, livre: 0, restant: 0, montant: 0, revendu: 0, montantRevente: 0 },
+  )
+  const alertes = lignes.filter((l) => l.depassement)
+  const peutReprendre = !verrouille && produits.some((p) => veille[p.id]?.fabrique > 0 && !(duJour[p.id]?.fabrique > 0))
+
+  function modifier(produit, champ, valeur) {
+    // Champ vidé = non saisi ; « 0 » tapé = zéro saisi (affiché comme tel)
+    const n = valeur === '' ? undefined : Math.max(0, parseInt(valeur, 10) || 0)
+    setDonnees((d) => {
+      const jour = { ...(d.saisies[date] || {}) }
+      const suivant = { ...(jour[produit.id] || {}), [champ]: n }
+      if (n === undefined) delete suivant[champ]
+      // Le prix est figé à la première vente : un changement de prix
+      // ultérieur ne modifie pas les ventes passées.
+      if (champ === 'vendu' && n > 0 && suivant.prixVente == null) suivant.prixVente = produit.prix
+      jour[produit.id] = suivant
+      return { ...d, saisies: { ...d.saisies, [date]: jour } }
+    })
+  }
+
+  function reprendreProductionVeille() {
+    setDonnees((d) => {
+      const jour = { ...(d.saisies[date] || {}) }
+      for (const p of produits) {
+        const qte = veille[p.id]?.fabrique
+        if (qte > 0 && !(jour[p.id]?.fabrique > 0)) {
+          jour[p.id] = { ...(jour[p.id] || {}), fabrique: qte }
+        }
+      }
+      return { ...d, saisies: { ...d.saisies, [date]: jour } }
+    })
+  }
+
+  return (
+    <>
+      <EnTetePage titre="Saisie journalière" sousTitre="Production et ventes — enregistrement automatique">
+        <div className="navigateur-date">
+          <button className="btn-icone" onClick={() => setDate(ajouterJours(date, -1))} disabled={date <= PREMIER_JOUR} aria-label="Jour précédent">
+            <ChevronLeft size={18} />
+          </button>
+          <input
+            type="date"
+            value={date}
+            min={PREMIER_JOUR}
+            max={aujourdhui()}
+            onChange={(e) => e.target.value && setDate(bornerJour(e.target.value))}
+            aria-label="Date de saisie"
+          />
+          <button
+            className="btn-icone"
+            onClick={() => setDate(ajouterJours(date, 1))}
+            disabled={estAujourdhui}
+            aria-label="Jour suivant"
+          >
+            <ChevronRight size={18} />
+          </button>
+          {!estAujourdhui && (
+            <button className="btn btn-secondaire" onClick={() => setDate(aujourdhui())}>Aujourd’hui</button>
+          )}
+        </div>
+        {!verrouille && (
+          <button className="btn btn-principal" onClick={() => setRecap(true)}>
+            <Lock size={15} /> Clôturer la journée
+          </button>
+        )}
+      </EnTetePage>
+
+      <div className="grille-kpi grille-kpi-compacte">
+        <Kpi libelle="Fabriqué" valeur={formatNombre(total.fabrique)} />
+        <Kpi libelle="Vendu" valeur={formatNombre(total.vendu)} detail={avecLivraisons && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
+        <Kpi libelle="Restant" valeur={formatNombre(total.restant)} />
+        <Kpi accent libelle="Chiffre d’affaires" valeur={formatNombre(total.montant - repas)} unite="FCFA"
+          detail={(total.revendu > 0 || repas > 0) && (
+            <span className="discret">
+              {total.revendu > 0 && `dont ${formatFCFA(total.montantRevente)} de revente (${formatNombre(total.revendu)} invendus d’hier)`}
+              {total.revendu > 0 && repas > 0 && ' · '}
+              {repas > 0 && `après ${formatFCFA(repas)} de repas du personnel`}
+            </span>
+          )} />
+      </div>
+
+      {recap && <ClotureJournee donnees={donnees} setDonnees={setDonnees} date={date} onFermer={() => setRecap(false)} allerA={allerA} />}
+
+      <EtatCloture key={`c-${date}`} donnees={donnees} setDonnees={setDonnees} date={date} onVoir={() => setRecap(true)} />
+
+      {donnees.activite !== 'patisserie' && <ChampFarine key={date} donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />}
+
+      {donnees.activite !== 'patisserie' && <ChampRepas donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />}
+
+      {alertes.length > 0 && (
+        <div className="alerte alerte-avertissement" role="alert">
+          <TriangleAlert size={18} />
+          <div>
+            <strong>Vente supérieure au stock disponible</strong>
+            <p>{alertes.map((l) => `${l.p.nom} (disponible : ${formatNombre(l.disponible)})`).join(' · ')}</p>
+          </div>
+        </div>
+      )}
+
+      <section className="carte">
+        <div className="carte-entete">
+          <div>
+            <h2>{formatDateLongue(date)}</h2>
+            <p>
+              {produits.length} produit{produits.length > 1 ? 's' : ''} en vente
+              {avecLivraisons && <> · <Truck size={13} className="icone-texte" /> {formatNombre(total.livre)} pains livrés aux clients (colonne « Livré », comptés à part du stock)</>}
+            </p>
+          </div>
+          {peutReprendre && (
+            <button className="btn btn-secondaire" onClick={reprendreProductionVeille}>
+              <Copy size={15} /> Reprendre la production de la veille
+            </button>
+          )}
+        </div>
+
+        {produits.length === 0 ? (
+          <Vide
+            icone={PackageOpen}
+            titre="Aucun produit actif"
+            texte="Ajoutez vos pains dans le catalogue pour commencer la saisie."
+            action={<button className="btn btn-principal" onClick={() => allerA('produits')}>Gérer les produits</button>}
+          />
+        ) : (
+          <div className="tableau-conteneur">
+            <table className="tableau tableau-saisie">
+              <thead>
+                <tr>
+                  <th>Produit</th>
+                  <th className="num">Prix unitaire</th>
+                  {CHAMPS.map(([, l]) => <th key={l} className="num col-saisie">{l}</th>)}
+                  <th className="num">Restant</th>
+                  {avecLivraisons && <th className="num">Livré</th>}
+                  <th className="num">Montant</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lignes.map(({ p, s, prix, livre, depassement, restant, montant }) => (
+                  <tr key={p.id} className={depassement ? 'ligne-alerte' : ''}>
+                    <td className="col-produit">
+                      <div className="cellule-produit">
+                        <VisuelProduit produit={p} className="miniature-produit" />
+                        <span className="nom">{p.nom}</span>
+                        {!p.actif && <Badge>Désactivé</Badge>}
+                      </div>
+                    </td>
+                    <td className="num" data-label="Prix unitaire">
+                      {formatFCFA(prix)}
+                      {s.prixVente != null && s.prixVente !== p.prix && <span className="sous-texte">prix du jour</span>}
+                    </td>
+                    {CHAMPS.map(([champ, libelle]) => (
+                      <td key={champ} className="num col-saisie" data-label={libelle}>
+                        <input
+                          className="champ-quantite"
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          step="1"
+                          placeholder="0"
+                          aria-label={`${libelle} — ${p.nom}`}
+                          value={duJour[p.id]?.[champ] ?? ''}
+                          disabled={verrouille}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => modifier(p, champ, e.target.value)}
+                        />
+                      </td>
+                    ))}
+                    <td className="num" data-label="Restant">
+                      {depassement ? (
+                        <Badge ton="avertissement" icone={TriangleAlert}>{formatNombre(restant)}</Badge>
+                      ) : (
+                        <span className={restant === 0 && s.fabrique ? 'discret' : ''}>{formatNombre(restant)}</span>
+                      )}
+                    </td>
+                    {avecLivraisons && (
+                      <td className="num" data-label="Livré">{livre ? formatNombre(livre) : <span className="discret">—</span>}</td>
+                    )}
+                    <td className="num fort" data-label="Montant">{formatFCFA(montant)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td className="num masque-mobile"></td>
+                  <td className="num" data-label="Boutique">{formatNombre(total.fabrique)}</td>
+                  <td className="num" data-label="Vendu">{formatNombre(total.vendu)}</td>
+                  <td className="num" data-label="Restant">{formatNombre(total.restant)}</td>
+                  {avecLivraisons && <td className="num" data-label="Livré">{formatNombre(total.livre)}</td>}
+                  <td className="num" data-label="Montant">{formatFCFA(total.montant)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <CarteInvendus donnees={donnees} setDonnees={setDonnees} date={date} lignes={lignes} verrouille={verrouille} />
+    </>
+  )
+}

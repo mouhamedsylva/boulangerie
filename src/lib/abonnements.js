@@ -1,0 +1,81 @@
+import { ajouterJours, ajouterMois, aujourdhui, ecartJours } from './format'
+
+// Un abonnement : { id, nom, montant, duree, unite, debut, fin, renouvellements, archive }
+// `fin` est exclusive : premier jour qui n'est plus couvert.
+// Jours restants = fin − aujourd'hui : le compteur diminue chaque jour.
+
+export const UNITES = [
+  ['jours', 'jour', 'jours'],
+  ['semaines', 'semaine', 'semaines'],
+  ['mois', 'mois', 'mois'],
+]
+
+export const SEUIL_BIENTOT = 3 // jours
+
+export function ajouterDuree(iso, duree, unite) {
+  if (unite === 'mois') return ajouterMois(iso, duree)
+  if (unite === 'semaines') return ajouterJours(iso, duree * 7)
+  return ajouterJours(iso, duree)
+}
+
+export function libelleDuree({ duree, unite }) {
+  const [, un, plusieurs] = UNITES.find(([u]) => u === unite) || UNITES[0]
+  return `${duree} ${duree > 1 ? plusieurs : un}`
+}
+
+export function etatAbonnement(a, jour = aujourdhui()) {
+  const total = Math.max(1, ecartJours(a.debut, a.fin))
+  const restants = Math.max(0, ecartJours(jour, a.fin))
+  const commence = jour >= a.debut
+  let statut = 'actif'
+  if (a.archive) statut = 'archive'
+  else if (restants === 0) statut = 'termine'
+  else if (!commence) statut = 'a-venir'
+  else if (restants <= SEUIL_BIENTOT) statut = 'bientot'
+  return {
+    statut,
+    joursRestants: commence ? restants : total,
+    total,
+    progression: commence ? Math.min(1, 1 - restants / total) : 0,
+    dernierJour: ajouterJours(a.fin, -1),
+    joursDepuisFin: restants === 0 ? ecartJours(a.fin, jour) : 0,
+  }
+}
+
+export const STATUTS = {
+  actif: { libelle: 'En cours', ton: 'succes' },
+  bientot: { libelle: 'Bientôt terminé', ton: 'avertissement' },
+  'a-venir': { libelle: 'À venir', ton: 'neutre' },
+  termine: { libelle: 'Terminé', ton: 'danger' },
+  archive: { libelle: 'Archivé', ton: 'neutre' },
+}
+
+// Renouvellement : la nouvelle période démarre à la fin de l'actuelle,
+// ou aujourd'hui si l'abonnement est déjà terminé.
+export function renouveler(a, jour = aujourdhui()) {
+  const termine = a.fin <= jour
+  const depart = termine ? jour : a.fin
+  return {
+    ...a,
+    debut: termine ? jour : a.debut,
+    fin: ajouterDuree(depart, a.duree, a.unite),
+    renouvellements: (a.renouvellements || 0) + 1,
+    archive: false,
+  }
+}
+
+// Abonnements actifs pendant la période [debut, fin] (dates incluses),
+// y compris ceux archivés depuis : ils couvraient bien ces jours-là.
+export function abonnementsPeriode(donnees, debut, fin) {
+  return (donnees.abonnements || [])
+    .filter((a) => a.debut <= fin && a.fin > debut)
+    .map((a) => ({
+      id: a.id,
+      nom: a.nom,
+      duree: libelleDuree(a),
+      debut: a.debut,
+      dernierJour: ajouterJours(a.fin, -1),
+      montant: a.montant,
+    }))
+    .sort((x, y) => x.nom.localeCompare(y.nom, 'fr'))
+}

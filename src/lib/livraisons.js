@@ -1,0 +1,145 @@
+// Livraisons de pains aux clients, avec traçabilité
+// Une livraison :
+// { id, numero, date, heure, client, telephone, lieu, livreur, note,
+//   lignes: [{ produitId, nom, quantite, prix }],   // nom et prix figés à la saisie
+//   statut: 'a-livrer' | 'livree' | 'annulee', paye: boolean,
+//   historique: [{ le: date-heure ISO, action }] }
+//
+// Seules les livraisons « livrée » sortent du stock et comptent dans le chiffre d'affaires.
+
+export const STATUTS_LIVRAISON = {
+  'a-livrer': { libelle: 'À livrer', ton: 'avertissement' },
+  livree: { libelle: 'Livrée', ton: 'succes' },
+  annulee: { libelle: 'Annulée', ton: 'neutre' },
+}
+
+export function montantLivraison(l) {
+  return l.lignes.reduce((t, x) => t + x.quantite * x.prix, 0)
+}
+
+// Une livraison dont le montant est indiqué est payée à la livraison (comptée directement) ;
+// sans montant (0 FCFA), elle reste à régler en fin de mois, ou marquée payée à la main.
+export function estPayee(l) {
+  return !!l.paye || montantLivraison(l) > 0
+}
+
+export function quantiteLivraison(l) {
+  return l.lignes.reduce((t, x) => t + x.quantite, 0)
+}
+
+export function evenement(action) {
+  return { le: new Date().toISOString(), action }
+}
+
+export function formatHorodatage(iso) {
+  const d = new Date(iso)
+  return `${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+}
+
+// Numéro de bon : LIV-AAAAMMJJ-001, séquence par jour
+export function numeroLivraison(donnees, date) {
+  const prefixe = `LIV-${date.replaceAll('-', '')}-`
+  const existants = (donnees.livraisons || [])
+    .filter((l) => l.numero?.startsWith(prefixe))
+    .map((l) => parseInt(l.numero.slice(prefixe.length), 10) || 0)
+  return prefixe + String(Math.max(0, ...existants) + 1).padStart(3, '0')
+}
+
+export function livraisonsPeriode(donnees, debut, fin, { inclureAnnulees = false } = {}) {
+  return (donnees.livraisons || [])
+    .filter((l) => l.date >= debut && l.date <= fin && (inclureAnnulees || l.statut !== 'annulee'))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.heure || '').localeCompare(b.heure || '') || a.numero.localeCompare(b.numero))
+}
+
+// Livraisons effectuées : quantités et montants par produit (pour l'inventaire)
+export function livresParProduit(donnees, debut, fin) {
+  const parProduit = new Map()
+  for (const l of livraisonsPeriode(donnees, debut, fin)) {
+    if (l.statut !== 'livree') continue
+    for (const x of l.lignes) {
+      const p = parProduit.get(x.produitId) || { quantite: 0, montant: 0 }
+      p.quantite += x.quantite
+      p.montant += x.quantite * x.prix
+      parProduit.set(x.produitId, p)
+    }
+  }
+  return parProduit
+}
+
+// Clients déjà livrés : pour pré-remplir téléphone et lieu
+export function clientsConnus(donnees) {
+  const clients = new Map()
+  for (const l of [...(donnees.livraisons || [])].sort((a, b) => a.date.localeCompare(b.date))) {
+    clients.set(l.client.toLowerCase(), { client: l.client, telephone: l.telephone, lieu: l.lieu })
+  }
+  return [...clients.values()].sort((a, b) => a.client.localeCompare(b.client, 'fr'))
+}
+
+export function enRetard(l, jour) {
+  return l.statut === 'a-livrer' && l.date < jour
+}
+
+export function resumeLignes(l) {
+  return l.lignes.map((x) => `${x.quantite} ${x.nom}`).join(', ')
+}
+
+// ---------- Paiement mensuel ----------
+// Les clients livrés paient à la fin du mois : un relevé par client et par mois
+// regroupe les livraisons effectuées (statut « livrée ») de ce mois.
+
+const cleClient = (nom) => nom.trim().toLowerCase()
+
+// mois : 'AAAA-MM-JJ' (n'importe quel jour du mois)
+export function relevesMois(donnees, mois) {
+  const prefixe = mois.slice(0, 7)
+  const parClient = new Map()
+  for (const l of donnees.livraisons || []) {
+    if (l.statut !== 'livree' || !l.date.startsWith(prefixe)) continue
+    const cle = cleClient(l.client)
+    const r = parClient.get(cle) || { cle, client: l.client, telephone: '', lieu: '', livraisons: [], pains: 0, montant: 0, regle: 0 }
+    r.livraisons.push(l)
+    r.pains += quantiteLivraison(l)
+    r.montant += montantLivraison(l)
+    if (estPayee(l)) r.regle += montantLivraison(l)
+    if (l.telephone) r.telephone = l.telephone
+    if (l.lieu) r.lieu = l.lieu
+    parClient.set(cle, r)
+  }
+  return [...parClient.values()]
+    .map((r) => ({
+      ...r,
+      livraisons: r.livraisons.sort((a, b) => a.date.localeCompare(b.date) || a.numero.localeCompare(b.numero)),
+      reste: r.montant - r.regle,
+      statut: r.regle === 0 ? 'a-encaisser' : r.regle === r.montant ? 'regle' : 'partiel',
+    }))
+    .sort((a, b) => b.reste - a.reste || a.client.localeCompare(b.client, 'fr'))
+}
+
+export const STATUTS_RELEVE = {
+  'a-encaisser': { libelle: 'À encaisser', ton: 'avertissement' },
+  partiel: { libelle: 'Partiellement réglé', ton: 'avertissement' },
+  regle: { libelle: 'Réglé', ton: 'succes' },
+}
+
+// Relevés non réglés des mois passés (avant le mois de « jour »)
+export function relevesEnAttente(donnees, jour) {
+  const moisCourant = jour.slice(0, 7)
+  const mois = new Set(
+    (donnees.livraisons || [])
+      .filter((l) => l.statut === 'livree' && !estPayee(l) && l.date.slice(0, 7) < moisCourant)
+      .map((l) => l.date.slice(0, 7) + '-01'),
+  )
+  return [...mois].sort().flatMap((m) => relevesMois(donnees, m).filter((r) => r.reste > 0).map((r) => ({ ...r, mois: m })))
+}
+
+// Livraisons concernées par l'encaissement d'un relevé
+export function estDansReleve(l, cle, mois) {
+  return l.statut === 'livree' && !estPayee(l) && cleClient(l.client) === cle && l.date.startsWith(mois.slice(0, 7))
+}
+
+// Numéro WhatsApp : 9 chiffres = numéro sénégalais, préfixe 221 ajouté
+export function numeroWhatsApp(tel) {
+  const chiffres = (tel || '').replace(/\D/g, '').replace(/^00/, '')
+  if (!chiffres) return ''
+  return chiffres.length === 9 ? '221' + chiffres : chiffres
+}

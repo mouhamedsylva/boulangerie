@@ -1,0 +1,623 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Banknote, CalendarClock, Wheat, Warehouse, Download, Wallet, Eye, MessageCircle, Package, PackageX, Paperclip, Percent, ShoppingBasket, TriangleAlert, Truck, X } from 'lucide-react'
+import { aujourdhui, bornesPeriode, formatDateFr, formatFCFA, formatNombre, formatPourcent, libellePeriode } from '../lib/format'
+import { RAPPEL_CALCUL, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from '../lib/document'
+import { calculerInventaire } from '../lib/inventaire'
+import { abonnementsPeriode } from '../lib/abonnements'
+import { depensesPeriode } from '../lib/depenses'
+import { estPayee, livraisonsPeriode, montantLivraison, resumeLignes } from '../lib/livraisons'
+import { EnTetePage, Kpi, Modale } from '../components/ui'
+import { heureTicket, totalEnCaisse } from '../lib/caisse'
+import { detailRestant, farinePeriode, formatKg, libelleSacs } from '../lib/farine'
+import { invendusParProduit } from '../lib/invendus'
+import { ACTIVITES, avecPatisserie, libelleActivite, titreActivite, vueActivite } from '../lib/activite'
+
+const PERIODES = [
+  ['jour', 'Jour'],
+  ['semaine', 'Semaine'],
+  ['mois', 'Mois'],
+  ['perso', 'Personnalisée'],
+]
+
+function TableauInventaire({ lignes, total, avecLivre }) {
+  return (
+    <table className="tableau tableau-inventaire">
+      <thead>
+        <tr>
+          <th>Produit</th>
+          <th className="num">Prix unitaire (FCFA)</th>
+          <th className="num">Boutique</th>
+          <th className="num">Vendu</th>
+          <th className="num">Restant</th>
+          {avecLivre && <th className="num">Livré</th>}
+          <th className="num">Montant (FCFA)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lignes.length === 0 && (
+          <tr><td colSpan="7" className="cellule-vide">Aucune donnée pour cette période.</td></tr>
+        )}
+        {lignes.map((l) => (
+          <tr key={l.id}>
+            <td className="nom">{l.nom}</td>
+            <td className="num">{l.prix == null ? 'variable' : formatNombre(l.prix)}</td>
+            <td className="num">{formatNombre(l.fabrique)}</td>
+            <td className="num">{formatNombre(l.vendu)}</td>
+            <td className={`num${l.restant < 0 ? ' texte-danger' : ''}`}>{formatNombre(l.restant)}</td>
+            {avecLivre && <td className="num">{formatNombre(l.livre)}</td>}
+            <td className="num fort">{formatNombre(l.montant)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Total</td>
+          <td></td>
+          <td className="num">{formatNombre(total.fabrique)}</td>
+          <td className="num">{formatNombre(total.vendu)}</td>
+          <td className="num">{formatNombre(total.restant)}</td>
+          {avecLivre && <td className="num">{formatNombre(total.livre)}</td>}
+          <td className="num">{formatNombre(total.montantBrut)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+// Livraisons effectuées sur la période (traçabilité par bon)
+function TableauLivraisons({ livraisons, total, avecDate, className = 'tableau' }) {
+  return (
+    <table className={className}>
+      <thead>
+        <tr>
+          <th>Bon</th>{avecDate && <th>Date</th>}<th>Client</th><th>Pains livrés</th><th>Paiement</th><th className="num">Montant (FCFA)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {livraisons.map((l) => (
+          <tr key={l.id}>
+            <td className="code">{l.numero}</td>
+            {avecDate && <td>{formatDateFr(l.date)}</td>}
+            <td className="nom fort">{l.client}</td>
+            <td>{resumeLignes(l)}</td>
+            <td className={estPayee(l) ? '' : 'discret'}>{estPayee(l) ? 'Payée' : 'Fin de mois'}</td>
+            {montantLivraison(l) > 0
+              ? <td className="num fort">{formatNombre(montantLivraison(l))}</td>
+              : <td className="num fort texte-danger">À encaisser</td>}
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Total ({livraisons.length} livraison{livraisons.length > 1 ? 's' : ''})</td>{avecDate && <td></td>}<td></td><td></td><td></td>
+          <td className="num">{formatNombre(total)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+// Abonnements en cours sur la période
+function TableauAbonnements({ abonnements, total, className = 'tableau' }) {
+  return (
+    <table className={className}>
+      <thead>
+        <tr>
+          <th>Abonné</th><th>Durée</th><th>Période couverte</th><th className="num">Somme (FCFA)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {abonnements.map((a) => (
+          <tr key={a.id}>
+            <td className="nom fort">{a.nom}</td>
+            <td>{a.duree}</td>
+            <td>{formatDateFr(a.debut)} → {formatDateFr(a.dernierJour)}</td>
+            <td className="num fort">{formatNombre(a.montant)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Total ({abonnements.length} abonnement{abonnements.length > 1 ? 's' : ''})</td><td></td><td></td>
+          <td className="num">{formatNombre(total)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+// Dépenses de la période (date affichée seulement si la période dépasse un jour)
+// Invendus et pertes de la période (devenir des pains restants)
+function TableauInvendus({ invendus, className = 'tableau' }) {
+  const t = invendus.total
+  return (
+    <table className={className}>
+      <thead>
+        <tr>
+          <th>Produit</th><th className="num">Jetés</th><th className="num">Donnés</th><th className="num">Revendus</th><th className="num">Transformés</th><th className="num">Pertes (FCFA)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {invendus.lignes.map((l) => (
+          <tr key={l.nom}>
+            <td className="nom fort">{l.nom}</td>
+            <td className="num">{formatNombre(l.jete)}</td>
+            <td className="num">{formatNombre(l.donne)}</td>
+            <td className="num">{formatNombre(l.revendu)}</td>
+            <td className="num">{formatNombre(l.transforme)}</td>
+            <td className="num fort">{formatNombre(l.pertes)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Total</td>
+          <td className="num">{formatNombre(t.jete)}</td>
+          <td className="num">{formatNombre(t.donne)}</td>
+          <td className="num">{formatNombre(t.revendu)}</td>
+          <td className="num">{formatNombre(t.transforme)}</td>
+          <td className="num">{formatNombre(t.pertes)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+function TableauDepenses({ depenses, total, avecDate, className = 'tableau' }) {
+  return (
+    <table className={className}>
+      <thead>
+        <tr>
+          <th>Article</th>{avecDate && <th>Date</th>}<th>Quantité</th><th className="num">Somme (FCFA)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {depenses.map((d) => (
+          <tr key={d.id}>
+            <td className="nom fort">{d.article}</td>
+            {avecDate && <td>{formatDateFr(d.date)}</td>}
+            <td>{d.quantite || '—'}</td>
+            <td className="num fort">{formatNombre(d.montant)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Total des dépenses</td>{avecDate && <td></td>}<td></td>
+          <td className="num">{formatNombre(total)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+// Aperçu fidèle du PDF (même structure que lib/pdf.js)
+function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements, depenses, livraisons, caisse, farine, invendus, activite, parActivite }) {
+  const { lignes, total } = inventaire
+  const sup = sectionsComplementaires(abonnements, depenses, livraisons)
+  const avecLivre = total.livre > 0
+  const jours = nbJours(debut, fin)
+  const coord = coordonnees({ adresse, telephone })
+  const kpis = indicateurs(total, caisse, debut === fin, farine, fin)
+  return (
+    <article className="doc">
+      <header className="doc-entete">
+        <div className="doc-identite">
+          <span className="doc-logo">{initiales(nomBoulangerie)}</span>
+          <div>
+            <strong>{nomBoulangerie}</strong>
+            {(coord.length ? coord : ['Boulangerie']).map((t) => <span key={t}>{t}</span>)}
+          </div>
+        </div>
+        <div className="doc-titre">
+          <strong>INVENTAIRE</strong>
+          <span>{titreActivite(activite)} · Réf. {reference(debut, fin)}</span>
+        </div>
+      </header>
+
+      <dl className="doc-infos">
+        <div><dt>Période</dt><dd>{capitaliser(libellePeriode(debut, fin))}</dd></div>
+        <div><dt>Durée</dt><dd>{jours} jour{jours > 1 ? 's' : ''}</dd></div>
+        <div><dt>Produits</dt><dd>{lignes.length} référence{lignes.length > 1 ? 's' : ''}</dd></div>
+        <div><dt>Généré le</dt><dd>{formatDateFr(aujourdhui())}</dd></div>
+      </dl>
+
+      <div className={`doc-kpis${kpis.length > 4 ? ` doc-kpis-${kpis.length}` : ''}`}>
+        {kpis.map(([lib, val, sous, alerte, ton, unite]) => (
+          <div key={lib} className={ton ? `doc-kpi-${ton}` : undefined}>
+            <span className="doc-etiquette">{lib}</span>
+            <strong className={alerte ? 'texte-danger' : ''}>{val}{unite && <em className="doc-kpi-unite"> {unite}</em>}</strong>
+            <small>{sous}</small>
+          </div>
+        ))}
+      </div>
+
+      <div className="doc-section"><span className="doc-etiquette">Détail par produit</span><small>Quantités en unités · montants en FCFA</small></div>
+      <table className="doc-tableau">
+        <thead>
+          <tr>
+            <th>N°</th><th>Produit</th><th className="num">Prix unit.</th><th className="num">Boutique</th><th className="num">Vendu</th>
+            <th className="num">Restant</th>
+            {avecLivre && <th className="num">Livré</th>}
+            <th className="num">Écoul.</th><th className="num">Montant</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.length === 0 && <tr><td colSpan="9" className="cellule-vide">Aucune donnée pour cette période.</td></tr>}
+          {lignes.map((l, i) => (
+            <tr key={l.id}>
+              <td className="doc-num">{String(i + 1).padStart(2, '0')}</td>
+              <td className="fort">{l.nom}</td>
+              <td className="num">{l.prix == null ? 'variable' : formatNombre(l.prix)}</td>
+              <td className="num">{formatNombre(l.fabrique)}</td>
+              <td className="num">{formatNombre(l.vendu)}</td>
+              <td className={`num${l.restant < 0 ? ' texte-danger fort' : ''}`}>{formatNombre(l.restant)}</td>
+              {avecLivre && <td className="num">{formatNombre(l.livre)}</td>}
+              <td className="num">{formatPourcent(taux(l.vendu, l.fabrique))}</td>
+              <td className="num fort">{formatNombre(l.montant)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td></td><td>Total</td><td></td>
+            <td className="num">{formatNombre(total.fabrique)}</td>
+            <td className="num">{formatNombre(total.vendu)}</td>
+            <td className="num">{formatNombre(total.restant)}</td>
+            {avecLivre && <td className="num">{formatNombre(total.livre)}</td>}
+            <td className="num">{formatPourcent(taux(total.vendu, total.fabrique))}</td>
+            <td className="num">{formatNombre(total.montantBrut)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      {sup.avecLivraisons && (
+        <>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Livraisons de la période</span><small>Bons de livraison effectués</small></div>
+          <TableauLivraisons livraisons={sup.livraisons} total={sup.totalLivraisons} avecDate={debut !== fin} className="doc-tableau" />
+        </>
+      )}
+
+      {invendus?.lignes.length > 0 && (
+        <>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Invendus et pertes</span><small>Devenir des pains restants · pertes = jetés + donnés</small></div>
+          <TableauInvendus invendus={invendus} className="doc-tableau" />
+        </>
+      )}
+
+      {sup.avecAbonnements && (
+        <>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Abonnements en cours</span><small>Somme payée par abonnement</small></div>
+          <TableauAbonnements abonnements={sup.abonnements} total={sup.totalAbonnements} className="doc-tableau" />
+        </>
+      )}
+
+      {sup.avecDepenses && (
+        <>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Dépenses de la période</span><small>Achats et consommations</small></div>
+          <TableauDepenses depenses={sup.depenses} total={sup.totalDepenses} avecDate={debut !== fin} className="doc-tableau" />
+        </>
+      )}
+
+      <div className="doc-bas">
+        <div className="doc-observations">
+          <span className="doc-etiquette">Observations</span>
+          <p>{observations(lignes)} {RAPPEL_CALCUL}</p>
+        </div>
+        <div className="doc-synthese">
+          {parActivite?.map((a) => <div key={a.libelle}><span>Ventes {a.libelle}</span><span>{formatFCFA(a.montant)}</span></div>)}
+          <div><span>Pains vendus</span><span>{formatNombre(total.vendu)}</span></div>
+          {avecLivre && <div><span>Pains livrés</span><span>{formatNombre(total.livre)}</span></div>}
+          <div><span>Prix moyen</span><span>{formatFCFA(taux(total.montantBrut, total.sortis))}</span></div>
+          {total.repas > 0 && <div><span>Repas du personnel</span><span className="texte-danger">− {formatFCFA(total.repas)}</span></div>}
+          {sup.resteAEncaisser > 0 && (
+            <div><span>Livraisons à encaisser</span><span className="texte-danger">{formatFCFA(sup.resteAEncaisser)}</span></div>
+          )}
+          {sup.avecDepenses && (
+            <>
+              <div><span>Dépenses{parActivite ? ' communes' : ''} de la période</span><span>{formatFCFA(sup.totalDepenses)}</span></div>
+              <div>
+                <span>Résultat (ventes − dépenses)</span>
+                <span className={total.montant - sup.totalDepenses < 0 ? 'texte-danger' : 'texte-succes'}>
+                  {total.montant - sup.totalDepenses > 0 ? '+' : ''}{formatFCFA(total.montant - sup.totalDepenses)}
+                </span>
+              </div>
+            </>
+          )}
+          <div className="doc-total">
+            <span className="doc-etiquette">Total vendu</span>
+            <strong>{formatFCFA(total.montant)}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="doc-signatures">
+        {['Établi par', 'Visa du responsable'].map((t) => (
+          <div key={t}><span className="doc-etiquette">{t}</span><small>Nom, date et signature</small></div>
+        ))}
+      </div>
+
+      <footer className="doc-pied">
+        <span>{nomBoulangerie} · Inventaire {reference(debut, fin)}</span>
+        <span>Document généré automatiquement</span>
+        <span>Page 1 / 1</span>
+      </footer>
+    </article>
+  )
+}
+
+// Inventaire par période + aperçu et export PDF
+export default function Inventaire({ donnees }) {
+  const [type, setType] = useState('jour')
+  const [ref, setRef] = useState(aujourdhui())
+  const [debutPerso, setDebutPerso] = useState(aujourdhui())
+  const [finPerso, setFinPerso] = useState(aujourdhui())
+  const [apercu, setApercu] = useState(false)
+  const [generation, setGeneration] = useState(false)
+
+  const { debut, fin } = bornesPeriode(type, ref, debutPerso, finPerso)
+  const inventaire = useMemo(() => calculerInventaire(donnees, debut, fin), [donnees, debut, fin])
+  const caisse = totalEnCaisse(donnees, debut, fin)
+  const farine = farinePeriode(donnees, debut, fin)
+  const invendus = useMemo(() => invendusParProduit(donnees, debut, fin), [donnees, debut, fin])
+  const { lignes, total } = inventaire
+  const abonnements = useMemo(() => abonnementsPeriode(donnees, debut, fin), [donnees, debut, fin])
+  const depenses = useMemo(
+    () => depensesPeriode(donnees, debut, fin).sort((a, b) => a.date.localeCompare(b.date)),
+    [donnees, debut, fin],
+  )
+  const livraisons = useMemo(
+    () => livraisonsPeriode(donnees, debut, fin).filter((l) => l.statut === 'livree'),
+    [donnees, debut, fin],
+  )
+  const sup = sectionsComplementaires(abonnements, depenses, livraisons)
+  const avecLivre = total.livre > 0
+  const nom = donnees.parametres.nomBoulangerie
+  // Vue « Tout » : sous-totaux de la boulangerie et de la pâtisserie
+  const parActivite = useMemo(() => {
+    const complet = donnees.complet || donnees
+    if (donnees.activite !== 'tout' || !avecPatisserie(complet)) return null
+    return ACTIVITES.map((a) => ({ libelle: a.libelle, montant: calculerInventaire(vueActivite(complet, a.id), debut, fin).total.montant }))
+  }, [donnees, debut, fin])
+  const fermer = useCallback(() => setApercu(false), [])
+  const [aideWhatsApp, setAideWhatsApp] = useState(false)
+  const [erreurPDF, setErreurPDF] = useState(false)
+
+  // Préchargement du module PDF : le partage doit suivre le clic sans délai
+  // (sinon certains navigateurs, dont Safari sur iPhone, refusent le partage).
+  useEffect(() => {
+    import('../lib/pdf').catch(() => {})
+  }, [])
+
+  const params = {
+    nomBoulangerie: nom,
+    adresse: donnees.parametres.adresse,
+    telephone: donnees.parametres.telephone,
+    debut,
+    fin,
+    inventaire,
+    abonnements,
+    depenses,
+    livraisons,
+    caisse,
+    farine,
+    invendus,
+    activite: donnees.activite,
+    parActivite,
+  }
+
+  async function avecPDF(action) {
+    setGeneration(true)
+    setErreurPDF(false)
+    try {
+      await action(await import('../lib/pdf'))
+    } catch (e) {
+      console.error('Génération du PDF impossible', e)
+      setErreurPDF(true)
+    } finally {
+      setGeneration(false)
+    }
+  }
+
+  const telecharger = () => avecPDF(({ telechargerPDF }) => telechargerPDF(params))
+
+  const envoyerWhatsApp = () =>
+    avecPDF(async ({ partagerPDF }) => {
+      const resultat = await partagerPDF(params)
+      setAideWhatsApp(resultat === 'repli')
+    })
+
+  const boutonWhatsApp = (
+    <button className="btn btn-whatsapp" onClick={envoyerWhatsApp} disabled={generation}>
+      <MessageCircle size={16} /> Envoyer sur WhatsApp
+    </button>
+  )
+
+  return (
+    <>
+      <EnTetePage titre={donnees.activite === 'tout' ? 'Inventaire général' : `Inventaire ${libelleActivite(donnees.activite)}`} sousTitre={`Période : ${libellePeriode(debut, fin)}`}>
+        <button className="btn btn-secondaire" onClick={() => setApercu(true)}>
+          <Eye size={16} /> Aperçu
+        </button>
+        <button className="btn btn-secondaire" onClick={telecharger} disabled={generation}>
+          <Download size={16} /> Télécharger le PDF
+        </button>
+        {boutonWhatsApp}
+      </EnTetePage>
+
+      {erreurPDF && (
+        <div className="alerte alerte-danger" role="alert">
+          <TriangleAlert size={18} />
+          <div>
+            <strong>Le PDF n’a pas pu être généré</strong>
+            <p>Rechargez la page (Ctrl + F5 sur ordinateur) puis réessayez.</p>
+          </div>
+        </div>
+      )}
+
+      {aideWhatsApp && (
+        <div className="alerte alerte-info" role="status">
+          <Paperclip size={18} />
+          <div>
+            <strong>PDF téléchargé, WhatsApp ouvert avec le résumé</strong>
+            <p>Choisissez le contact, puis joignez le fichier {`inventaire_${aujourdhui()}.pdf`} avec le trombone (📎 → Document).</p>
+          </div>
+          <button className="btn-icone" onClick={() => setAideWhatsApp(false)} aria-label="Fermer"><X size={16} /></button>
+        </div>
+      )}
+
+      <section className="carte barre-periode">
+        <div className="segment" role="tablist" aria-label="Période">
+          {PERIODES.map(([v, l]) => (
+            <button key={v} role="tab" aria-selected={type === v} onClick={() => setType(v)}>{l}</button>
+          ))}
+        </div>
+        {type === 'perso' ? (
+          <div className="plage-dates">
+            <label className="champ-en-ligne">Du <input type="date" value={debutPerso} onChange={(e) => e.target.value && setDebutPerso(e.target.value)} /></label>
+            <label className="champ-en-ligne">Au <input type="date" value={finPerso} onChange={(e) => e.target.value && setFinPerso(e.target.value)} /></label>
+          </div>
+        ) : (
+          <label className="champ-en-ligne">
+            {type === 'jour' ? 'Jour' : type === 'semaine' ? 'Semaine du' : 'Mois de'}
+            <input type="date" value={ref} onChange={(e) => e.target.value && setRef(e.target.value)} />
+          </label>
+        )}
+      </section>
+
+      <div className="grille-kpi grille-kpi-7">
+        <Kpi accent libelle="Total vendu" valeur={formatNombre(total.montant)} unite="FCFA" icone={Banknote}
+          detail={total.repas > 0 && <span className="discret">Après {formatFCFA(total.repas)} de repas du personnel</span>} />
+        <Kpi libelle="Pains vendus" valeur={formatNombre(total.vendu)} unite={`/ ${formatNombre(total.fabrique)}`} icone={ShoppingBasket}
+          detail={avecLivre && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
+        <Kpi libelle="Stock restant" valeur={formatNombre(total.restant)} unite="pains" icone={Package} />
+        <Kpi libelle="Écoulement" valeur={formatPourcent(total.fabrique ? total.vendu / total.fabrique : 0)} icone={Percent} />
+        <Kpi libelle="Farine utilisée" valeur={farine.jours ? formatKg(farine.kg) : '-'} unite={farine.jours ? 'kg' : undefined} icone={Wheat}
+          detail={
+            <span className="discret">
+              {!farine.jours ? 'Non saisie (Saisie journalière)' : debut === fin ? libelleSacs(farine.kg) : `Sur ${farine.jours} jour${farine.jours > 1 ? 's' : ''}`}
+            </span>
+          } />
+        <Kpi libelle="Farine restante" valeur={farine.restant != null ? formatKg(farine.restant) : '-'} unite={farine.restant != null ? 'kg' : undefined} icone={Warehouse}
+          detail={<span className="discret">{farine.restant == null ? 'Non saisie (Saisie journalière)' : `${detailRestant(farine, fin)} · en stock`}</span>} />
+        <Kpi ton="bleu" libelle="Total en caisse" valeur={caisse.jours ? formatNombre(caisse.montant) : '-'} unite={caisse.jours ? 'FCFA' : undefined} icone={Wallet}
+          detail={<span className="discret">{!caisse.jours ? 'Aucun comptage sur la période' : debut === fin ? `Compté à ${heureTicket(caisse.dernier.le)}` : `Dernier comptage de ${caisse.jours} jour${caisse.jours > 1 ? 's' : ''}`}</span>} />
+      </div>
+
+      <section className="carte">
+        <div className="carte-entete">
+          <div>
+            <h2>Détail par produit</h2>
+            <p>
+              {avecLivre
+                ? 'Stock restant = boutique − vendu (table de vente) · Livré = commandes clients, à part · Montant = ventes + livraisons'
+                : 'Stock restant = boutique − vendu · Montant = vendu × prix au moment de la vente'}
+            </p>
+          </div>
+        </div>
+        <div className="tableau-conteneur">
+          <TableauInventaire lignes={lignes} total={total} avecLivre={avecLivre} />
+        </div>
+      </section>
+
+      {sup.avecLivraisons && (
+        <section className="carte">
+          <div className="carte-entete">
+            <div className="titre-icone">
+              <span className="kpi-icone"><Truck size={18} /></span>
+              <div>
+                <h2>Livraisons de la période</h2>
+                <p>
+                  {livraisons.length} livraison{livraisons.length > 1 ? 's' : ''} effectuée{livraisons.length > 1 ? 's' : ''} · total {formatFCFA(sup.totalLivraisons)}
+                  {sup.resteAEncaisser > 0 && <> · <strong className="texte-danger">{formatFCFA(sup.resteAEncaisser)} à encaisser</strong></>}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="tableau-conteneur">
+            <TableauLivraisons livraisons={livraisons} total={sup.totalLivraisons} avecDate={debut !== fin} />
+          </div>
+        </section>
+      )}
+
+      {invendus.lignes.length > 0 && (
+        <section className="carte">
+          <div className="carte-entete">
+            <div className="titre-icone">
+              <span className="kpi-icone"><PackageX size={18} /></span>
+              <div>
+                <h2>Invendus et pertes</h2>
+                <p>
+                  Devenir des pains restants (saisis dans la Saisie journalière) · pertes (jetés + donnés) : {formatFCFA(invendus.total.pertes)}
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="tableau-conteneur">
+            <TableauInvendus invendus={invendus} />
+          </div>
+        </section>
+      )}
+
+      {sup.avecAbonnements && (
+        <section className="carte">
+          <div className="carte-entete">
+            <div className="titre-icone">
+              <span className="kpi-icone"><CalendarClock size={18} /></span>
+              <div>
+                <h2>Abonnements en cours</h2>
+                <p>{abonnements.length} abonnement{abonnements.length > 1 ? 's' : ''} actif{abonnements.length > 1 ? 's' : ''} sur la période · total {formatFCFA(sup.totalAbonnements)}</p>
+              </div>
+            </div>
+          </div>
+          <div className="tableau-conteneur">
+            <TableauAbonnements abonnements={abonnements} total={sup.totalAbonnements} />
+          </div>
+        </section>
+      )}
+
+      {sup.avecDepenses && (
+        <section className="carte">
+          <div className="carte-entete">
+            <div className="titre-icone">
+              <span className="kpi-icone"><Wallet size={18} /></span>
+              <div>
+                <h2>Dépenses de la période</h2>
+                <p>
+                  {depenses.length} dépense{depenses.length > 1 ? 's' : ''} · total {formatFCFA(sup.totalDepenses)} · résultat{' '}
+                  <strong className={total.montant - sup.totalDepenses < 0 ? 'texte-danger' : 'texte-succes'}>
+                    {total.montant - sup.totalDepenses > 0 ? '+' : ''}{formatFCFA(total.montant - sup.totalDepenses)}
+                  </strong>
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="tableau-conteneur">
+            <TableauDepenses depenses={depenses} total={sup.totalDepenses} avecDate={debut !== fin} />
+          </div>
+        </section>
+      )}
+
+      <Modale
+        ouverte={apercu}
+        large
+        titre="Aperçu du document PDF"
+        onFermer={fermer}
+        pied={
+          <>
+            <span className="discret pied-info">Format A4 · inventaire_{aujourdhui()}.pdf</span>
+            <button className="btn btn-secondaire" onClick={fermer}>Fermer</button>
+            <button className="btn btn-secondaire" onClick={telecharger} disabled={generation}>
+              <Download size={16} /> Télécharger le PDF
+            </button>
+            {boutonWhatsApp}
+          </>
+        }
+      >
+        <div className="apercu-fond">
+          <ApercuDocument {...params} />
+        </div>
+      </Modale>
+    </>
+  )
+}
