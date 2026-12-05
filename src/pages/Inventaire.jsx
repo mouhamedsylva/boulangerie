@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Banknote, CalendarClock, Wheat, Warehouse, Download, Wallet, Eye, MessageCircle, Package, PackageX, Paperclip, Percent, ShoppingBasket, TriangleAlert, Truck, X } from 'lucide-react'
 import { aujourdhui, bornesPeriode, formatDateFr, formatFCFA, formatNombre, formatPourcent, libellePeriode } from '../lib/format'
-import { RAPPEL_CALCUL, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from '../lib/document'
+import { RAPPEL_CALCUL, calculsLivraisons, depensesDuMois, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from '../lib/document'
 import { calculerInventaire } from '../lib/inventaire'
 import { abonnementsPeriode } from '../lib/abonnements'
-import { depensesPeriode } from '../lib/depenses'
+import { depensesPayees, depensesPeriode } from '../lib/depenses'
 import { estPayee, livraisonsPeriode, montantLivraison, resumeLignes } from '../lib/livraisons'
 import { EnTetePage, Kpi, Modale } from '../components/ui'
 import { heureTicket, totalEnCaisse } from '../lib/caisse'
+import { wavePeriode } from '../lib/wave'
+import { versementsPeriode } from '../lib/versements'
+import { retraitsPeriode } from '../lib/fondCaisse'
 import { detailRestant, farinePeriode, formatKg, libelleSacs } from '../lib/farine'
 import { invendusParProduit } from '../lib/invendus'
 import { ACTIVITES, avecPatisserie, libelleActivite, titreActivite, vueActivite } from '../lib/activite'
@@ -18,6 +21,22 @@ const PERIODES = [
   ['mois', 'Mois'],
   ['perso', 'Personnalisée'],
 ]
+
+// Calcul du restant et du montant des lignes ayant des livraisons
+function TableauCalculs({ calculs, className = 'tableau' }) {
+  return (
+    <table className={`${className} tableau-calculs`}>
+      <thead>
+        <tr><th>Produit</th><th>Restant</th><th>Montant (FCFA)</th></tr>
+      </thead>
+      <tbody>
+        {calculs.map((c) => (
+          <tr key={c.id}><td className="nom fort">{c.nom}</td><td>{c.restant}</td><td>{c.montant}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
 function TableauInventaire({ lignes, total, avecLivre }) {
   return (
@@ -163,7 +182,7 @@ function TableauInvendus({ invendus, className = 'tableau' }) {
   )
 }
 
-function TableauDepenses({ depenses, total, avecDate, className = 'tableau' }) {
+function TableauDepenses({ depenses, total, avecDate, className = 'tableau', libelleTotal = 'Total des dépenses' }) {
   return (
     <table className={className}>
       <thead>
@@ -172,6 +191,9 @@ function TableauDepenses({ depenses, total, avecDate, className = 'tableau' }) {
         </tr>
       </thead>
       <tbody>
+        {depenses.length === 0 && (
+          <tr><td colSpan={avecDate ? 4 : 3} className="cellule-vide">Aucune dépense ce mois-ci.</td></tr>
+        )}
         {depenses.map((d) => (
           <tr key={d.id}>
             <td className="nom fort">{d.article}</td>
@@ -183,7 +205,7 @@ function TableauDepenses({ depenses, total, avecDate, className = 'tableau' }) {
       </tbody>
       <tfoot>
         <tr>
-          <td>Total des dépenses</td>{avecDate && <td></td>}<td></td>
+          <td>{libelleTotal}</td>{avecDate && <td></td>}<td></td>
           <td className="num">{formatNombre(total)}</td>
         </tr>
       </tfoot>
@@ -191,8 +213,46 @@ function TableauDepenses({ depenses, total, avecDate, className = 'tableau' }) {
   )
 }
 
+// Fermetures de caisse : compté, laissé dans la caisse, emporté (et par qui)
+function TableauRetraits({ retraits, className = 'tableau' }) {
+  const col = retraits.plusieurs
+  return (
+    <table className={className}>
+      <thead>
+        <tr>
+          <th>Date</th>{col && <th>Caisse</th>}<th className="num">Compté</th><th className="num">Laissé en caisse</th><th className="num">Emporté</th><th>Emporté par</th>
+        </tr>
+      </thead>
+      <tbody>
+        {retraits.liste.length === 0 && (
+          <tr><td colSpan={col ? 6 : 5} className="cellule-vide">Aucune fermeture de caisse notée sur la période.</td></tr>
+        )}
+        {retraits.liste.map((r) => (
+          <tr key={`${r.date}-${r.activite}`}>
+            <td className="nom fort">{formatDateFr(r.date)} <span className="discret">{heureTicket(r.le)}</span></td>
+            {col && <td>{libelleActivite(r.activite)}</td>}
+            <td className="num">{formatNombre(r.compte)}</td>
+            <td className="num">{formatNombre(r.laisse)}</td>
+            <td className="num fort">{formatNombre(r.emporte)}</td>
+            <td>{r.emportePar || '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>Total</td>{col && <td></td>}
+          <td className="num">{formatNombre(retraits.compte)}</td>
+          <td className="num">{formatNombre(retraits.laisse)}</td>
+          <td className="num">{formatNombre(retraits.emporte)}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
 // Aperçu fidèle du PDF (même structure que lib/pdf.js)
-function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements, depenses, livraisons, caisse, farine, invendus, activite, parActivite }) {
+function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements, depenses, depensesMois, livraisons, caisse, retraits, farine, invendus, activite, parActivite }) {
   const { lignes, total } = inventaire
   const sup = sectionsComplementaires(abonnements, depenses, livraisons)
   const avecLivre = total.livre > 0
@@ -271,6 +331,13 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
         </tfoot>
       </table>
 
+      {calculsLivraisons(lignes).length > 0 && (
+        <>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Calcul des lignes avec livraison</span><small>Comment sont obtenus le restant et le montant</small></div>
+          <TableauCalculs calculs={calculsLivraisons(lignes)} className="doc-tableau" />
+        </>
+      )}
+
       {sup.avecLivraisons && (
         <>
           <div className="doc-section doc-section-suite"><span className="doc-etiquette">Livraisons de la période</span><small>Bons de livraison effectués</small></div>
@@ -292,10 +359,17 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
         </>
       )}
 
-      {sup.avecDepenses && (
+      {retraits?.liste.length > 0 && (
         <>
-          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Dépenses de la période</span><small>Achats et consommations</small></div>
-          <TableauDepenses depenses={sup.depenses} total={sup.totalDepenses} avecDate={debut !== fin} className="doc-tableau" />
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Fermetures de caisse</span><small>Laissé dans la caisse et emporté, en FCFA</small></div>
+          <TableauRetraits retraits={retraits} className="doc-tableau" />
+        </>
+      )}
+
+      {depensesMois && (
+        <>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">{depensesMois.titre}</span><small>Sommes payées, en FCFA</small></div>
+          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" className="doc-tableau" />
         </>
       )}
 
@@ -310,6 +384,9 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
           {avecLivre && <div><span>Pains livrés</span><span>{formatNombre(total.livre)}</span></div>}
           <div><span>Prix moyen</span><span>{formatFCFA(taux(total.montantBrut, total.sortis))}</span></div>
           {total.repas > 0 && <div><span>Repas du personnel</span><span className="texte-danger">− {formatFCFA(total.repas)}</span></div>}
+          {total.wave > 0 && <div><span>Transferts Wave</span><span className="texte-succes">+ {formatFCFA(total.wave)}</span></div>}
+          {caisse?.versements > 0 && <div><span>Versé par le propriétaire (caisse)</span><span>{formatFCFA(caisse.versements)}</span></div>}
+          {retraits?.liste.length > 0 && <div><span>Emporté de la caisse</span><span>{formatFCFA(retraits.emporte)}</span></div>}
           {sup.resteAEncaisser > 0 && (
             <div><span>Livraisons à encaisser</span><span className="texte-danger">{formatFCFA(sup.resteAEncaisser)}</span></div>
           )}
@@ -357,13 +434,26 @@ export default function Inventaire({ donnees }) {
 
   const { debut, fin } = bornesPeriode(type, ref, debutPerso, finPerso)
   const inventaire = useMemo(() => calculerInventaire(donnees, debut, fin), [donnees, debut, fin])
-  const caisse = totalEnCaisse(donnees, debut, fin)
+  // Caisse : espèces comptées + paiements Wave (commun, absent d'une activité seule)
+  const wave = wavePeriode(donnees, debut, fin)
+  const caisse = { ...totalEnCaisse(donnees, debut, fin), wave: wave.total, waveJours: wave.jours, versements: versementsPeriode(donnees, debut, fin).total }
   const farine = farinePeriode(donnees, debut, fin)
+  // Fermetures de caisse (laissé / emporté) de la période, pour la traçabilité
+  const retraits = useMemo(() => {
+    const r = retraitsPeriode(donnees, debut, fin)
+    return { ...r, plusieurs: new Set(r.liste.map((x) => x.activite)).size > 1 || (donnees.activite === 'tout' && avecPatisserie(donnees.complet || donnees)) }
+  }, [donnees, debut, fin])
   const invendus = useMemo(() => invendusParProduit(donnees, debut, fin), [donnees, debut, fin])
   const { lignes, total } = inventaire
   const abonnements = useMemo(() => abonnementsPeriode(donnees, debut, fin), [donnees, debut, fin])
   const depenses = useMemo(
-    () => depensesPeriode(donnees, debut, fin).sort((a, b) => a.date.localeCompare(b.date)),
+    // Sommes payées seulement (à acheter exclu, partiellement = somme déjà payée)
+    // Sans pâtisserie, la vue Boulangerie est toute l'activité : ses dépenses comptent
+    () => {
+      const complet = donnees.complet || donnees
+      const source = avecPatisserie(complet) ? donnees : complet
+      return depensesPayees(depensesPeriode(source, debut, fin)).sort((a, b) => a.date.localeCompare(b.date))
+    },
     [donnees, debut, fin],
   )
   const livraisons = useMemo(
@@ -373,6 +463,14 @@ export default function Inventaire({ donnees }) {
   const sup = sectionsComplementaires(abonnements, depenses, livraisons)
   const avecLivre = total.livre > 0
   const nom = donnees.parametres.nomBoulangerie
+  // Dépenses du mois : toujours listées (le résultat reste celui de la période)
+  // Les dépenses sont communes aux deux activités : lues dans les données complètes
+  const depensesMois = useMemo(() => {
+    const complet = donnees.complet || donnees
+    const communes = donnees.activite !== 'tout' && avecPatisserie(complet)
+    const dm = depensesDuMois(complet, debut, fin)
+    return { ...dm, communes, titre: communes ? `${dm.titre} (communes)` : dm.titre }
+  }, [donnees, debut, fin])
   // Vue « Tout » : sous-totaux de la boulangerie et de la pâtisserie
   const parActivite = useMemo(() => {
     const complet = donnees.complet || donnees
@@ -398,8 +496,10 @@ export default function Inventaire({ donnees }) {
     inventaire,
     abonnements,
     depenses,
+    depensesMois,
     livraisons,
     caisse,
+    retraits,
     farine,
     invendus,
     activite: donnees.activite,
@@ -487,7 +587,7 @@ export default function Inventaire({ donnees }) {
 
       <div className="grille-kpi grille-kpi-7">
         <Kpi accent libelle="Total vendu" valeur={formatNombre(total.montant)} unite="FCFA" icone={Banknote}
-          detail={total.repas > 0 && <span className="discret">Après {formatFCFA(total.repas)} de repas du personnel</span>} />
+          detail={(total.repas > 0 || total.wave > 0) && <span className="discret">{[total.repas > 0 && `Après ${formatFCFA(total.repas)} de repas du personnel`, total.wave > 0 && `dont ${formatFCFA(total.wave)} par Wave`].filter(Boolean).join(' · ')}</span>} />
         <Kpi libelle="Pains vendus" valeur={formatNombre(total.vendu)} unite={`/ ${formatNombre(total.fabrique)}`} icone={ShoppingBasket}
           detail={avecLivre && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
         <Kpi libelle="Stock restant" valeur={formatNombre(total.restant)} unite="pains" icone={Package} />
@@ -500,8 +600,13 @@ export default function Inventaire({ donnees }) {
           } />
         <Kpi libelle="Farine restante" valeur={farine.restant != null ? formatKg(farine.restant) : '-'} unite={farine.restant != null ? 'kg' : undefined} icone={Warehouse}
           detail={<span className="discret">{farine.restant == null ? 'Non saisie (Saisie journalière)' : `${detailRestant(farine, fin)} · en stock`}</span>} />
+        {caisse.waveJours ? (
+          <Kpi ton="bleu" libelle="Total encaissé par Wave" valeur={formatNombre(caisse.wave)} unite="FCFA" icone={Wallet}
+            detail={<span className="discret">{caisse.jours ? `+ espèces ${formatFCFA(caisse.montant)} · total ${formatFCFA(caisse.montant + caisse.wave)}` : 'Espèces non comptées'}</span>} />
+        ) : (
         <Kpi ton="bleu" libelle="Total en caisse" valeur={caisse.jours ? formatNombre(caisse.montant) : '-'} unite={caisse.jours ? 'FCFA' : undefined} icone={Wallet}
           detail={<span className="discret">{!caisse.jours ? 'Aucun comptage sur la période' : debut === fin ? `Compté à ${heureTicket(caisse.dernier.le)}` : `Dernier comptage de ${caisse.jours} jour${caisse.jours > 1 ? 's' : ''}`}</span>} />
+        )}
       </div>
 
       <section className="carte">
@@ -510,7 +615,7 @@ export default function Inventaire({ donnees }) {
             <h2>Détail par produit</h2>
             <p>
               {avecLivre
-                ? 'Stock restant = boutique − vendu (table de vente) · Livré = commandes clients, à part · Montant = ventes + livraisons'
+                ? 'Stock restant = boutique − vendu − livraisons prises dans la boutique · Livré = pains livrés aux clients · Montant = ventes + livraisons'
                 : 'Stock restant = boutique − vendu · Montant = vendu × prix au moment de la vente'}
             </p>
           </div>
@@ -518,6 +623,14 @@ export default function Inventaire({ donnees }) {
         <div className="tableau-conteneur">
           <TableauInventaire lignes={lignes} total={total} avecLivre={avecLivre} />
         </div>
+        {calculsLivraisons(lignes).length > 0 && (
+          <div className="calcul-restant">
+            <strong>Calcul des lignes avec livraison</strong>
+            <div className="tableau-conteneur">
+              <TableauCalculs calculs={calculsLivraisons(lignes)} />
+            </div>
+          </div>
+        )}
       </section>
 
       {sup.avecLivraisons && (
@@ -576,27 +689,52 @@ export default function Inventaire({ donnees }) {
         </section>
       )}
 
-      {sup.avecDepenses && (
-        <section className="carte">
-          <div className="carte-entete">
-            <div className="titre-icone">
-              <span className="kpi-icone"><Wallet size={18} /></span>
-              <div>
-                <h2>Dépenses de la période</h2>
-                <p>
-                  {depenses.length} dépense{depenses.length > 1 ? 's' : ''} · total {formatFCFA(sup.totalDepenses)} · résultat{' '}
-                  <strong className={total.montant - sup.totalDepenses < 0 ? 'texte-danger' : 'texte-succes'}>
-                    {total.montant - sup.totalDepenses > 0 ? '+' : ''}{formatFCFA(total.montant - sup.totalDepenses)}
-                  </strong>
-                </p>
-              </div>
+      <section className="carte">
+        <div className="carte-entete">
+          <div className="titre-icone">
+            <span className="kpi-icone"><Banknote size={18} /></span>
+            <div>
+              <h2>Fermetures de caisse</h2>
+              <p>
+                {retraits.liste.length
+                  ? <>{retraits.liste.length} fermeture{retraits.liste.length > 1 ? 's' : ''} · laissé dans la caisse {formatFCFA(retraits.laisse)} · <strong>emporté {formatFCFA(retraits.emporte)}</strong></>
+                  : 'Notez la somme laissée dans la caisse en fin de journée (Tableau de bord → Total de caisse → Fermeture de la caisse).'}
+              </p>
             </div>
           </div>
-          <div className="tableau-conteneur">
-            <TableauDepenses depenses={depenses} total={sup.totalDepenses} avecDate={debut !== fin} />
+        </div>
+        <div className="tableau-conteneur">
+          <TableauRetraits retraits={retraits} />
+        </div>
+      </section>
+
+      <section className="carte">
+        <div className="carte-entete">
+          <div className="titre-icone">
+            <span className="kpi-icone"><Wallet size={18} /></span>
+            <div>
+              <h2>{depensesMois.titre}</h2>
+              <p>
+                {depensesMois.liste.length} dépense{depensesMois.liste.length > 1 ? 's' : ''} payée{depensesMois.liste.length > 1 ? 's' : ''} · total {formatFCFA(depensesMois.total)}
+                {depensesMois.communes ? (
+                  <> · communes à la boulangerie et à la pâtisserie (résultat dans la vue « Tout »)</>
+                ) : (
+                  <>
+                    {!depensesMois.memeQuePeriode && <> · dont {formatFCFA(sup.totalDepenses)} sur la période</>}
+                    {' '}· résultat {depensesMois.memeQuePeriode ? '' : 'de la période '}
+                    <strong className={total.montant - sup.totalDepenses < 0 ? 'texte-danger' : 'texte-succes'}>
+                      {total.montant - sup.totalDepenses > 0 ? '+' : ''}{formatFCFA(total.montant - sup.totalDepenses)}
+                    </strong>
+                  </>
+                )}
+              </p>
+            </div>
           </div>
-        </section>
-      )}
+        </div>
+        <div className="tableau-conteneur">
+          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" />
+        </div>
+      </section>
 
       <Modale
         ouverte={apercu}

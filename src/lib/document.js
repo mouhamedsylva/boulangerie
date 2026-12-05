@@ -1,4 +1,6 @@
-import { formatNombre, formatPourcent, parseISODate } from './format'
+import { calculMontant, calculRestant } from './livraisons'
+import { bornesPeriode, formatMois, formatNombre, formatPourcent, parseISODate } from './format'
+import { depensesPayees, depensesPeriode } from './depenses'
 import { estPayee } from './livraisons'
 import { detailRestant, formatKg, libelleSacs } from './farine'
 
@@ -39,7 +41,36 @@ export function observations(lignes) {
 }
 
 export const RAPPEL_CALCUL =
-  'Stock restant = boutique - vendu (table de vente) ; les livraisons, commandées la veille, sont comptées à part. Montants calculés au prix en vigueur au moment de chaque vente ou livraison.'
+  'Stock restant = boutique - vendu - livraisons prises dans le stock de la boutique ; les livraisons « produits à part » ne touchent pas ce stock. Montants calculés au prix en vigueur au moment de chaque vente ou livraison.'
+
+// Détail du calcul des lignes ayant des livraisons (restant et montant)
+export function calculsLivraisons(lignes) {
+  return lignes
+    .filter((l) => l.livre > 0)
+    .map((l) => ({
+      id: l.id,
+      nom: l.nom,
+      restant: calculRestant({ fabrique: l.fabrique, vendu: l.vendu, details: l.detailsLivraisons, restant: l.restant }),
+      montant: calculMontant({ vendu: l.vendu, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente, details: l.detailsLivraisons }),
+    }))
+}
+
+// Dépenses du (des) mois couvert(s) par la période : toujours listées dans l'inventaire.
+// Sommes payées seulement. memeQuePeriode : la période est exactement ce(s) mois.
+export function depensesDuMois(donnees, debut, fin) {
+  const de = bornesPeriode('mois', debut).debut
+  const a = bornesPeriode('mois', fin).fin
+  const liste = depensesPayees(depensesPeriode(donnees, de, a)).sort((x, y) => x.date.localeCompare(y.date))
+  const unMois = de.slice(0, 7) === a.slice(0, 7)
+  return {
+    debut: de,
+    fin: a,
+    liste,
+    total: liste.reduce((t, d) => t + d.montant, 0),
+    titre: unMois ? `Dépenses du mois · ${formatMois(de)}` : `Dépenses de ${formatMois(de)} à ${formatMois(a)}`,
+    memeQuePeriode: de === debut && a === fin,
+  }
+}
 
 // Sections complémentaires de l'inventaire (affichées seulement si non vides)
 // livraisons : livraisons effectuées (statut « livrée ») de la période
@@ -90,7 +121,17 @@ export function indicateurs(total, caisse, unJour, farine, fin) {
       farine.restant != null ? 'kg' : '',
     ])
   }
-  if (caisse) {
+  if (caisse?.waveJours) {
+    // Espèces comptées + paiements Wave
+    liste.push([
+      'Total encaissé par Wave',
+      formatNombre(caisse.wave),
+      caisse.jours ? `+ espèces ${formatNombre(caisse.montant)} · total ${formatNombre(caisse.montant + caisse.wave)}` : 'Espèces non comptées',
+      false,
+      'bleu',
+      'FCFA',
+    ])
+  } else if (caisse) {
     liste.push([
       'Total en caisse',
       caisse.jours ? formatNombre(caisse.montant) : '-',

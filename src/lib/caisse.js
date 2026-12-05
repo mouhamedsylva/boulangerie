@@ -1,4 +1,5 @@
 import { activiteComptage } from './activite'
+import { livresParProduit } from './livraisons'
 
 // Caisse : ventes au comptoir enregistrées ticket par ticket.
 // Chaque ticket alimente la saisie du jour (saisies[date][produit].vendu),
@@ -24,7 +25,8 @@ export function prixDuJour(donnees, date, produit) {
 export function stockDisponible(donnees, date, produitId) {
   const s = donnees.saisies[date]?.[produitId]
   if (!s?.fabrique) return null
-  return s.fabrique - (s.vendu || 0)
+  const boutique = livresParProduit(donnees, date, date).get(produitId)?.boutique || 0
+  return s.fabrique - (s.vendu || 0) - boutique
 }
 
 export function numeroTicket(donnees, date) {

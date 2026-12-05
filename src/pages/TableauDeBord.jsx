@@ -235,6 +235,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
             <>
               <Tendance actuel={t.montant} precedent={totHier.montant} libelle={estAujourdhui ? 'hier' : 'la veille'} />
               {t.repas > 0 && <span className="discret">· après {formatFCFA(t.repas)} de repas</span>}
+              {t.wave > 0 && <span className="discret">· dont {formatFCFA(t.wave)} par Wave</span>}
             </>
           }
         />
@@ -297,7 +298,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
             <dt>Ventes</dt>
             <dd>{formatFCFA(totMois.montant)}</dd>
             {parActivite && (
-              <small className="bilan-activites">{parActivite.map((a) => `${a.libelle} ${formatFCFA(a.montant)}`).join(' · ')}</small>
+              <small className="bilan-activites">{[...parActivite.map((a) => `${a.libelle} ${formatFCFA(a.montant)}`), ...(totMois.wave > 0 ? [`Wave ${formatFCFA(totMois.wave)}`] : [])].join(' · ')}</small>
             )}
           </div>
           {vueTout && <div><dt>Dépenses{parActivite ? ' communes' : ''}</dt><dd>{formatFCFA(depMois)}</dd></div>}

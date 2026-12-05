@@ -28,6 +28,14 @@ Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendu
 
 **Total de caisse** : sous le bilan du mois, notez l’argent présent dans la caisse en ce moment (montant compté + note facultative, ex. « fin de matinée »), puis **Enregistrer**. Vous pouvez compter plusieurs fois par jour : le dernier comptage s’affiche en grand avec son heure, à côté des **ventes du jour** (table de vente, hors livraisons) et de la **différence** entre les deux. La liste des comptages du jour permet d’en supprimer un saisi par erreur.
 
+**Reçu par Wave** : dans la même carte, notez le **total reçu par Wave** dans la journée (lu dans l’application Wave), en FCFA. Mettez 0 s’il n’y en a pas. Les transferts Wave sont des **ventes en plus** de celles saisies : ils s’ajoutent au **chiffre d’affaires** (du jour, du mois, graphique, bilan et résultat, Saisie journalière, inventaire, PDF, clôture et rapports WhatsApp, avec la mention « dont … par Wave »). Dans la caisse, la carte affiche **Encaissé (espèces + Wave)**, comparé aux ventes du jour + Wave : la **différence** porte donc sur les espèces. Le Wave est **commun** à la Boulangerie et à la Pâtisserie : quand les deux activités existent, il entre dans la différence en vue **Tout**, une fois les deux caisses comptées. Il figure dans la clôture, le rapport WhatsApp et la carte bleue **Total encaissé par Wave** de l’inventaire et du PDF (montant Wave, avec en dessous les espèces comptées et le total). Il est verrouillé quand la journée est clôturée.
+
+**Versé par le propriétaire** : juste en dessous, notez le **total des sommes mises dans la caisse par le propriétaire** dans la journée (monnaie, fond de caisse), en FCFA. Ce n’est **pas une vente** : le chiffre d’affaires ne change pas. Mais cet argent est dans la caisse : l’argent **attendu** devient ventes + versement, et la **différence** reste juste. Comme le Wave, il est commun aux deux activités (compté en vue Tout quand la Pâtisserie existe). Il figure dans la clôture, le rapport WhatsApp (jour et mois), la synthèse de l’inventaire et le PDF, et il est verrouillé quand la journée est clôturée.
+
+**Fermeture de la caisse (laissé / emporté)** : en fin de journée, après avoir compté la caisse, notez dans le bloc violet **Fermeture de la caisse** la **somme laissée dans la caisse** (monnaie, pièces) et, si vous voulez, **qui emporte** le reste (le nom est proposé les fois suivantes). L’application calcule la **somme emportée** = montant compté − laissé. Si la caisse n’a pas encore été comptée ce jour-là, le bloc demande directement le **montant compté**, la somme laissée et qui emporte, puis **Enregistrer la fermeture** (ce comptage compte comme le comptage de la caisse). Tout est enregistré sur le dernier comptage de la caisse choisie (une fermeture par caisse quand la Pâtisserie existe), avec l’heure.
+- Le **lendemain** (le jour suivant où la caisse est comptée), la somme laissée est **ajoutée automatiquement à l’argent attendu** (« Fond laissé la veille ») : la différence de caisse reste juste. Ne la saisissez donc **pas** en plus dans « Versé par le propriétaire », qui sert seulement à l’argent **nouveau** mis dans la caisse.
+- Traçabilité : la fermeture apparaît dans l’historique des comptages, dans la clôture de la journée, dans le rapport du jour (document, PDF, WhatsApp), dans le rapport du mois (« Emporté de la caisse ») et dans l’**Inventaire** : carte **Fermetures de caisse** (date et heure, compté, laissé, emporté, emporté par, totaux), reprise dans l’aperçu et le **PDF téléchargé**, plus la ligne « Emporté de la caisse » dans la synthèse.
+
 ## 3. Livraisons
 - **Nouvelle livraison** : client (les clients déjà livrés sont proposés, avec leur téléphone et leur lieu), téléphone, lieu, date, heure prévue, livreur, puis les pains (produit, quantité, prix). Le prix proposé est celui du catalogue ; il peut être modifié pour un tarif client. Une note est possible.
 - Chaque livraison reçoit un **numéro de bon** unique : `LIV-AAAAMMJJ-001`, `-002`…
@@ -41,16 +49,27 @@ Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendu
 - L’œil ouvre le **bon de livraison** : détail des pains, montant et **historique horodaté** de chaque action (création, modification, livraison, paiement, annulation).
 - Pour la traçabilité, une livraison ne se supprime pas : on l’**annule** (avec un motif). Seule une livraison annulée peut ensuite être supprimée.
 - Onglets : **Jour**, **À livrer** (toutes les livraisons en attente), **Relevés du mois** et **Historique** ; recherche par client, lieu ou n° de bon.
-- Les livraisons sont **comptées à part** du stock de la table de vente (commandes fixées la veille). Seules les livraisons **livrées** comptent dans le chiffre d’affaires.
+- **Origine des pains** (obligatoire, sans choix par défaut) : pour chaque bon, indiquez si les pains sont **pris dans le stock de la boutique** (ils sont alors retirés du restant) ou **produits à part** (fabriqués en plus pour ce client : le restant ne bouge pas). Une livraison ancienne sans choix compte comme « produits à part ». L’origine se modifie aussi depuis la Saisie journalière.
+- Seules les livraisons **livrées** comptent dans le chiffre d’affaires.
 
 ## 4. Dépenses
 - Choisissez le mois avec les flèches (mois en cours par défaut).
 - **Nouvelle dépense** : article (farine, améliorant, sel, sucre, levure, gaz…), somme en FCFA, date et quantité facultative (ex. « 2 sacs de 50 kg »). Cliquez sur une pastille pour choisir un article courant ; les articles déjà saisis sont proposés automatiquement.
 - **Enregistrer et ajouter** permet de saisir plusieurs achats à la suite.
 - Indicateurs du mois : total des dépenses (comparé au mois précédent), ventes, **résultat** (bénéfice ou déficit) et nombre d’achats.
+- **Détail des dépenses par jour** : par défaut, le tableau regroupe les achats par jour (du plus récent au plus ancien). Chaque jour a une ligne d’en-tête avec la date, le nombre d’achats et la somme payée ce jour-là (avec la somme prévue si tout n’est pas encore acheté). Le bouton **Liste** revient au tableau simple avec une colonne Date ; le choix est mémorisé.
 - **Répartition par article** : la part de chaque article dans les dépenses du mois.
+- **Répartition par jour** : la somme payée chaque jour du mois et sa part dans le total.
 - Crayon pour modifier, corbeille pour supprimer.
+- Une dépense datée d’une **journée clôturée** est verrouillée : le jour porte le badge **Clôturée** et un bandeau en haut du tableau propose **Rouvrir** (code PIN demandé s’il existe). Rouvrez la journée, modifiez ou supprimez la dépense, puis clôturez de nouveau la journée depuis la Saisie journalière.
 - **Télécharger le PDF** : rapport A4 du mois affiché (fichier `depenses_AAAA-MM.pdf`) avec le total des dépenses mis en avant, le détail des achats regroupé par jour avec sous-totaux et les zones de signature.
+
+### Statut des dépenses
+Chaque dépense a un **statut** : **À acheter** (prévue, rien de payé), **Acheté(e) partiellement** (une partie payée) ou **Acheté(e)** (tout est payé). Les dépenses déjà enregistrées sont « Acheté(e) ».
+- Dans le formulaire, choisissez le statut ; pour « partiellement », indiquez la **somme déjà payée**. La **Somme** reste la somme prévue.
+- Dans le tableau, une dépense pas encore entièrement achetée a deux boutons : **Acheté(e)** (tout est payé) et **Partiellement** (noter ou corriger la somme déjà payée ; si elle atteint la somme prévue, la dépense passe à « Acheté(e) »). Le reste à acheter s’affiche sous le statut.
+- En bas du tableau : **Total payé** (en vert) et **Total prévu** (en noir gras, avec le reste à acheter).
+- Les calculs (dépenses du mois, résultat, bilan, clôture, rapports WhatsApp, inventaire et PDF) comptent **ce qui est payé** : une dépense « à acheter » compte 0, une dépense partielle compte la somme déjà payée.
 
 ## 5. Abonnements
 - **Nouvel abonnement** : nom complet de l’abonné, somme (FCFA), durée (en jours, semaines ou mois) et date de début. Le dernier jour couvert s’affiche avant validation.
@@ -69,7 +88,7 @@ Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendu
 ## 7. Saisie journalière
 1. Choisissez la date (aujourd'hui par défaut ; flèches pour passer d'un jour à l'autre).
 2. Pour chaque pain, saisissez **Fabriqué** et **Vendu** (ventes au comptoir).
-3. Les pains livrés ce jour-là s’affichent dans la colonne **Livré** (lecture seule, alimentée par la page Livraisons) ; ils ne sont pas déduits du stock de la table.
+3. Les pains livrés ce jour-là s’affichent dans la colonne **Livré** (alimentée par la page Livraisons). La carte **Livraisons du jour**, sous le tableau, permet de choisir pour chaque livraison : **Stock de la boutique** (les pains sont retirés du restant, la cellule Restant indique « dont X livrés ») ou **Produits à part**. Un encadré **Calcul des lignes avec livraison** détaille alors le restant et le montant, par exemple : *Pains Longs : 20 en boutique − 9 vendus − 10 livrés (Mame Berthé) = 1*.
 4. Le stock restant et le montant se calculent automatiquement.
 5. Si les ventes dépassent la quantité fabriquée, un **avertissement orange** s'affiche : vérifiez vos chiffres.
 6. Le bouton **Reprendre la production de la veille** pré-remplit les quantités fabriquées.
@@ -86,7 +105,7 @@ Tout est **enregistré automatiquement** : il n'y a pas de bouton « Enregistrer
 ### Clôture de la journée
 En fin de journée, après avoir noté les invendus, la farine et compté la caisse :
 1. Cliquez sur **Clôturer la journée** (en haut de la Saisie journalière, ou dans le bandeau « Journée non clôturée » du tableau de bord).
-2. Le **récapitulatif** s’affiche : production et ventes, livraisons, invendus et pertes, farine, caisse comptée et **écart** avec les ventes boutique, dépenses et résultat du jour. Les oublis sont signalés en orange (invendus sans destination, farine non saisie, caisse non comptée, livraison encore « à livrer » ou à 0 FCFA…).
+2. Le **récapitulatif** s’affiche : production et ventes, livraisons, invendus et pertes, farine, caisse comptée et **écart** avec les ventes boutique, dépenses et résultat du jour. Les oublis sont signalés en orange (invendus sans destination, farine non saisie, caisse non comptée, Wave non saisi, livraison encore « à livrer » ou à 0 FCFA…).
 3. Ajoutez une note si besoin, puis **Valider et verrouiller la journée**.
 4. Envoyez le **rapport WhatsApp** en un clic (voir ci-dessous).
 
@@ -94,16 +113,33 @@ Une journée clôturée est **verrouillée** : la production, les ventes (et la 
 
 ### Rapports WhatsApp
 - **Destinataires** : dans **Paramètres → Rapports WhatsApp**, ajoutez le gérant, le propriétaire… (nom, rôle, numéro ; un numéro sénégalais à 9 chiffres reçoit l’indicatif 221).
-- **Rapport du jour** : proposé après la clôture (et depuis le bandeau « Journée clôturée » du tableau de bord). Un bouton par destinataire ouvre WhatsApp avec le message déjà écrit : il suffit d’appuyer sur **Envoyer**. « Autre contact » permet de choisir un contact dans WhatsApp, « Copier » copie le texte.
-- **Rapport du mois** : lien **Rapport du mois** dans la carte Bilan du tableau de bord ; à la clôture du dernier jour du mois ; et, au début du mois suivant, une alerte bleue « Rapport de … prêt » le rappelle jusqu’à ce qu’il soit envoyé. Il reprend ventes (boutique, livraisons, revente), meilleur jour, caisse, farine, invendus et pertes, principales dépenses et résultat.
+- **Rapport du jour** : proposé après la clôture (et depuis le bandeau « Journée clôturée » du tableau de bord). La fenêtre s’ouvre sur le **document mis en page** (onglet **Document**) :
+  - en-tête (logo, RAPPORT JOURNALIER, référence RJ-AAAAMMJJ), puis la journée, son statut (clôturée à quelle heure), la production ;
+  - 4 indicateurs : **ventes du jour** (comparées à la veille), **encaissé** (espèces + Wave, avec l’écart de caisse, en rouge s’il manque de l’argent), **dépenses payées**, **résultat du jour** ;
+  - **composition des ventes** (boutique, livraisons, revente, Wave, repas) et **caisse et production** (espèces, Wave, attendu, écart, farine, invendus) ;
+  - **ventes par produit**, **livraisons du jour** (client, origine des pains, montant, payée ou à encaisser) et **dépenses du jour** avec leur part ;
+  - encadré **À retenir** (écart de caisse, points à vérifier, note de clôture), **résultat du jour** et zones de signature.
+  - **Télécharger le PDF** enregistre `rapport_jour_AAAA-MM-JJ.pdf` ; **Partager le PDF** l’envoie directement depuis un téléphone (sur ordinateur : téléchargement + ouverture de WhatsApp).
+  - Onglet **Message WhatsApp** : texte organisé en sections (chiffres clés, ventes, produits, caisse, production, dépenses, à retenir). Un bouton par destinataire ouvre WhatsApp avec ce message déjà écrit : il suffit d’appuyer sur **Envoyer**. « Autre contact » permet de choisir un contact dans WhatsApp, « Copier » copie le texte.
+- **Rapport du mois** : lien **Rapport du mois** dans la carte Bilan du tableau de bord ; à la clôture du dernier jour du mois ; et, au début du mois suivant, une alerte bleue « Rapport de … prêt » le rappelle jusqu’à ce qu’il soit envoyé. La fenêtre s’ouvre sur le **document mis en page** (onglet **Document**) :
+  - en-tête de la boulangerie, référence `RAP-AAAAMM`, mois, jours d’activité et clôtures ;
+  - quatre indicateurs : ventes du mois (comparées au mois précédent quand il existe), dépenses payées, **résultat** (en vert ou en rouge), pains vendus et écoulement ;
+  - graphique des **ventes jour par jour** (le meilleur jour est mis en avant ; survolez une barre pour voir le montant) ;
+  - composition des ventes (boutique, livraisons, revente, Wave, repas), caisse et production (espèces, Wave, total encaissé, versements, farine, invendus) ;
+  - ventes par produit, **dépenses par poste** avec leur part, total payé et reste à acheter ;
+  - encadré **À retenir** (points d’attention calculés automatiquement), résultat du mois et zones de signature.
+  - **Télécharger le PDF** enregistre ce document (`rapport_AAAA-MM.pdf`) ; **Partager le PDF** l’envoie directement (sur téléphone) ou le télécharge et ouvre WhatsApp.
+  - L’onglet **Message WhatsApp** montre le texte envoyé par les boutons des destinataires, organisé en sections (chiffres clés, ventes, produits, caisse, production, dépenses, à retenir).
 
 ## 8. Inventaire et export PDF
+La section **Dépenses du mois** (page, aperçu et PDF) liste **toujours** toutes les dépenses payées du mois de la période choisie, avec leur date et le **total des dépenses du mois**, même en vue Jour ou Semaine. Son en-tête précise la part dépensée sur la période choisie et le **résultat de la période** (ventes de la période − dépenses de la période). Pour une période personnalisée sur plusieurs mois, tous les mois concernés sont listés.
+
 La carte **Farine utilisée** donne les kilos de farine de la période (somme des jours saisis), avec l’équivalent en sacs de 50 kg pour une journée. La carte **Farine restante**, à côté, donne les kilos qui restent en stock au dernier jour saisi de la période (la date est précisée si ce n’est pas le dernier jour). Les deux cartes figurent aussi dans l’aperçu et le PDF (deuxième rangée d’indicateurs, avec le Total en caisse) et dans le message WhatsApp.
 
 En haut, à côté des indicateurs, la carte bleue **Total en caisse** reprend le dernier comptage de caisse du jour (saisi sur le tableau de bord). Sur une semaine ou un mois, elle additionne le dernier comptage de chaque jour. Elle figure aussi dans l’aperçu, le PDF et le message WhatsApp.
 1. Choisissez la période : **Jour**, **Semaine** (lundi à dimanche), **Mois** ou **Dates personnalisées**.
 2. Le bouton **Aperçu** montre le document tel qu'il sera exporté : en-tête de la boulangerie, référence, indicateurs, détail par produit, observations (anomalies de stock), total vendu et zones de signature.
-   - Si des pains ont été **livrés**, une colonne **Livré** s’ajoute au détail par produit et les **livraisons de la période** sont listées (n° de bon, client, pains, paiement, montant), avec le montant restant **à encaisser**.
+   - Si des pains ont été **livrés**, une colonne **Livré** s’ajoute au détail par produit, un tableau **Calcul des lignes avec livraison** explique pour chaque produit livré comment sont obtenus le restant et le montant (ventes boutique + chaque livraison, [boutique] = pains pris dans le stock), et les **livraisons de la période** sont listées (n° de bon, client, pains, paiement, montant), avec le montant restant **à encaisser**.
    - Si des **abonnements** sont en cours sur la période, ils sont listés (abonné, durée, période couverte, somme) avec leur total.
    - Si des **dépenses** ont été saisies sur la période, elles sont listées (article, quantité, somme) avec leur total, et le **résultat** (ventes − dépenses) s’ajoute à la synthèse.
    - Sans livraison, abonnement ni dépense sur la période, ces sections n’apparaissent pas.
@@ -111,8 +147,8 @@ En haut, à côté des indicateurs, la carte bleue **Total en caisse** reprend l
 4. Pour l’envoyer directement, cliquez sur **Envoyer sur WhatsApp** : sur téléphone, le menu de partage s’ouvre avec le PDF joint. Sinon, le PDF est téléchargé et WhatsApp s’ouvre avec un résumé ; joignez le fichier avec le trombone (📎 → Document).
 
 ## 9. Règles de calcul
-- Stock restant = fabriqué − vendu (pains de la table de vente)
-- Les livraisons sont commandées la veille et préparées à part : elles **ne sortent pas** de ce stock
+- Stock restant = boutique − vendu − pains livrés **pris dans le stock de la boutique**
+- Les livraisons **produits à part** (commandées la veille et préparées en plus) ne sortent pas de ce stock
 - Montant vendu = nombre vendu × prix au moment de la vente
 - Montant livré = quantité livrée × prix indiqué sur le bon
 - Total vendu = ventes au comptoir + livraisons effectuées, pour tous les produits

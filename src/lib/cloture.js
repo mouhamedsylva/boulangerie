@@ -1,13 +1,16 @@
 // Clôture de la journée : récapitulatif validé puis journée verrouillée.
 // donnees.clotures = [{ id: 'AAAA-MM-JJ', date, le (ISO), recap, note? }]
 import { calculerInventaire } from './inventaire'
-import { depensesPeriode, totalDepenses } from './depenses'
+import { depensesPayees, depensesPeriode, totalDepenses } from './depenses'
 import { estPayee, livraisonsPeriode, montantLivraison, quantiteLivraison } from './livraisons'
 import { farineDuJour } from './farine'
 import { bilanInvendus } from './invendus'
 import { formatDateFr } from './format'
 import { repasDuJour } from './repas'
+import { waveDuJour } from './wave'
+import { versementDuJour, versementsPeriode } from './versements'
 import { ACTIVITES, activiteComptage, avecPatisserie, vueActivite } from './activite'
+import { fondVeille, retraitDuJour } from './fondCaisse'
 
 export const clotureDu = (donnees, date) => (donnees.clotures || []).find((c) => c.date === date) || null
 export const estCloture = (donnees, date) => clotureDu(donnees, date) !== null
@@ -30,7 +33,13 @@ export function chiffresActivite(donnees, date, activite) {
   const { total: t } = calculerInventaire(vue, date, date)
   const boutique = t.montantBrut - t.montantLivre - t.montantRevente
   const attendu = boutique + t.montantRevente - t.repas
+  // + Wave quand il est compté dans cette activité (pas de pâtisserie)
+  // + versements du propriétaire (même règle : communs)
+  // + monnaie laissée dans la caisse de cette activité le jour précédent
+  const fond = fondVeille(donnees, date, activite).montant
+  const attenduTotal = attendu + t.wave + versementsPeriode(vue, date, date).total + fond
   const c = derniersComptages(donnees, date).get(activite)
+  const retrait = retraitDuJour(donnees, date, activite)
   const compte = c ? c.montant : null
   return {
     id: activite,
@@ -39,9 +48,13 @@ export function chiffresActivite(donnees, date, activite) {
     vendu: t.vendu,
     boutique,
     ventes: t.montant,
-    attendu,
+    attendu: attenduTotal,
+    fondVeille: fond,
+    laisse: retrait ? retrait.laisse : null,
+    emporte: retrait ? retrait.emporte : null,
+    emportePar: retrait?.emportePar || null,
     compte,
-    ecart: compte === null ? null : compte - attendu,
+    ecart: compte === null ? null : compte - attenduTotal,
   }
 }
 
@@ -56,9 +69,21 @@ export function recapJournee(donnees, date) {
   const invendus = bilanInvendus(donnees, date, date, lignes)
   const boutique = t.montantBrut - t.montantLivre - t.montantRevente
   const repas = repasDuJour(donnees, date)
-  // Argent attendu en caisse : ventes boutique + revente des invendus de la veille − repas du personnel
-  const attendu = boutique + t.montantRevente - t.repas
+  // Argent attendu (espèces + Wave) : ventes boutique + revente des invendus de la veille − repas du personnel + Wave
+  // + sommes versées par le propriétaire dans la caisse (pas des ventes)
+  const versement = versementDuJour(donnees, date)
+  // + monnaie laissée dans la caisse le jour précédent (fond de caisse)
+  const fond = fondVeille(donnees, date).montant
+  const attendu = boutique + t.montantRevente - t.repas + t.wave + (versement || 0) + fond
+  // Fin de journée : somme laissée dans la caisse et somme emportée (chaque caisse)
+  const retraits = ACTIVITES.map((a) => retraitDuJour(donnees, date, a.id)).filter(Boolean)
+  const laisse = retraits.length ? retraits.reduce((s, x) => s + x.laisse, 0) : null
+  const emporte = retraits.length ? retraits.reduce((s, x) => s + x.emporte, 0) : null
+  const emportePar = [...new Set(retraits.map((x) => x.emportePar).filter(Boolean))].join(', ') || null
   const compte = derniers.length ? derniers.reduce((s, c) => s + c.montant, 0) : null
+  // Wave (commun) : s'ajoute aux espèces pour comparer aux ventes
+  const wave = waveDuJour(donnees, date)
+  const encaisse = compte === null ? null : compte + (wave || 0)
   const totalDep = totalDepenses(depenses)
 
   const alertes = []
@@ -72,6 +97,7 @@ export function recapJournee(donnees, date) {
   const sansComptage = avecPatisserie(donnees) ? ACTIVITES.filter((a) => !derniersComptages(donnees, date).has(a.id)).map((a) => a.libelle) : []
   if (compte === null) alertes.push('Aucun comptage de caisse')
   else if (sansComptage.length) alertes.push(`Caisse non comptée : ${sansComptage.join(', ')}`)
+  if (wave === null) alertes.push('Paiements Wave non saisis (mettez 0 s’il n’y en a pas)')
   if (aLivrer.length) alertes.push(`${aLivrer.length} livraison${aLivrer.length > 1 ? 's' : ''} encore « à livrer »`)
   const sansPrix = livrees.filter((l) => montantLivraison(l) === 0)
   if (sansPrix.length) alertes.push(`${sansPrix.length} livraison${sansPrix.length > 1 ? 's' : ''} à 0 FCFA (prix manquant)`)
@@ -92,8 +118,10 @@ export function recapJournee(donnees, date) {
     ventes: t.montant,
     invendus,
     farine: { kg: farine.kg ?? null, restant: farine.restant ?? null },
-    caisse: { compte, le: derniers[0]?.le ?? null, attendu, ecart: compte === null ? null : compte - attendu },
-    depenses: { total: totalDep, nombre: depenses.length, lignes: depenses.map((d) => ({ article: d.article, montant: d.montant })) },
+    // compte = espèces ; encaisse = espèces + Wave ; écart = encaissé − attendu
+    caisse: { compte, wave, versement, fondVeille: fond, laisse, emporte, emportePar, encaisse, le: derniers[0]?.le ?? null, attendu, ecart: encaisse === null ? null : encaisse - attendu },
+    // Sommes payées (une dépense « à acheter » ne compte pas)
+    depenses: { total: totalDep, nombre: depensesPayees(depenses).length, lignes: depensesPayees(depenses).map((d) => ({ article: d.article, montant: d.montant })) },
     resultat: t.montant - totalDep,
     // Boulangerie et Pâtisserie séparées (seulement s'il existe des produits de pâtisserie)
     activites: avecPatisserie(donnees) ? ACTIVITES.map((a) => chiffresActivite(donnees, date, a.id)) : null,
@@ -106,7 +134,7 @@ export function recapJournee(donnees, date) {
 
 // ---------- Verrouillage ----------
 const egal = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
-const COLLECTIONS_DATEES = ['farine', 'comptages', 'invendus', 'ventes', 'depenses', 'repas']
+const COLLECTIONS_DATEES = ['farine', 'comptages', 'invendus', 'ventes', 'depenses', 'repas', 'wave', 'versements']
 // Livraisons d'un jour clôturé : seul le règlement (paye + historique) reste modifiable
 const sansReglement = (l) => {
   if (!l) return l

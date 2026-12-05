@@ -1,3 +1,4 @@
+import { formatNombre } from './format'
 // Livraisons de pains aux clients, avec traçabilité
 // Une livraison :
 // { id, numero, date, heure, client, telephone, lieu, livreur, note,
@@ -51,15 +52,64 @@ export function livraisonsPeriode(donnees, debut, fin, { inclureAnnulees = false
     .sort((a, b) => a.date.localeCompare(b.date) || (a.heure || '').localeCompare(b.heure || '') || a.numero.localeCompare(b.numero))
 }
 
+// Origine des pains livrés : pris dans le stock de la boutique (true) ou produits à part.
+// Absent = produits à part (anciennes livraisons).
+export const depuisBoutique = (l) => l?.depuisBoutique === true
+export const ORIGINES_LIVRAISON = [
+  { id: true, libelle: 'Stock de la boutique', aide: 'Les pains livrés sont retirés du restant de la boutique' },
+  { id: false, libelle: 'Produits à part', aide: 'Pains fabriqués en plus pour ce client : le restant ne bouge pas' },
+]
+
+const fmtN = formatNombre
+
+// Regroupe les livraisons d'un produit par client, prix et origine (période de plusieurs jours)
+function regrouper(details) {
+  const groupes = new Map()
+  for (const d of details) {
+    const cle = `${d.client}|${d.prix}|${d.boutique}`
+    const g = groupes.get(cle) || { ...d, quantite: 0 }
+    g.quantite += d.quantite
+    groupes.set(cle, g)
+  }
+  return [...groupes.values()]
+}
+
+// Texte du calcul du restant d'une ligne : « 20 en boutique − 9 vendus − 10 livrés (Mame Berthé) = 1 »
+// details : livraisons du produit (seules celles prises dans la boutique sont retirées)
+export function calculRestant({ fabrique, vendu, details = [], restant }) {
+  const fmt = fmtN
+  const livres = regrouper(details.filter((d) => d.boutique)).map((d) => `− ${fmt(d.quantite)} livré${d.quantite > 1 ? 's' : ''} (${d.client})`)
+  return [`${fmt(fabrique)} en boutique`, `− ${fmt(vendu)} vendu${vendu > 1 ? 's' : ''}`, ...livres].join(' ') + ` = ${fmt(restant)}`
+}
+
+// Texte du calcul du montant d'une ligne :
+// « 9 vendus × 150 = 1 350 + livraisons 1 300 (10 × 130 Mame Berthé, 50 × 0 École) = 2 650 FCFA »
+export function calculMontant({ vendu, prix, montant, montantLivre = 0, montantRevente = 0, details = [] }) {
+  const fmt = fmtN
+  const boutique = montant - montantLivre - montantRevente
+  const ventes = prix != null && vendu ? `${fmt(vendu)} vendu${vendu > 1 ? 's' : ''} × ${fmt(prix)} = ${fmt(boutique)}` : `ventes boutique ${fmt(boutique)}`
+  const parts = [ventes]
+  if (details.length) {
+    const det = regrouper(details).map((d) => `${fmt(d.quantite)} × ${fmt(d.prix)} ${d.client}${d.boutique ? ' [boutique]' : ''}`).join(', ')
+    parts.push(`livraisons ${fmt(montantLivre)} (${det})`)
+  }
+  if (montantRevente) parts.push(`revente ${fmt(montantRevente)}`)
+  return `${parts.join(' + ')} = ${fmt(montant)} FCFA`
+}
+
 // Livraisons effectuées : quantités et montants par produit (pour l'inventaire)
+// boutique = quantité prise dans le stock de la boutique (retirée du restant)
+// details = [{ client, numero, date, quantite, prix, boutique }] de chaque livraison
 export function livresParProduit(donnees, debut, fin) {
   const parProduit = new Map()
   for (const l of livraisonsPeriode(donnees, debut, fin)) {
     if (l.statut !== 'livree') continue
     for (const x of l.lignes) {
-      const p = parProduit.get(x.produitId) || { quantite: 0, montant: 0 }
+      const p = parProduit.get(x.produitId) || { quantite: 0, montant: 0, boutique: 0, details: [] }
       p.quantite += x.quantite
       p.montant += x.quantite * x.prix
+      if (depuisBoutique(l)) p.boutique += x.quantite
+      if (x.quantite > 0) p.details.push({ client: l.client, numero: l.numero, date: l.date, quantite: x.quantite, prix: x.prix, boutique: depuisBoutique(l) })
       parProduit.set(x.produitId, p)
     }
   }

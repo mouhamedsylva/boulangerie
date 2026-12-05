@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Ban, Banknote, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
 } from 'lucide-react'
-import { ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
+import { PREMIER_JOUR, PREMIER_MOIS, ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
 import {
-  STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes,
+  ORIGINES_LIVRAISON, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes,
 } from '../lib/livraisons'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
@@ -114,10 +114,12 @@ export default function Livraisons({ donnees, setDonnees }) {
         ? {
             id: l.id, client: l.client, telephone: l.telephone || '', lieu: l.lieu || '', date: l.date, heure: l.heure || '',
             livreur: l.livreur || '', note: l.note || '',
+            // Origine des pains : à choisir si elle n'a jamais été renseignée
+            depuisBoutique: typeof l.depuisBoutique === 'boolean' ? l.depuisBoutique : null,
             lignes: l.lignes.map((x) => ({ ...x, quantite: String(x.quantite), prix: String(x.prix) })),
           }
         : {
-            client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '',
+            client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '', depuisBoutique: null,
             lignes: produitsActifs[0]
               ? [{ produitId: produitsActifs[0].id, nom: produitsActifs[0].nom, quantite: '', prix: String(produitsActifs[0].prix) }]
               : [],
@@ -171,9 +173,10 @@ export default function Livraisons({ donnees, setDonnees }) {
       .filter((x) => x.quantite > 0)
     if (lignes.length === 0) return setErreur('Ajoutez au moins un pain avec une quantité.')
     if (lignes.some((x) => !Number.isInteger(x.prix) || x.prix < 0)) return setErreur('Chaque prix doit être un nombre entier (FCFA).')
+    if (typeof edition.depuisBoutique !== 'boolean') return setErreur('Indiquez d’où viennent les pains : stock de la boutique ou produits à part.')
     const valeurs = {
       client, telephone: edition.telephone.trim(), lieu: edition.lieu.trim(), date: edition.date, heure: edition.heure,
-      livreur: edition.livreur.trim(), note: edition.note.trim(), lignes,
+      livreur: edition.livreur.trim(), note: edition.note.trim(), lignes, depuisBoutique: edition.depuisBoutique,
     }
     if (edition.id) {
       majLivraison(edition.id, (l) => ({ ...l, ...valeurs }), 'Livraison modifiée')
@@ -251,14 +254,14 @@ export default function Livraisons({ donnees, setDonnees }) {
           </div>
           {vue === 'jour' && (
             <div className="navigateur-date">
-              <button className="btn-icone" onClick={() => setDate(ajouterJours(date, -1))} aria-label="Jour précédent"><ChevronLeft size={18} /></button>
+              <button className="btn-icone" onClick={() => setDate(ajouterJours(date, -1))} disabled={date <= PREMIER_JOUR} aria-label="Jour précédent"><ChevronLeft size={18} /></button>
               <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Date" />
               <button className="btn-icone" onClick={() => setDate(ajouterJours(date, 1))} aria-label="Jour suivant"><ChevronRight size={18} /></button>
             </div>
           )}
           {vue === 'releves' && (
             <div className="navigateur-date">
-              <button className="btn-icone" onClick={() => setMois(ajouterMois(mois, -1))} aria-label="Mois précédent"><ChevronLeft size={18} /></button>
+              <button className="btn-icone" onClick={() => setMois(ajouterMois(mois, -1))} disabled={mois <= PREMIER_MOIS} aria-label="Mois précédent"><ChevronLeft size={18} /></button>
               <span className="mois-courant">{formatMois(mois)}</span>
               <button className="btn-icone" onClick={() => setMois(ajouterMois(mois, 1))} disabled={estMoisCourant} aria-label="Mois suivant"><ChevronRight size={18} /></button>
             </div>
@@ -477,11 +480,26 @@ export default function Livraisons({ donnees, setDonnees }) {
               <div><button type="button" className="btn-lien" onClick={ajouterLigne}><Plus size={14} /> Ajouter un pain</button></div>
             </div>
 
+            <div className="champ">
+              <span>Origine des pains</span>
+              <div className="segment" role="tablist" aria-label="Origine des pains">
+                {ORIGINES_LIVRAISON.map((o) => (
+                  <button type="button" role="tab" key={String(o.id)} aria-selected={edition.depuisBoutique === o.id}
+                    onClick={() => setEdition({ ...edition, depuisBoutique: o.id })}>{o.libelle}</button>
+                ))}
+              </div>
+              <span className="sous-texte">
+                {typeof edition.depuisBoutique === 'boolean'
+                  ? ORIGINES_LIVRAISON.find((o) => o.id === edition.depuisBoutique).aide
+                  : 'À choisir : les pains sont-ils pris dans le stock de la boutique ou fabriqués à part ?'}
+              </span>
+            </div>
+
             <label className="champ">
               <span>Note <em className="facultatif">facultatif</em></span>
               <input value={edition.note} onChange={(e) => setEdition({ ...edition, note: e.target.value })} placeholder="ex. Livrer avant 7 h, porte de derrière" />
             </label>
-            <p className="aide">Le prix est modifiable pour un tarif client négocié. La livraison compte dans le chiffre d’affaires une fois marquée « Livrée » (elle ne touche pas le stock de la table de vente). Le client paie en fin de mois, depuis l’onglet « Relevés du mois ».</p>
+            <p className="aide">Le prix est modifiable pour un tarif client négocié. La livraison compte dans le chiffre d’affaires une fois marquée « Livrée » (si les pains sont pris dans le stock de la boutique, ils sont retirés du restant). Le client paie en fin de mois, depuis l’onglet « Relevés du mois ».</p>
             {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
           </form>
         )}
@@ -606,6 +624,9 @@ export default function Livraisons({ donnees, setDonnees }) {
                 <tr><td>Total</td><td className="num">{formatNombre(quantiteLivraison(detail))}</td><td></td><td className="num">{formatFCFA(montantLivraison(detail))}</td></tr>
               </tfoot>
             </table>
+            <p className="aide">
+              Origine des pains : {detail.depuisBoutique === true ? 'stock de la boutique (retirés du restant)' : detail.depuisBoutique === false ? 'produits à part' : 'non choisie (comptée comme produits à part)'}
+            </p>
             {detail.note && <p className="aide">Note : {detail.note}</p>}
 
             <div>

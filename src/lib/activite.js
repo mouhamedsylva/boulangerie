@@ -35,6 +35,12 @@ export function vueActivite(donnees, activite) {
   vue.livraisons = (donnees.livraisons || []).filter((l) => l.lignes.some((x) => ids.has(x.produitId)))
   // Dépenses communes : affichées seulement dans la vue « Tout »
   vue.depenses = []
+  // Wave est commun aux deux activités : compté dans « Tout » (ou s'il n'y a pas de pâtisserie)
+  // Wave et versements du propriétaire sont communs : comptés dans « Tout » (ou s'il n'y a pas de pâtisserie)
+  if (avecPatisserie(donnees)) {
+    vue.wave = []
+    vue.versements = []
+  }
   if (activite !== 'boulangerie') {
     vue.repas = []
     vue.farine = []

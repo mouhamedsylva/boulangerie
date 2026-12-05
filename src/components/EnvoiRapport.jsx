@@ -1,6 +1,10 @@
-import { useState } from 'react'
-import { Copy, MessageCircle, Send, Settings } from 'lucide-react'
-import { formatMois } from '../lib/format'
+import { useEffect, useMemo, useState } from 'react'
+import { Copy, Download, FileText, MessageCircle, Send, Settings, Share2 } from 'lucide-react'
+import { donneesRapportMois } from '../lib/rapportMois'
+import RapportMoisDocument from './RapportMois'
+import { donneesRapportJour } from '../lib/rapportJour'
+import RapportJourDocument from './RapportJour'
+import { formatDateFr, formatMois } from '../lib/format'
 import { lienWhatsApp, rapportJour, rapportMois } from '../lib/rapport'
 import { Modale } from './ui'
 
@@ -10,6 +14,34 @@ export function PanneauRapport({ donnees: vue, setDonnees, type, date, allerA })
   const donnees = vue.complet || vue // les rapports portent sur les deux activités
   const [copie, setCopie] = useState(false)
   const texte = type === 'mois' ? rapportMois(donnees, date) : rapportJour(donnees, date)
+  // Document mis en page (par défaut) ou message WhatsApp
+  const [affichage, setAffichage] = useState('document')
+  const r = useMemo(() => (type === 'mois' ? donneesRapportMois(donnees, date) : donneesRapportJour(donnees, date)), [type, donnees, date])
+  const [generation, setGeneration] = useState(false)
+  const [erreurPDF, setErreurPDF] = useState(false)
+  // Module PDF chargé à la demande (préchargé à l'ouverture)
+  const chargerPDF = () => (type === 'mois' ? import('../lib/pdfRapportMois') : import('../lib/pdfRapportJour'))
+  useEffect(() => {
+    ;(type === 'mois' ? import('../lib/pdfRapportMois') : import('../lib/pdfRapportJour')).catch(() => {})
+  }, [type])
+
+  async function avecPDF(action) {
+    setGeneration(true)
+    setErreurPDF(false)
+    try {
+      await action(await chargerPDF())
+    } catch (e) {
+      console.error('Génération du PDF impossible', e)
+      setErreurPDF(true)
+    } finally {
+      setGeneration(false)
+    }
+  }
+  const telechargerPDF = () => avecPDF((m) => (type === 'mois' ? m.telechargerPDFRapportMois(r) : m.telechargerPDFRapportJour(r)))
+  const partagerPDF = () => avecPDF(async (m) => {
+    const res = type === 'mois' ? await m.partagerPDFRapportMois(r, donnees) : await m.partagerPDFRapportJour(r, donnees)
+    if (res === 'partage' || res === 'repli') marquerEnvoye()
+  })
   const destinataires = donnees.parametres.destinataires || []
 
   // Rapport du mois : on retient qu'il a été envoyé (l'alerte du tableau de bord disparaît)
@@ -34,7 +66,22 @@ export function PanneauRapport({ donnees: vue, setDonnees, type, date, allerA })
 
   return (
     <div className="panneau-rapport">
-      <pre className="rapport-apercu">{texte}</pre>
+      <div className="rapport-onglets">
+        <div className="segment" role="tablist" aria-label="Présentation du rapport">
+          <button type="button" role="tab" aria-selected={affichage === 'document'} onClick={() => setAffichage('document')}><FileText size={14} /> Document</button>
+          <button type="button" role="tab" aria-selected={affichage === 'texte'} onClick={() => setAffichage('texte')}><MessageCircle size={14} /> Message WhatsApp</button>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn btn-secondaire" onClick={telechargerPDF} disabled={generation}><Download size={15} /> Télécharger le PDF</button>
+          <button type="button" className="btn btn-principal btn-whatsapp" onClick={partagerPDF} disabled={generation}><Share2 size={15} /> Partager le PDF</button>
+        </div>
+      </div>
+      {erreurPDF && <p className="texte-danger" role="alert">Le PDF n’a pas pu être généré. Rechargez la page puis réessayez.</p>}
+      {affichage === 'document' ? (
+        <div className="apercu-fond">{type === 'mois' ? <RapportMoisDocument r={r} /> : <RapportJourDocument r={r} />}</div>
+      ) : (
+        <pre className="rapport-apercu">{texte}</pre>
+      )}
       <div className="rapport-envoi">
         {destinataires.length === 0 && (
           <p className="discret">
@@ -72,7 +119,7 @@ export function PanneauRapport({ donnees: vue, setDonnees, type, date, allerA })
 }
 
 export default function ModaleRapport({ donnees, setDonnees, type, date, onFermer, allerA }) {
-  const titre = type === 'mois' ? `Rapport de ${formatMois(date).toLowerCase()}` : 'Rapport de la journée'
+  const titre = type === 'mois' ? `Rapport mensuel · ${formatMois(date)}` : `Rapport journalier · ${formatDateFr(date)}`
   return (
     <Modale ouverte titre={titre} onFermer={onFermer} large>
       <PanneauRapport donnees={donnees} setDonnees={setDonnees} type={type} date={date} allerA={allerA} />

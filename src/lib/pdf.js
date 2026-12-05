@@ -2,9 +2,10 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { formatNombre, formatFCFA, formatDateFr, formatPourcent, libellePeriode, aujourdhui } from './format'
 import { estPayee, montantLivraison, resumeLignes } from './livraisons'
-import { titreActivite } from './activite'
+import { libelleActivite, titreActivite } from './activite'
+import { heureTicket as heureCourte } from './caisse'
 import { formatKg, libelleRestant } from './farine'
-import { RAPPEL_CALCUL, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from './document'
+import { RAPPEL_CALCUL, calculsLivraisons, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from './document'
 
 // Palette du document (partagée avec les autres documents PDF)
 export const ENCRE = [28, 25, 23]
@@ -104,7 +105,7 @@ export function piedDePage(doc, nomBoulangerie, libelle) {
   }
 }
 
-function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements = [], depenses = [], livraisons = [], caisse, farine, invendus, activite, parActivite }) {
+function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements = [], depenses = [], depensesMois, livraisons = [], caisse, retraits, farine, invendus, activite, parActivite }) {
   const doc = new jsPDF({ format: 'a4', unit: 'mm' })
   const L = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
@@ -272,7 +273,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
       margin: { left: M, right: M, top: 18, bottom: 24 },
       head: [head],
       body,
-      foot: [foot],
+      foot: foot ? [foot] : undefined,
       showFoot: 'lastPage',
       theme: 'plain',
       styles: {
@@ -288,6 +289,21 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
       },
     })
     yCourant = doc.lastAutoTable.finalY
+  }
+
+  // Comment sont obtenus le restant et le montant des lignes avec livraison
+  const calculs = calculsLivraisons(lignes)
+  if (calculs.length) {
+    const pdfTexte = (t) => t.replaceAll('−', '-')
+    tableauAnnexe(
+      'Calcul des lignes avec livraison',
+      'Restant = boutique - vendu - livrés depuis la boutique',
+      ['Produit', 'Restant', 'Montant (FCFA)'],
+      calculs.map((c) => [c.nom, pdfTexte(c.restant), pdfTexte(c.montant)]),
+      null,
+      [],
+      { 0: { cellWidth: 32, textColor: ENCRE, fontStyle: 'bold' }, 1: { cellWidth: 62 } },
+    )
   }
 
   if (sup.avecLivraisons) {
@@ -337,20 +353,31 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     )
   }
 
-  if (sup.avecDepenses) {
-    const avecDate = debut !== fin
+  // Fermetures de caisse : somme laissée dans la caisse et somme emportée (traçabilité)
+  if (retraits?.liste.length) {
+    const col = retraits.plusieurs
     tableauAnnexe(
-      'Dépenses de la période',
-      'Achats et consommations, en FCFA',
-      avecDate ? ['Article', 'Date', 'Quantité', 'Somme'] : ['Article', 'Quantité', 'Somme'],
-      sup.depenses.map((d) =>
-        avecDate
-          ? [d.article, formatDateFr(d.date), d.quantite || '-', formatNombre(d.montant)]
-          : [d.article, d.quantite || '-', formatNombre(d.montant)],
-      ),
-      avecDate ? ['Total des dépenses', '', '', formatNombre(sup.totalDepenses)] : ['Total des dépenses', '', formatNombre(sup.totalDepenses)],
-      [avecDate ? 3 : 2],
-      { [avecDate ? 3 : 2]: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },
+      'Fermetures de caisse',
+      'Laissé dans la caisse et emporté, en FCFA',
+      ['Date', ...(col ? ['Caisse'] : []), 'Compté', 'Laissé en caisse', 'Emporté', 'Emporté par'],
+      retraits.liste.map((r) => [`${formatDateFr(r.date)} ${heureCourte(r.le)}`, ...(col ? [libelleActivite(r.activite)] : []), formatNombre(r.compte), formatNombre(r.laisse), formatNombre(r.emporte), r.emportePar || '-']),
+      ['Total', ...(col ? [''] : []), formatNombre(retraits.compte), formatNombre(retraits.laisse), formatNombre(retraits.emporte), ''],
+      col ? [2, 3, 4] : [1, 2, 3],
+      { [col ? 4 : 3]: { textColor: ENCRE, fontStyle: 'bold' } },
+    )
+  }
+
+  // Dépenses du mois : toujours listées, avec leur total
+  if (depensesMois) {
+    const corps = depensesMois.liste.map((d) => [d.article, formatDateFr(d.date), d.quantite || '-', formatNombre(d.montant)])
+    tableauAnnexe(
+      depensesMois.titre,
+      'Sommes payées, en FCFA',
+      ['Article', 'Date', 'Quantité', 'Somme'],
+      corps.length ? corps : [[{ content: 'Aucune dépense ce mois-ci', colSpan: 4 }]],
+      ['Total des dépenses du mois', '', '', formatNombre(depensesMois.total)],
+      [3],
+      { 3: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },
     )
   }
 
@@ -373,6 +400,9 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     ...(avecLivre ? [['Pains livrés', formatNombre(total.livre)]] : []),
     ['Prix moyen', formatFCFA(taux(total.montantBrut, total.sortis))],
     ...(total.repas > 0 ? [['Repas du personnel', `- ${formatFCFA(total.repas)}`, DANGER]] : []),
+    ...(total.wave > 0 ? [['Transferts Wave', `+ ${formatFCFA(total.wave)}`, [21, 128, 61]]] : []),
+    ...(caisse?.versements > 0 ? [['Versé par le propriétaire (caisse)', formatFCFA(caisse.versements)]] : []),
+    ...(retraits?.liste.length ? [['Emporté de la caisse', formatFCFA(retraits.emporte)]] : []),
     ...(sup.resteAEncaisser > 0 ? [['Livraisons à encaisser', formatFCFA(sup.resteAEncaisser), DANGER]] : []),
     ...(sup.avecDepenses
       ? [
@@ -429,7 +459,7 @@ export function telechargerPDF(params) {
 }
 
 // Résumé texte de l'inventaire (mise en forme WhatsApp : *gras*)
-export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnements = [], depenses = [], livraisons = [], caisse, farine, invendus, activite, parActivite }) {
+export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnements = [], depenses = [], depensesMois, livraisons = [], caisse, retraits, farine, invendus, activite, parActivite }) {
   const sup = sectionsComplementaires(abonnements, depenses, livraisons)
   const lignes = inventaire.lignes
     .filter((l) => l.fabrique || l.sortis)
@@ -442,11 +472,15 @@ export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnement
     '',
     `Stock restant : ${formatNombre(inventaire.total.restant)}`,
     ...(inventaire.total.repas > 0 ? [`Repas du personnel : - ${formatFCFA(inventaire.total.repas)}`] : []),
+    ...(inventaire.total.wave > 0 ? [`Transferts Wave : + ${formatFCFA(inventaire.total.wave)}`] : []),
     `*Total vendu${inventaire.total.repas > 0 ? ' (après repas)' : ''} : ${formatFCFA(inventaire.total.montant)}*`,
     ...(parActivite || []).map((a) => `• ${a.libelle} : ${formatFCFA(a.montant)}`),
     ...(farine?.jours ? [`Farine utilisée : ${formatKg(farine.kg)} kg`] : []),
     ...(farine?.restant != null ? [`Farine ${libelleRestant(farine, fin).replace('Reste', 'restante')}`] : []),
-    ...(caisse?.jours ? [`Total en caisse : ${formatFCFA(caisse.montant)}`] : []),
+    ...(caisse?.jours ? [`${caisse.waveJours ? 'Espèces en caisse' : 'Total en caisse'} : ${formatFCFA(caisse.montant)}`] : []),
+    ...(caisse?.waveJours ? [`*Total encaissé (espèces + Wave) : ${formatFCFA(caisse.montant + caisse.wave)}*`] : []),
+    ...(caisse?.versements > 0 ? [`Versé par le propriétaire (caisse) : ${formatFCFA(caisse.versements)}`] : []),
+    ...(retraits?.liste.length ? [`Fermetures de caisse : laissé ${formatFCFA(retraits.laisse)} · emporté ${formatFCFA(retraits.emporte)}`] : []),
     ...(invendus?.lignes.length
       ? [`Invendus : ${formatNombre(invendus.total.jete)} jetés, ${formatNombre(invendus.total.donne)} donnés, ${formatNombre(invendus.total.revendu)} revendus, ${formatNombre(invendus.total.transforme)} transformés · pertes ${formatFCFA(invendus.total.pertes)}`]
       : []),
@@ -466,6 +500,9 @@ export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnement
           `Dépenses : ${formatFCFA(sup.totalDepenses)}`,
           `*Résultat : ${formatFCFA(inventaire.total.montant - sup.totalDepenses)}*`,
         ]
+      : []),
+    ...(depensesMois && !depensesMois.memeQuePeriode
+      ? [`${depensesMois.titre.replace(' · ', ' (')}) : ${formatFCFA(depensesMois.total)}`]
       : []),
   ].join('\n')
 }

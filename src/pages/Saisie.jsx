@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Truck, TriangleAlert, Wheat } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
-import { livresParProduit } from '../lib/livraisons'
+import { ORIGINES_LIVRAISON, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, resumeLignes } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
 import { avecFarine, farineDuJour, formatKg, libelleSacs } from '../lib/farine'
 import { Badge, EnTetePage, Kpi, Vide } from '../components/ui'
@@ -10,6 +10,7 @@ import { reventeParProduit } from '../lib/invendus'
 import CarteInvendus from '../components/Invendus'
 import ChampRepas from '../components/Repas'
 import { repasDuJour, totalRepas } from '../lib/repas'
+import { waveDuJour } from '../lib/wave'
 import ClotureJournee from '../components/ClotureJournee'
 import EtatCloture from '../components/EtatCloture'
 
@@ -108,12 +109,18 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
   const revente = reventeParProduit(donnees, date, date)
   // Repas du personnel : retirés de la vente totale du jour
   const repas = totalRepas(repasDuJour(donnees, date))
+  // Transferts Wave du jour : ajoutés au chiffre d'affaires
+  const wave = waveDuJour(donnees, date) || 0
   const estAujourdhui = date === aujourdhui()
   const duJour = donnees.saisies[date] || {}
   const veille = donnees.saisies[ajouterJours(date, -1)] || {}
-  // Livraisons effectuées ce jour : elles sortent aussi du stock
+  // Livraisons effectuées ce jour. Celles « prises dans le stock de la boutique »
+  // sont retirées du restant ; les « produits à part » ne le touchent pas.
   const livres = livresParProduit(donnees, date, date)
   const avecLivraisons = livres.size > 0
+  const livraisonsDuJour = livraisonsPeriode(donnees, date, date)
+  const idsProduits = new Set(donnees.produits.map((p) => p.id))
+  const livraisonsVisibles = livraisonsDuJour.filter((l) => l.lignes.some((x) => idsProduits.has(x.produitId)))
 
   // Produits actifs + produits désactivés ayant déjà une saisie ce jour-là
   const produits = donnees.produits
@@ -122,17 +129,18 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
 
   const lignes = produits.map((p) => {
     const s = duJour[p.id] || { fabrique: 0, vendu: 0 }
-    const liv = livres.get(p.id) || { quantite: 0, montant: 0 }
-    // Les livraisons (commandées la veille) ne sortent pas du stock de la table de vente
-    const disponible = s.fabrique || 0
+    const liv = livres.get(p.id) || { quantite: 0, montant: 0, boutique: 0, details: [] }
+    // Disponible à la vente = boutique − livraisons prises dans le stock de la boutique
+    const disponible = (s.fabrique || 0) - liv.boutique
     const prix = s.prixVente ?? p.prix
     const rv = revente.get(p.id) || { quantite: 0, montant: 0 }
     return {
-      p, s, disponible, prix, livre: liv.quantite, revendu: rv.quantite,
+      p, s, disponible, prix, livre: liv.quantite, livreBoutique: liv.boutique, detailsLivraisons: liv.details, revendu: rv.quantite,
       depassement: (s.vendu || 0) > disponible,
       restant: disponible - (s.vendu || 0),
       montant: (s.vendu || 0) * prix + liv.montant + rv.montant,
       montantRevente: rv.montant,
+      montantLivre: liv.montant,
     }
   })
   const total = lignes.reduce(
@@ -149,6 +157,19 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
   )
   const alertes = lignes.filter((l) => l.depassement)
   const peutReprendre = !verrouille && produits.some((p) => veille[p.id]?.fabrique > 0 && !(duJour[p.id]?.fabrique > 0))
+
+  // Origine des pains d'une livraison : stock de la boutique (true) ou produits à part (false)
+  function choisirOrigine(id, valeur) {
+    setDonnees((d) => ({
+      ...d,
+      livraisons: (d.livraisons || []).map((l) =>
+        l.id === id && l.depuisBoutique !== valeur
+          ? { ...l, depuisBoutique: valeur, historique: [...(l.historique || []), evenement(valeur ? 'Pains pris dans le stock de la boutique' : 'Pains produits à part')] }
+          : l,
+      ),
+    }))
+  }
+  const lignesCalcul = lignes.filter((l) => l.livre > 0)
 
   function modifier(produit, champ, valeur) {
     // Champ vidé = non saisi ; « 0 » tapé = zéro saisi (affiché comme tel)
@@ -216,12 +237,13 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
         <Kpi libelle="Fabriqué" valeur={formatNombre(total.fabrique)} />
         <Kpi libelle="Vendu" valeur={formatNombre(total.vendu)} detail={avecLivraisons && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
         <Kpi libelle="Restant" valeur={formatNombre(total.restant)} />
-        <Kpi accent libelle="Chiffre d’affaires" valeur={formatNombre(total.montant - repas)} unite="FCFA"
-          detail={(total.revendu > 0 || repas > 0) && (
+        <Kpi accent libelle="Chiffre d’affaires" valeur={formatNombre(total.montant - repas + wave)} unite="FCFA"
+          detail={(total.revendu > 0 || repas > 0 || wave > 0) && (
             <span className="discret">
               {total.revendu > 0 && `dont ${formatFCFA(total.montantRevente)} de revente (${formatNombre(total.revendu)} invendus d’hier)`}
               {total.revendu > 0 && repas > 0 && ' · '}
               {repas > 0 && `après ${formatFCFA(repas)} de repas du personnel`}
+              {wave > 0 && `${total.revendu > 0 || repas > 0 ? ' · ' : ''}dont ${formatFCFA(wave)} par Wave`}
             </span>
           )} />
       </div>
@@ -250,7 +272,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
             <h2>{formatDateLongue(date)}</h2>
             <p>
               {produits.length} produit{produits.length > 1 ? 's' : ''} en vente
-              {avecLivraisons && <> · <Truck size={13} className="icone-texte" /> {formatNombre(total.livre)} pains livrés aux clients (colonne « Livré », comptés à part du stock)</>}
+              {avecLivraisons && <> · <Truck size={13} className="icone-texte" /> {formatNombre(total.livre)} pains livrés aux clients (colonne « Livré »)</>}
             </p>
           </div>
           {peutReprendre && (
@@ -281,7 +303,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                 </tr>
               </thead>
               <tbody>
-                {lignes.map(({ p, s, prix, livre, depassement, restant, montant }) => (
+                {lignes.map(({ p, s, prix, livre, livreBoutique, depassement, restant, montant }) => (
                   <tr key={p.id} className={depassement ? 'ligne-alerte' : ''}>
                     <td className="col-produit">
                       <div className="cellule-produit">
@@ -317,6 +339,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                       ) : (
                         <span className={restant === 0 && s.fabrique ? 'discret' : ''}>{formatNombre(restant)}</span>
                       )}
+                      {livreBoutique > 0 && <span className="sous-texte">dont {formatNombre(livreBoutique)} livré{livreBoutique > 1 ? 's' : ''}</span>}
                     </td>
                     {avecLivraisons && (
                       <td className="num" data-label="Livré">{livre ? formatNombre(livre) : <span className="discret">—</span>}</td>
@@ -339,7 +362,62 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
             </table>
           </div>
         )}
+
+        {lignesCalcul.length > 0 && (
+          <div className="calcul-restant">
+            <strong>Calcul des lignes avec livraison</strong>
+            <ul>
+              {lignesCalcul.map((l) => (
+                <li key={l.p.id}>
+                  <span className="nom">{l.p.nom}</span>
+                  <span>Restant : {calculRestant({ fabrique: l.s.fabrique, vendu: l.s.vendu, details: l.detailsLivraisons, restant: l.restant })}</span>
+                  <span>Montant : {calculMontant({ vendu: l.s.vendu || 0, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente, details: l.detailsLivraisons })}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
+
+      {livraisonsVisibles.length > 0 && (
+        <section className="carte livraisons-saisie">
+          <div className="carte-entete">
+            <div>
+              <h2><Truck size={18} className="icone-texte" /> Livraisons du jour</h2>
+              <p>Choisissez pour chaque livraison d’où viennent les pains : du stock de la boutique (retirés du restant) ou produits à part.</p>
+            </div>
+          </div>
+          <ul className="liste-origines">
+            {livraisonsVisibles.map((l) => {
+              const choix = l.depuisBoutique === true ? true : l.depuisBoutique === false ? false : null
+              return (
+                <li key={l.id}>
+                  <div className="origine-infos">
+                    <span className="nom">{l.client}</span>
+                    <span className="sous-texte">
+                      {l.numero} · {resumeLignes(l)}
+                      {l.statut !== 'livree' && ' · pas encore livrée (comptée une fois livrée)'}
+                    </span>
+                  </div>
+                  <div className="origine-choix">
+                    {choix === null && <Badge ton="avertissement">À choisir</Badge>}
+                    <div className="segment" role="tablist" aria-label={`Origine des pains — ${l.client}`}>
+                      {ORIGINES_LIVRAISON.map((o) => (
+                        <button type="button" role="tab" key={String(o.id)} title={o.aide} aria-selected={choix === o.id}
+                          disabled={verrouille} onClick={() => choisirOrigine(l.id, o.id)}>{o.libelle}</button>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          {verrouille && <p className="aide"><Lock size={13} className="icone-texte" /> Journée clôturée : rouvrez-la pour changer l’origine des pains.</p>}
+          {livraisonsVisibles.some((l) => !depuisBoutique(l) && l.depuisBoutique !== false) && (
+            <p className="aide">Tant qu’aucun choix n’est fait, la livraison compte comme « Produits à part ».</p>
+          )}
+        </section>
+      )}
 
       <CarteInvendus donnees={donnees} setDonnees={setDonnees} date={date} lignes={lignes} verrouille={verrouille} />
     </>

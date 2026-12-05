@@ -928,3 +928,132 @@
   .bilan-mois .bilan-chiffres { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 }
 .bilan-mois .bilan-chiffres:has(> div:only-child) { grid-template-columns: minmax(220px, 320px); justify-content: start; }
+
+/* ---------- Paiements Wave (carte Total de caisse) ---------- */
+.champ-wave {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(150px, 200px); align-items: center; gap: .5rem .85rem;
+  margin-top: 1rem; padding: .75rem .9rem; border: 1px solid #c9e3f7; border-radius: 12px; background: #f2f9ff;
+}
+.champ-wave label { display: flex; flex-direction: column; gap: .05rem; }
+.champ-wave label strong { color: var(--encre); font-size: .9rem; }
+.champ-wave label .discret { font-size: .78rem; }
+.champ-wave input { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wave-icone { display: block; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+.champ-versement { margin-top: .6rem; border-color: #e7dcc9; background: var(--surface-2); }
+.versement-icone { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-doux); color: var(--accent); }
+@media (max-width: 560px) {
+  .champ-wave { grid-template-columns: auto minmax(0, 1fr); }
+  .champ-wave .champ-suffixe { grid-column: 1 / -1; }
+}
+.total-caisse-form[hidden] { display: none; }
+
+/* Fermeture de la caisse : laissé / emporté */
+.fermeture-caisse { margin-top: .6rem; padding: .75rem .9rem; border: 1px solid #d9d2f2; border-radius: 12px; background: #f8f6ff; display: flex; flex-direction: column; gap: .65rem; }
+.fermeture-caisse .versement-icone { background: #ebe5ff; color: #5b45b0; }
+.fermeture-titre { display: flex; align-items: center; gap: .85rem; }
+.fermeture-titre > div { display: flex; flex-direction: column; gap: .05rem; }
+.fermeture-titre strong { color: var(--encre); font-size: .9rem; }
+.fermeture-titre .discret { font-size: .78rem; }
+.fermeture-caisse > p { margin: 0; font-size: .82rem; }
+.fermeture-champs { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) minmax(150px, 1fr); gap: .6rem .85rem; align-items: end; }
+.fermeture-champs .champ { margin: 0; }
+.fermeture-champs input[type="number"] { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fermeture-resultat { display: flex; flex-direction: column; gap: .05rem; padding: .45rem .7rem; border-radius: 10px; background: #fff; border: 1px solid #e4def7; }
+.fermeture-resultat strong { font-size: 1.05rem; color: #4b3a9c; font-variant-numeric: tabular-nums; }
+.fermeture-resultat small { font-size: .72rem; }
+.fermeture-vide strong { color: var(--discret); }
+.fermeture-nouvelle .fermeture-resultat { grid-column: span 2; }
+.fermeture-nouvelle .btn { align-self: stretch; justify-content: center; }
+.fermeture-nouvelle[hidden] { display: none; }
+@media (max-width: 640px) {
+  .fermeture-champs { grid-template-columns: 1fr; }
+  .fermeture-nouvelle .fermeture-resultat { grid-column: auto; }
+}
+
+/* ---------- Dépenses : statuts (À acheter, Acheté(e) partiellement, Acheté(e)) ---------- */
+.statut-depense { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; }
+.statut-depense small { font-size: .74rem; white-space: nowrap; }
+.tableau-depenses .col-actions { white-space: nowrap; }
+.actions-statut { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
+.actions-statut .btn { margin: 0; }
+.btn-achete { background: var(--succes-fond); border-color: #abefc6; color: var(--succes); }
+.btn-achete:hover:not(:disabled) { background: #d1fadf; }
+.tableau-depenses tfoot .total-paye td { color: var(--succes); font-weight: 700; }
+.tableau-depenses tfoot .total-paye td.num { color: var(--succes); }
+.tableau-depenses tfoot .total-prevu td { color: var(--encre); font-weight: 800; border-top: 0; }
+.modale .segment { width: fit-content; }
+@media (max-width: 760px) {
+  .tableau-depenses tfoot { display: block; }
+  .actions-statut { justify-content: flex-end; }
+}
+
+/* ---------- Livraisons et stock de la boutique ---------- */
+.calcul-restant { margin-top: 1rem; padding: .85rem 1rem; border-radius: 10px; background: var(--accent-doux); font-size: .86rem; }
+.calcul-restant > strong { display: block; margin-bottom: .4rem; color: var(--encre); }
+.calcul-restant ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; }
+.calcul-restant li { display: grid; gap: .1rem; }
+.calcul-restant li .nom { font-weight: 700; color: var(--encre); }
+.calcul-restant .tableau-conteneur { background: var(--surface); border-radius: 8px; }
+.tableau-calculs td:first-child { white-space: nowrap; }
+.tableau-calculs td { white-space: normal; vertical-align: top; font-size: .84rem; }
+.liste-origines { margin: 0; padding: 0; list-style: none; display: grid; gap: .5rem; }
+.liste-origines li { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; flex-wrap: wrap; padding: .7rem .85rem; border: 1px solid var(--bordure); border-radius: 10px; }
+.origine-infos { display: grid; gap: .15rem; min-width: 0; }
+.origine-infos .nom { font-weight: 700; }
+.origine-infos .sous-texte { color: var(--discret); }
+.origine-choix { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.segment button:disabled { cursor: not-allowed; opacity: .6; }
+
+/* ---------- Dépenses par jour ---------- */
+.colonne-cartes { display: grid; gap: 1.25rem; align-content: start; }
+@media (min-width: 1100px) { .colonne-cartes { gap: 1.5rem; } }
+.tableau-depenses .entete-jour td { background: var(--accent-doux); padding: .6rem 1.1rem; border-top: 1px solid var(--bordure); }
+.entete-jour-contenu { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
+.entete-jour-date { display: inline-flex; align-items: center; gap: .45rem; font-weight: 700; color: var(--accent-fonce); }
+.entete-jour-date small, .entete-jour-total small { font-weight: 500; color: var(--discret); font-size: .76rem; }
+.entete-jour-total { display: inline-flex; align-items: baseline; gap: .45rem; font-weight: 800; color: var(--encre); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .tableau-produits tbody tr.entete-jour { display: block; padding: 0; }
+  .tableau-depenses .entete-jour td { display: block; padding: .6rem 1rem; }
+}
+.clotures-depenses { display: grid; gap: .6rem; padding: 0 1.25rem 1rem; }
+.clotures-depenses .alerte { margin: 0; }
+
+/* ---------- Rapport mensuel (document) ---------- */
+.doc-rapport .doc-infos { grid-template-columns: 1.6fr 1fr 1fr 1fr; }
+.doc-kpis > .doc-kpi-danger { border-color: #f3c7c2; background: #fdf4f3; }
+.doc-kpi-danger strong { color: var(--danger); }
+.doc-kpis > .doc-kpi-succes { border-color: #bbe5c8; background: #f2fbf5; }
+.doc-kpi-succes strong { color: var(--succes); }
+.rapport-graphique { display: block; width: 100%; height: auto; margin: .2rem 0 .4rem; }
+.rapport-graphique .axe { stroke: #d6d0c8; stroke-width: 1; }
+.rapport-graphique .zone { fill: transparent; }
+.rapport-graphique g:hover .zone { fill: rgba(180, 98, 32, .06); }
+.rapport-graphique .barre { fill: #d9a47a; }
+.rapport-graphique .barre.meilleure { fill: var(--accent); }
+.rapport-graphique text { font-size: 10px; fill: #78716c; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.rapport-graphique .valeur { font-weight: 700; fill: var(--encre); }
+.rapport-colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.doc-tableau-leger td { padding: .5rem .5rem; }
+.rapport-detail { display: block; font-weight: 400; color: #78716c; font-size: .66rem; }
+.rapport-note { margin: .4rem 0 0; font-size: .7rem; color: #78716c; }
+.rapport-liste { margin: 0; display: grid; }
+.rapport-liste > div { display: flex; justify-content: space-between; gap: 1rem; padding: .42rem .1rem; border-bottom: 1px solid #e4dfd8; font-size: .74rem; }
+.rapport-liste dt { color: #78716c; }
+.rapport-liste dd { margin: 0; color: var(--encre); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.rapport-liste > div.fort { background: #f8f6f2; padding-left: .5rem; padding-right: .5rem; }
+.rapport-liste > div.fort dt, .rapport-liste > div.fort dd { color: var(--encre); font-weight: 800; }
+.rapport-liste dd.texte-danger { color: var(--danger); }
+.rapport-liste dd.texte-succes { color: var(--succes); }
+.rapport-col-barre { width: 34%; }
+.rapport-col-barre .rapport-barre { display: inline-block; vertical-align: middle; width: calc(100% - 3.2rem); height: 6px; border-radius: 3px; background: #efe9e1; overflow: hidden; }
+.rapport-barre span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.rapport-pct { display: inline-block; width: 3rem; text-align: right; color: #78716c; font-variant-numeric: tabular-nums; }
+.doc-tableau tfoot .doc-ligne-secondaire td { background: #faf8f5; font-weight: 600; color: #78716c; border-top: 0; }
+.rapport-observations { margin: .45rem 0 0; padding-left: 1rem; display: grid; gap: .3rem; font-size: .72rem; line-height: 1.45; }
+.doc-total-negatif { box-shadow: inset 4px 0 0 var(--danger); }
+.rapport-vide { margin: .4rem 0 0; font-size: .74rem; }
+/* Fenêtre du rapport */
+.rapport-onglets { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.rapport-onglets .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 700px) { .rapport-colonnes { grid-template-columns: 1fr; } }

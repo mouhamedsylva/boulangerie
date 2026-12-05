@@ -62,6 +62,8 @@ export function libellePeriode(debut, fin) {
 
 // Premier jour d'activité de la boulangerie : on ne remonte pas avant
 export const PREMIER_JOUR = '2026-12-02'
+// Premier mois d'activité (AAAA-MM-01) : on ne recule pas avant
+export const PREMIER_MOIS = PREMIER_JOUR.slice(0, 8) + '01'
 
 // Date ramenée entre le premier jour et aujourd'hui
 export function bornerJour(iso) {

@@ -6,7 +6,8 @@ import { clotureDu, sansCloture } from '../lib/cloture'
 import { hasherPin } from '../lib/store'
 
 // Bandeau « journée clôturée » avec réouverture (code PIN demandé s'il existe)
-export default function EtatCloture({ donnees, setDonnees, date, onVoir }) {
+// texte : explication sous le titre ; avecDate : précise le jour concerné (pages hors Saisie)
+export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, avecDate = false }) {
   const cloture = clotureDu(donnees, date)
   const [demande, setDemande] = useState(false)
   const [pin, setPin] = useState('')
@@ -31,8 +32,8 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir }) {
     <div className="alerte alerte-info alerte-action bandeau-cloture" role="status">
       <Lock size={18} />
       <div>
-        <strong>Journée clôturée le {new Date(cloture.le).toLocaleDateString('fr-FR')} à {heureTicket(cloture.le)}</strong>
-        <p>Les chiffres de ce jour sont verrouillés.{cloture.note ? ` Note : ${cloture.note}` : ''}</p>
+        <strong>{avecDate ? `Journée du ${formatDateFr(date)} clôturée` : 'Journée clôturée'} le {new Date(cloture.le).toLocaleDateString('fr-FR')} à {heureTicket(cloture.le)}</strong>
+        <p>{texte || 'Les chiffres de ce jour sont verrouillés.'}{cloture.note ? ` Note : ${cloture.note}` : ''}</p>
       </div>
       <div className="actions">
         {onVoir && <button className="btn btn-secondaire" onClick={onVoir}>Récapitulatif et rapport</button>}

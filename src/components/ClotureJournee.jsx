@@ -32,6 +32,7 @@ export function Recapitulatif({ r }) {
         <Ligne libelle="Vendus en boutique" valeur={`${formatNombre(r.boutique.vendu)} · ${formatFCFA(r.boutique.montant)}`} />
         {r.revente.pains > 0 && <Ligne libelle="Revente invendus d’hier" valeur={`${formatNombre(r.revente.pains)} · ${formatFCFA(r.revente.montant)}`} />}
         {r.repas?.total > 0 && <Ligne libelle="Repas du personnel" valeur={`− ${formatFCFA(r.repas.total)}`} ton="danger" />}
+        {r.caisse.wave > 0 && <Ligne libelle="Transferts Wave" valeur={`+ ${formatFCFA(r.caisse.wave)}`} ton="succes" />}
         <Ligne libelle={r.repas?.total > 0 ? "Total des ventes (après repas)" : "Total des ventes"} valeur={formatFCFA(r.ventes)} />
       </Bloc>
       <Bloc titre="Livraisons">
@@ -57,14 +58,32 @@ export function Recapitulatif({ r }) {
               valeur={a.compte === null ? 'Non comptée' : `${formatFCFA(a.compte)} · ${signe(a.ecart)}`}
               ton={a.compte === null ? 'danger' : a.ecart ? (a.ecart > 0 ? 'succes' : 'danger') : undefined} />
           ))}
+          {'wave' in r.caisse && <Ligne libelle="Wave (commun)" valeur={r.caisse.wave === null ? 'Non saisi' : formatFCFA(r.caisse.wave)} ton={r.caisse.wave === null ? 'danger' : undefined} />}
+          {r.caisse.versement > 0 && <Ligne libelle="Versé par le propriétaire (commun)" valeur={formatFCFA(r.caisse.versement)} />}
+          {r.activites.filter((a) => a.fondVeille > 0).map((a) => <Ligne key={`f-${a.id}`} libelle={`Fond laissé la veille · ${a.libelle}`} valeur={formatFCFA(a.fondVeille)} />)}
+          {r.activites.filter((a) => a.laisse != null).map((a) => (
+            <Ligne key={`r-${a.id}`} libelle={`${a.libelle} : laissé en caisse / emporté${a.emportePar ? ` (${a.emportePar})` : ''}`} valeur={`${formatFCFA(a.laisse)} / ${formatFCFA(a.emporte)}`} />
+          ))}
+          {r.caisse.wave != null && r.activites.every((a) => a.compte !== null) && (
+            <Ligne libelle={`Total encaissé, espèces + Wave (attendu ${formatFCFA(r.caisse.attendu)})`}
+              valeur={`${formatFCFA(r.caisse.encaisse)} · ${signe(r.caisse.ecart)}`}
+              ton={r.caisse.ecart === 0 ? undefined : r.caisse.ecart > 0 ? 'succes' : 'danger'} />
+          )}
         </Bloc>
       ) : (
       <Bloc titre="Caisse">
-        <Ligne libelle="Comptée" valeur={r.caisse.compte === null ? 'Non comptée' : `${formatFCFA(r.caisse.compte)} (${heureTicket(r.caisse.le)})`} />
-        <Ligne libelle={r.repas?.total > 0 ? "Attendue (boutique − repas)" : "Attendue (ventes boutique)"} valeur={formatFCFA(r.caisse.attendu)} />
+        <Ligne libelle={'wave' in r.caisse ? 'Espèces comptées' : 'Comptée'} valeur={r.caisse.compte === null ? 'Non comptée' : `${formatFCFA(r.caisse.compte)} (${heureTicket(r.caisse.le)})`} />
+        {'wave' in r.caisse && <Ligne libelle="Reçu par Wave" valeur={r.caisse.wave === null ? 'Non saisi' : formatFCFA(r.caisse.wave)} ton={r.caisse.wave === null ? 'danger' : undefined} />}
+        {r.caisse.wave != null && r.caisse.encaisse != null && <Ligne libelle="Total encaissé" valeur={formatFCFA(r.caisse.encaisse)} />}
+        {r.caisse.versement > 0 && <Ligne libelle="Versé par le propriétaire" valeur={formatFCFA(r.caisse.versement)} />}
+        {r.caisse.fondVeille > 0 && <Ligne libelle="Fond laissé la veille" valeur={formatFCFA(r.caisse.fondVeille)} />}
+        <Ligne libelle={`Attendue (boutique${r.repas?.total > 0 ? ' − repas' : ''}${r.caisse.wave > 0 ? ' + Wave' : ''}${r.caisse.versement > 0 ? ' + versement' : ''}${r.caisse.fondVeille > 0 ? ' + fond' : ''})`} valeur={formatFCFA(r.caisse.attendu)} />
         {r.caisse.ecart !== null && (
           <Ligne libelle="Écart" valeur={signe(r.caisse.ecart)} ton={r.caisse.ecart === 0 ? undefined : r.caisse.ecart > 0 ? 'succes' : 'danger'} />
         )}
+        {r.caisse.laisse != null && <Ligne libelle="Laissé dans la caisse" valeur={formatFCFA(r.caisse.laisse)} />}
+        {r.caisse.emporte != null && <Ligne libelle={`Emporté${r.caisse.emportePar ? ` par ${r.caisse.emportePar}` : ''}`} valeur={formatFCFA(r.caisse.emporte)} />}
+        {r.caisse.compte !== null && r.caisse.laisse == null && <Ligne libelle="Laissé / emporté" valeur="Non noté" ton="danger" />}
       </Bloc>
       )}
       {r.activites && (

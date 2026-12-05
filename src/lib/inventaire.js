@@ -1,10 +1,11 @@
 import { livresParProduit } from './livraisons'
 import { reventeParProduit } from './invendus'
 import { repasPeriode } from './repas'
+import { wavePeriode } from './wave'
 
 // Calcule l'inventaire par produit sur une période [debut, fin] (dates AAAA-MM-JJ)
-// Stock restant = fabriqué − vendu (table de vente). Les livraisons sont
-// commandées la veille et produites à part : elles ne sortent pas de ce stock.
+// Stock restant = fabriqué − vendu − livraisons prises dans le stock de la boutique.
+// Les livraisons « produits à part » (commandées la veille) ne sortent pas de ce stock.
 // Montant = ventes boutique (prix enregistré au moment de la vente)
 //         + livraisons effectuées (prix figé sur le bon de livraison)
 //         + revente des invendus de la veille (prix réduit)
@@ -14,7 +15,7 @@ export function calculerInventaire(donnees, debut, fin) {
   const lignes = new Map()
   const ligne = (produit) => {
     if (!lignes.has(produit.id)) {
-      lignes.set(produit.id, { produit, fabrique: 0, vendu: 0, livre: 0, montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0, prix: new Set() })
+      lignes.set(produit.id, { produit, fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, detailsLivraisons: [], montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0, prix: new Set() })
     }
     return lignes.get(produit.id)
   }
@@ -39,6 +40,8 @@ export function calculerInventaire(donnees, debut, fin) {
     if (!produit) continue
     const l = ligne(produit)
     l.livre += liv.quantite
+    l.livreBoutique += liv.boutique
+    l.detailsLivraisons.push(...liv.details)
     l.montantLivre += liv.montant
     l.montant += liv.montant
   }
@@ -66,7 +69,9 @@ export function calculerInventaire(donnees, debut, fin) {
       vendu: l.vendu,
       livre: l.livre,
       sortis: l.vendu + l.livre,
-      restant: l.fabrique - l.vendu,
+      livreBoutique: l.livreBoutique,
+      detailsLivraisons: l.detailsLivraisons,
+      restant: l.fabrique - l.vendu - l.livreBoutique,
       montant: l.montant,
       montantLivre: l.montantLivre,
       revendu: l.revendu,
@@ -79,6 +84,7 @@ export function calculerInventaire(donnees, debut, fin) {
       fabrique: t.fabrique + l.fabrique,
       vendu: t.vendu + l.vendu,
       livre: t.livre + l.livre,
+      livreBoutique: t.livreBoutique + l.livreBoutique,
       sortis: t.sortis + l.sortis,
       restant: t.restant + l.restant,
       montant: t.montant + l.montant,
@@ -86,12 +92,14 @@ export function calculerInventaire(donnees, debut, fin) {
       revendu: t.revendu + l.revendu,
       montantRevente: t.montantRevente + l.montantRevente,
     }),
-    { fabrique: 0, vendu: 0, livre: 0, sortis: 0, restant: 0, montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0 },
+    { fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, sortis: 0, restant: 0, montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0 },
   )
 
   total.montantBrut = total.montant
   total.repas = repasPeriode(donnees, debut, fin).total
-  total.montant = total.montantBrut - total.repas
+  // Transferts Wave : ventes en plus de celles saisies (commun aux deux activités)
+  total.wave = wavePeriode(donnees, debut, fin).total
+  total.montant = total.montantBrut - total.repas + total.wave
 
   return { lignes: resultat, total }
 }

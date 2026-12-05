@@ -7,7 +7,7 @@ import { ACCENT, BORD, ENCRE, FOND, GRIS, M, TEXTE, enTeteDocument, etiquette, p
 export const nomFichierDepenses = (mois) => `depenses_${mois.slice(0, 7)}.pdf`
 
 // mois : 'AAAA-MM-01' ; depenses : dépenses du mois ; repartition : par article
-export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois, depenses, repartition }) {
+export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois, depenses, repartition, totalPrevu }) {
   const doc = new jsPDF({ format: 'a4', unit: 'mm' })
   const L = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
@@ -97,7 +97,10 @@ export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois
     showFoot: 'lastPage',
     head: [['Article', 'Quantité', 'Somme']],
     body,
-    foot: [[`Total du mois (${depenses.length} achat${depenses.length > 1 ? 's' : ''})`, '', formatFCFA(total)]],
+    foot: [
+      [`Total payé du mois (${depenses.length} achat${depenses.length > 1 ? 's' : ''})`, '', formatFCFA(total)],
+      ...(totalPrevu > total ? [['Total prévu (dont reste à acheter ' + formatFCFA(totalPrevu - total) + ')', '', formatFCFA(totalPrevu)]] : []),
+    ],
     styles: { font: 'helvetica', fontSize: 8.6, textColor: TEXTE, valign: 'middle', cellPadding: { top: 2.6, bottom: 2.6, left: 4, right: 3 } },
     headStyles: { fillColor: ENCRE, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.4, cellPadding: { top: 3.2, bottom: 3.2, left: 4, right: 3 } },
     bodyStyles: { lineWidth: { bottom: 0.15 }, lineColor: BORD },

@@ -32,6 +32,10 @@ const DONNEES_INITIALES = {
   clotures: [],
   // repas du personnel (petit-déjeuner, déjeuner) par jour : voir lib/repas.js
   repas: [],
+  // paiements reçus par Wave (un total par jour) : voir lib/wave.js
+  wave: [],
+  // sommes versées par le propriétaire dans la caisse (un total par jour) : voir lib/versements.js
+  versements: [],
 }
 
 // Des données existaient-elles déjà dans ce navigateur ? (lu une fois, avant toute écriture)
