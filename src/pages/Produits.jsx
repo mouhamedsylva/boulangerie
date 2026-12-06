@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { ImageOff, ImagePlus, PackageOpen, Pencil, Plus, Power, Search, ShoppingBasket, Sparkles } from 'lucide-react'
+import { ImageOff, ImagePlus, PackageOpen, Pencil, Plus, Power, Search, ShoppingBasket, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
 import { aujourdhui, bornesPeriode, formatFCFA, formatNombre } from '../lib/format'
 import { calculerInventaire } from '../lib/inventaire'
-import { CATEGORIES, IMAGES_CATALOGUE, categorieProduit, redimensionnerImage } from '../lib/produits'
+import { CATEGORIES, IMAGES_CATALOGUE, categorieProduit, historiqueProduit, redimensionnerImage } from '../lib/produits'
 import { nouvelId } from '../lib/store'
 import { ACTIVITES, activiteParCategorie, activiteProduit, libelleActivite } from '../lib/activite'
 import { EnTetePage, Modale, Vide } from '../components/ui'
@@ -14,13 +14,14 @@ const FILTRES = [
   ['inactifs', 'Désactivés'],
 ]
 
-// Catalogue : ajouter, modifier ou désactiver un produit
+// Catalogue : ajouter, modifier, désactiver ou supprimer un produit
 export default function Produits({ donnees, setDonnees }) {
   const [recherche, setRecherche] = useState('')
   const [filtre, setFiltre] = useState('tous')
   const [filtreActivite, setFiltreActivite] = useState('tout')
   const [edition, setEdition] = useState(null) // null | { id?, nom, prix, categorie, image }
   const [erreur, setErreur] = useState('')
+  const [suppression, setSuppression] = useState(null) // produit à supprimer
   const champFichier = useRef(null)
 
   const ventesMois = useMemo(() => {
@@ -79,6 +80,18 @@ export default function Produits({ donnees, setDonnees }) {
     fermer()
   }
 
+  const fermerSuppression = useCallback(() => setSuppression(null), [])
+  function demanderSuppression(p) {
+    setEdition(null)
+    setSuppression(p)
+  }
+  function supprimer() {
+    const id = suppression.id
+    setDonnees((d) => ({ ...d, produits: d.produits.filter((p) => p.id !== id) }))
+    setSuppression(null)
+  }
+  const histo = suppression ? historiqueProduit(donnees, suppression.id) : null
+
   function basculerActif(id) {
     setDonnees((d) => ({
       ...d,
@@ -136,19 +149,6 @@ export default function Produits({ donnees, setDonnees }) {
                 <div className="carte-produit-visuel">
                   <VisuelProduit produit={p} />
                   {!p.actif && <span className="etiquette-inactif">Désactivé</span>}
-                  <div className="carte-produit-actions">
-                    <button className="btn-icone" onClick={() => ouvrir(p)} title="Modifier" aria-label={`Modifier ${p.nom}`}>
-                      <Pencil size={16} />
-                    </button>
-                    <button
-                      className="btn-icone"
-                      onClick={() => basculerActif(p.id)}
-                      title={p.actif ? 'Désactiver' : 'Réactiver'}
-                      aria-label={`${p.actif ? 'Désactiver' : 'Réactiver'} ${p.nom}`}
-                    >
-                      <Power size={16} />
-                    </button>
-                  </div>
                 </div>
                 <div className="carte-produit-corps">
                   <div className="carte-produit-titre">
@@ -160,6 +160,17 @@ export default function Produits({ donnees, setDonnees }) {
                     <ShoppingBasket size={14} aria-hidden="true" />
                     {formatNombre(v?.sortis || 0)} vendus ce mois · {formatFCFA(v?.montant || 0)}
                   </p>
+                </div>
+                <div className="carte-produit-boutons">
+                  <button className="btn btn-secondaire btn-compact" onClick={() => ouvrir(p)} aria-label={`Modifier ${p.nom}`}>
+                    <Pencil size={14} /> Modifier
+                  </button>
+                  <button className="btn-icone" onClick={() => basculerActif(p.id)} title={p.actif ? 'Désactiver' : 'Réactiver'} aria-label={`${p.actif ? 'Désactiver' : 'Réactiver'} ${p.nom}`}>
+                    <Power size={16} />
+                  </button>
+                  <button className="btn-icone btn-icone-danger" onClick={() => demanderSuppression(p)} title="Supprimer" aria-label={`Supprimer ${p.nom}`}>
+                    <Trash2 size={16} />
+                  </button>
                 </div>
               </article>
             )
@@ -173,6 +184,11 @@ export default function Produits({ donnees, setDonnees }) {
         onFermer={fermer}
         pied={
           <>
+            {edition?.id && (
+              <button className="btn btn-secondaire btn-danger-texte pied-gauche" onClick={() => demanderSuppression(donnees.produits.find((p) => p.id === edition.id))}>
+                <Trash2 size={15} /> Supprimer
+              </button>
+            )}
             <button className="btn btn-secondaire" onClick={fermer}>Annuler</button>
             <button className="btn btn-principal" type="submit" form="form-produit">
               {edition?.id ? 'Enregistrer' : 'Ajouter le produit'}
@@ -247,6 +263,51 @@ export default function Produits({ donnees, setDonnees }) {
             {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
           </form>
         )}
+      </Modale>
+
+      <Modale
+        ouverte={!!suppression}
+        titre={histo?.utilise ? 'Suppression impossible' : 'Supprimer le produit'}
+        onFermer={fermerSuppression}
+        pied={
+          histo?.utilise ? (
+            <>
+              <button className="btn btn-secondaire" onClick={fermerSuppression}>Fermer</button>
+              {suppression?.actif && (
+                <button className="btn btn-principal" onClick={() => { basculerActif(suppression.id); fermerSuppression() }}>
+                  <Power size={15} /> Désactiver le produit
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button className="btn btn-secondaire" onClick={fermerSuppression}>Annuler</button>
+              <button className="btn btn-danger" onClick={supprimer}><Trash2 size={15} /> Supprimer définitivement</button>
+            </>
+          )
+        }
+      >
+        {suppression && (histo.utilise ? (
+          <div className="suppression-produit">
+            <div className="alerte alerte-avertissement" role="alert"><TriangleAlert size={18} /> <span><strong>{suppression.nom}</strong> a déjà été utilisé : le supprimer effacerait ses chiffres des inventaires, des rapports et des clôtures passés.</span></div>
+            <ul>
+              {histo.jours > 0 && <li>{histo.jours} journée{histo.jours > 1 ? 's' : ''} de production ou de vente</li>}
+              {histo.tickets > 0 && <li>{histo.tickets} ticket{histo.tickets > 1 ? 's' : ''} de caisse</li>}
+              {histo.livraisons > 0 && <li>{histo.livraisons} livraison{histo.livraisons > 1 ? 's' : ''}</li>}
+              {histo.invendus > 0 && <li>{histo.invendus} relevé{histo.invendus > 1 ? 's' : ''} d’invendus</li>}
+            </ul>
+            <p className="discret">
+              {suppression.actif
+                ? 'Désactivez-le plutôt : il disparaît de la saisie et de la vente, mais son historique est conservé. Vous pourrez le réactiver à tout moment.'
+                : 'Il est déjà désactivé : il n’apparaît plus dans la saisie ni dans la vente, et son historique est conservé.'}
+            </p>
+          </div>
+        ) : (
+          <p>
+            Supprimer <strong>{suppression.nom}</strong> ({formatFCFA(suppression.prix)}) du catalogue ? Ce produit n’a jamais été utilisé : aucune donnée n’est perdue.
+            Cette action est définitive.
+          </p>
+        ))}
       </Modale>
     </>
   )

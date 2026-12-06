@@ -193,3 +193,18 @@ export function numeroWhatsApp(tel) {
   if (!chiffres) return ''
   return chiffres.length === 9 ? '221' + chiffres : chiffres
 }
+
+// Argent des livraisons encaissé le jour même (payées à la livraison : montant indiqué).
+// Cet argent entre dans la caisse : il fait partie de l'attendu.
+// Seuls les produits présents dans donnees.produits comptent (vue Boulangerie / Pâtisserie).
+// Renvoie { montant, liste: [{ client, numero, montant }] }
+export function livraisonsEncaissees(donnees, date) {
+  const produits = new Set((donnees.produits || []).map((p) => p.id))
+  const liste = []
+  for (const l of livraisonsPeriode(donnees, date, date)) {
+    if (l.statut !== 'livree' || !estPayee(l)) continue
+    const montant = l.lignes.filter((x) => produits.has(x.produitId)).reduce((t, x) => t + x.quantite * x.prix, 0)
+    if (montant > 0) liste.push({ client: l.client, numero: l.numero, montant })
+  }
+  return { montant: liste.reduce((t, x) => t + x.montant, 0), liste }
+}

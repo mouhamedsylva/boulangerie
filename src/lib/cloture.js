@@ -2,7 +2,7 @@
 // donnees.clotures = [{ id: 'AAAA-MM-JJ', date, le (ISO), recap, note? }]
 import { calculerInventaire } from './inventaire'
 import { depensesPayees, depensesPeriode, totalDepenses } from './depenses'
-import { estPayee, livraisonsPeriode, montantLivraison, quantiteLivraison } from './livraisons'
+import { estPayee, livraisonsEncaissees, livraisonsPeriode, montantLivraison, quantiteLivraison } from './livraisons'
 import { farineDuJour } from './farine'
 import { bilanInvendus } from './invendus'
 import { formatDateFr } from './format'
@@ -37,7 +37,8 @@ export function chiffresActivite(donnees, date, activite) {
   // + versements du propriétaire (même règle : communs)
   // + monnaie laissée dans la caisse de cette activité le jour précédent
   const fond = fondVeille(donnees, date, activite).montant
-  const attenduTotal = attendu + t.wave + versementsPeriode(vue, date, date).total + fond
+  // + livraisons payées à la livraison ce jour (argent mis dans la caisse)
+  const attenduTotal = attendu + t.wave + versementsPeriode(vue, date, date).total + fond + livraisonsEncaissees(vue, date).montant
   const c = derniersComptages(donnees, date).get(activite)
   const retrait = retraitDuJour(donnees, date, activite)
   const compte = c ? c.montant : null
@@ -74,7 +75,9 @@ export function recapJournee(donnees, date) {
   const versement = versementDuJour(donnees, date)
   // + monnaie laissée dans la caisse le jour précédent (fond de caisse)
   const fond = fondVeille(donnees, date).montant
-  const attendu = boutique + t.montantRevente - t.repas + t.wave + (versement || 0) + fond
+  // + livraisons payées à la livraison ce jour (argent mis dans la caisse)
+  const livraisonsPayees = livraisonsEncaissees(donnees, date).montant
+  const attendu = boutique + t.montantRevente - t.repas + t.wave + (versement || 0) + fond + livraisonsPayees
   // Fin de journée : somme laissée dans la caisse et somme emportée (chaque caisse)
   const retraits = ACTIVITES.map((a) => retraitDuJour(donnees, date, a.id)).filter(Boolean)
   const laisse = retraits.length ? retraits.reduce((s, x) => s + x.laisse, 0) : null
@@ -119,7 +122,7 @@ export function recapJournee(donnees, date) {
     invendus,
     farine: { kg: farine.kg ?? null, restant: farine.restant ?? null },
     // compte = espèces ; encaisse = espèces + Wave ; écart = encaissé − attendu
-    caisse: { compte, wave, versement, fondVeille: fond, laisse, emporte, emportePar, encaisse, le: derniers[0]?.le ?? null, attendu, ecart: encaisse === null ? null : encaisse - attendu },
+    caisse: { compte, wave, versement, fondVeille: fond, livraisonsPayees, laisse, emporte, emportePar, encaisse, le: derniers[0]?.le ?? null, attendu, ecart: encaisse === null ? null : encaisse - attendu },
     // Sommes payées (une dépense « à acheter » ne compte pas)
     depenses: { total: totalDep, nombre: depensesPayees(depenses).length, lignes: depensesPayees(depenses).map((d) => ({ article: d.article, montant: d.montant })) },
     resultat: t.montant - totalDep,

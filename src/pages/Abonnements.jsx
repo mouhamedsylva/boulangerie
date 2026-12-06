@@ -4,6 +4,7 @@ import { aujourdhui, formatDateFr, formatFCFA, formatNombre } from '../lib/forma
 import { STATUTS, UNITES, ajouterDuree, etatAbonnement, libelleDuree, renouveler } from '../lib/abonnements'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
+import { demander } from '../lib/confirmation'
 
 const FILTRES = [
   ['tous', 'Tous'],
@@ -98,8 +99,8 @@ export default function Abonnements({ donnees, setDonnees }) {
     setDonnees((d) => ({ ...d, abonnements: (d.abonnements || []).map((a) => (a.id === id ? maj(a) : a)) }))
   }
 
-  function supprimer(a) {
-    if (!confirm(`Supprimer définitivement l’abonnement de ${a.nom} ?`)) return
+  async function supprimer(a) {
+    if (!(await demander({ titre: 'Supprimer l’abonnement', message: `Supprimer définitivement l’abonnement de ${a.nom} ?`, confirmer: 'Supprimer', danger: true }))) return
     setDonnees((d) => ({ ...d, abonnements: (d.abonnements || []).filter((x) => x.id !== a.id) }))
   }
 

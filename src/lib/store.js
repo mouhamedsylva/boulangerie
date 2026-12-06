@@ -36,6 +36,8 @@ const DONNEES_INITIALES = {
   wave: [],
   // sommes versées par le propriétaire dans la caisse (un total par jour) : voir lib/versements.js
   versements: [],
+  // décharges : sommes remises au propriétaire (période, date, signature) : voir lib/decharges.js
+  decharges: [],
 }
 
 // Des données existaient-elles déjà dans ce navigateur ? (lu une fois, avant toute écriture)

@@ -77,7 +77,8 @@ export function Recapitulatif({ r }) {
         {r.caisse.wave != null && r.caisse.encaisse != null && <Ligne libelle="Total encaissé" valeur={formatFCFA(r.caisse.encaisse)} />}
         {r.caisse.versement > 0 && <Ligne libelle="Versé par le propriétaire" valeur={formatFCFA(r.caisse.versement)} />}
         {r.caisse.fondVeille > 0 && <Ligne libelle="Fond laissé la veille" valeur={formatFCFA(r.caisse.fondVeille)} />}
-        <Ligne libelle={`Attendue (boutique${r.repas?.total > 0 ? ' − repas' : ''}${r.caisse.wave > 0 ? ' + Wave' : ''}${r.caisse.versement > 0 ? ' + versement' : ''}${r.caisse.fondVeille > 0 ? ' + fond' : ''})`} valeur={formatFCFA(r.caisse.attendu)} />
+        {r.caisse.livraisonsPayees > 0 && <Ligne libelle="Livraisons payées ce jour" valeur={formatFCFA(r.caisse.livraisonsPayees)} />}
+        <Ligne libelle={`Attendue (boutique${r.repas?.total > 0 ? ' − repas' : ''}${r.caisse.wave > 0 ? ' + Wave' : ''}${r.caisse.versement > 0 ? ' + versement' : ''}${r.caisse.fondVeille > 0 ? ' + fond' : ''}${r.caisse.livraisonsPayees > 0 ? ' + livraisons payées' : ''})`} valeur={formatFCFA(r.caisse.attendu)} />
         {r.caisse.ecart !== null && (
           <Ligne libelle="Écart" valeur={signe(r.caisse.ecart)} ton={r.caisse.ecart === 0 ? undefined : r.caisse.ecart > 0 ? 'succes' : 'danger'} />
         )}

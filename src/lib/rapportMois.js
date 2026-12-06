@@ -86,7 +86,7 @@ export function donneesRapportMois(donnees, mois) {
       total: t.montant,
       moyenne: actifs.length ? Math.round(t.montant / actifs.length) : 0,
     },
-    pains: { fabrique: t.fabrique, vendu: t.vendu, livre: t.livre, revendu: t.revendu, restant: t.restant, ecoulement: t.fabrique ? t.vendu / t.fabrique : 0 },
+    pains: { fabrique: t.fabrique, vendu: t.vendu, livre: t.livre, revendu: t.revendu, restant: t.restant, ecoulement: t.fabrique ? Math.min(1, (t.vendu + t.livreBoutique) / t.fabrique) : 0 },
     parActivite: avecPatisserie(donnees)
       ? ACTIVITES.map((a) => ({ libelle: a.libelle, montant: calculerInventaire(vueActivite(donnees, a.id), debut, fin).total.montant }))
       : null,

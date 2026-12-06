@@ -9,6 +9,7 @@ import {
 import { categorieProduit } from '../lib/produits'
 import { nouvelId } from '../lib/store'
 import VisuelProduit from './VisuelProduit'
+import { demander } from '../lib/confirmation'
 
 // Montants rapides proposés pour le paiement en espèces
 function montantsRapides(total) {
@@ -20,6 +21,9 @@ function montantsRapides(total) {
 }
 
 // Caisse enregistreuse : vente au comptoir ticket par ticket
+// Confirmation avant de fermer la caisse avec un ticket en cours
+const ABANDON = { titre: 'Abandonner le ticket', message: 'Un ticket est en cours. Fermer la caisse l’abandonne : rien ne sera enregistré.', confirmer: 'Abandonner le ticket', annuler: 'Continuer la vente', danger: true }
+
 export default function Caisse({ donnees, setDonnees, onFermer }) {
   const date = aujourdhui()
   const [panier, setPanier] = useState([]) // [{ produitId, quantite }]
@@ -55,8 +59,8 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
   const caisseDuJour = ticketsDuJour.filter((t) => !t.annule).reduce((s, t) => s + t.total, 0)
 
   // Fermeture : Échap, avec confirmation si un ticket est en cours
-  function fermer() {
-    if (panier.length && !confirm('Abandonner le ticket en cours ?')) return
+  async function fermer() {
+    if (panier.length && !(await demander(ABANDON))) return
     onFermer()
   }
   useEffect(() => {
@@ -64,9 +68,9 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
     return () => { document.body.style.overflow = '' }
   }, [])
   useEffect(() => {
-    const touche = (e) => {
-      if (e.key !== 'Escape') return
-      if (panier.length && !confirm('Abandonner le ticket en cours ?')) return
+    const touche = async (e) => {
+      if (e.key !== 'Escape' || document.querySelector('.confirmation')) return
+      if (panier.length && !(await demander(ABANDON))) return
       onFermer()
     }
     window.addEventListener('keydown', touche)
@@ -117,8 +121,8 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
     setVueMobile('ticket')
   }
 
-  function annuler(t) {
-    if (!confirm(`Annuler le ticket ${t.numero} (${formatFCFA(t.total)}) ? Les quantités seront retirées des ventes du jour.`)) return
+  async function annuler(t) {
+    if (!(await demander({ titre: 'Annuler le ticket', message: `Annuler le ticket ${t.numero} (${formatFCFA(t.total)}) ?`, details: 'Les quantités seront retirées des ventes du jour.', confirmer: 'Annuler le ticket', annuler: 'Garder le ticket', danger: true }))) return
     setDonnees((d) => annulerTicket(d, t.id))
   }
 

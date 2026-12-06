@@ -6,6 +6,8 @@ import { ACTIVITES, activiteComptage, avecPatisserie, libelleActivite } from '..
 import { avecWave, waveDuJour } from '../lib/wave'
 import { avecVersement, versementDuJour } from '../lib/versements'
 import { avecRetrait, dernierComptage, emporteursConnus, fondVeille } from '../lib/fondCaisse'
+import { livraisonsEncaissees } from '../lib/livraisons'
+import { demander } from '../lib/confirmation'
 
 const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
@@ -36,7 +38,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
 
   // Wave du jour (commun) : compté avec les espèces dans « Tout », ou s'il n'y a qu'une activité
   const wave = waveDuJour(complet, jour)
-  const inclureWave = vueTout || !plusieursActivites
+  const inclureWave = vueTout || (!plusieursActivites && activite === 'boulangerie')
   // En vue « Tout » avec deux activités : différence globale seulement quand chaque caisse est comptée
   const toutesComptees = derniers.length === ACTIVITES.length
   const comparer = dernier && (!vueTout || !plusieursActivites || toutesComptees)
@@ -46,7 +48,18 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
   const versementCompte = inclureWave ? versement || 0 : 0
   // Monnaie laissée dans la caisse le jour précédent : déjà dans la caisse, donc attendue
   const fond = fondVeille(donnees, jour)
-  const attendu = ventesBoutique + versementCompte + fond.montant
+  // Livraisons payées à la livraison ce jour : l'argent est dans la caisse
+  const livraisons = livraisonsEncaissees(donnees, jour)
+  const attendu = ventesBoutique + versementCompte + fond.montant + livraisons.montant
+  // ventesBoutique contient déjà le Wave (quand il est compté) : on le montre à part
+  const waveAttendu = inclureWave ? wave || 0 : 0
+  const lignesAttendu = [
+    [`Ventes à la table de vente (après repas)`, ventesBoutique - waveAttendu],
+    ...(waveAttendu > 0 ? [['Payé par Wave', waveAttendu]] : []),
+    ...(livraisons.montant > 0 ? [[`Livraisons payées (${livraisons.liste.map((l) => l.client).join(', ')})`, livraisons.montant, livraisons.liste.map((l) => `${l.numero} · ${l.client} : ${formatFCFA(l.montant)}`).join('\n')]] : []),
+    ...(versementCompte > 0 ? [['Versé par le propriétaire', versementCompte]] : []),
+    ...(fond.montant > 0 ? [[`Fond laissé la veille (${formatDateFr(fond.details[0].date)})`, fond.montant]] : []),
+  ]
   // Fermeture : la somme laissée se note sur le dernier comptage de la caisse choisie
   const cible = dernierComptage(complet, jour, activite)
   const ecart = comparer ? encaisse - attendu : 0
@@ -75,8 +88,16 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
     setNote('')
   }
 
-  function supprimer(id) {
-    if (!window.confirm('Supprimer ce comptage ?')) return
+  async function supprimer(c) {
+    const ok = await demander({
+      titre: 'Supprimer ce comptage',
+      message: `Supprimer le comptage de ${formatFCFA(c.montant)} fait à ${heure(c.le)} ?`,
+      details: 'La différence de caisse sera recalculée avec le comptage précédent (ou sans comptage).',
+      confirmer: 'Supprimer',
+      danger: true,
+    })
+    if (!ok) return
+    const id = c.id
     setDonnees((d) => ({ ...d, comptages: (d.comptages || []).filter((c) => c.id !== id) }))
   }
 
@@ -279,7 +300,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
               <div className={`fermeture-resultat${cible.laisse == null ? ' fermeture-vide' : ''}`}>
                 <span className="discret">Emporté</span>
                 <strong>{cible.laisse == null ? '—' : formatFCFA(cible.montant - cible.laisse)}</strong>
-                <small className="discret">Compté {formatFCFA(cible.montant)} à {heure(cible.le)}{cible.laisse != null ? ` − laissé ${formatFCFA(cible.laisse)}` : ''}</small>
+                <small className="discret">Compté {formatFCFA(cible.montant)} à {heure(cible.le)}{cible.laisse != null && <> · <span className="puce-laisse">laissé {formatFCFA(cible.laisse)}</span></>}</small>
               </div>
             </div>
           )}
@@ -298,7 +319,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
               <strong>{formatNombre((dernier?.montant || 0) + (inclureWave ? wave || 0 : 0))} <small>FCFA</small></strong>
             </div>
             <dl className="total-caisse-compare">
-              {inclureWave && wave !== null && (
+              {inclureWave && wave !== null && !comparer && (
                 <>
                   <div><dt>Espèces{dernier ? ` (${heure(dernier.le)})` : ''}</dt><dd>{dernier ? formatFCFA(dernier.montant) : 'Non comptées'}</dd></div>
                   <div><dt>Wave</dt><dd>{formatFCFA(wave)}</dd></div>
@@ -310,24 +331,33 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
               {!inclureWave && versement !== null && (
                 <div><dt>Versé par le propriétaire (commun, compté dans « Tout »)</dt><dd>{formatFCFA(versement)}</dd></div>
               )}
-              {comparer && versementCompte > 0 && (
-                <div><dt>Versé par le propriétaire</dt><dd>{formatFCFA(versementCompte)}</dd></div>
-              )}
-              {comparer && fond.montant > 0 && (
-                <div><dt>Fond laissé la veille ({formatDateFr(fond.details[0].date)})</dt><dd>{formatFCFA(fond.montant)}</dd></div>
-              )}
-              {comparer && (
-                <>
-                  <div><dt>Ventes {estAujourdhui ? 'du jour' : 'de ce jour'} (table de vente, après repas{inclureWave && wave > 0 ? ', + Wave' : ''})</dt><dd>{formatFCFA(ventesBoutique)}</dd></div>
-                  <div>
-                    <dt>Différence</dt>
-                    <dd className={ecart === 0 ? '' : ecart > 0 ? 'texte-succes' : 'texte-danger'}>
-                      {ecart > 0 ? '+' : ''}{formatFCFA(ecart)}
-                    </dd>
-                  </div>
-                </>
-              )}
             </dl>
+            {comparer && (
+              <div className="caisse-calcul" aria-label="Calcul de la différence de caisse">
+                <div className="caisse-calcul-bloc">
+                  <h4>Argent attendu</h4>
+                  <ul>
+                    {lignesAttendu.map(([lib, val, titre]) => (
+                      <li key={lib} title={titre}><span>{lib}</span><span>{formatFCFA(val)}</span></li>
+                    ))}
+                  </ul>
+                  <p className="caisse-calcul-total"><span>Total attendu</span><strong>{formatFCFA(attendu)}</strong></p>
+                </div>
+                <div className="caisse-calcul-bloc">
+                  <h4>Argent encaissé</h4>
+                  <ul>
+                    <li><span>Espèces comptées ({heure(dernier.le)})</span><span>{formatFCFA(dernier.montant)}</span></li>
+                    {inclureWave && wave !== null && <li><span>Wave</span><span>{formatFCFA(wave)}</span></li>}
+                  </ul>
+                  <p className="caisse-calcul-total"><span>Total encaissé</span><strong>{formatFCFA(encaisse)}</strong></p>
+                </div>
+                <p className={`caisse-calcul-ecart ${ecart === 0 ? '' : ecart > 0 ? 'texte-succes' : 'texte-danger'}`}>
+                  <span>Différence (encaissé − attendu)</span>
+                  <strong>{ecart > 0 ? '+' : ''}{formatFCFA(ecart)}</strong>
+                  <small className="discret">{ecart === 0 ? 'La caisse est juste.' : ecart > 0 ? 'Il y a plus d’argent que prévu.' : 'Il manque de l’argent.'}</small>
+                </p>
+              </div>
+            )}
             {!dernier && <p className="discret">Comptez aussi les espèces pour voir la différence avec les ventes.</p>}
             {dernier && !comparer && (
               <p className="discret total-caisse-activites">Chaque activité a sa caisse : comptez les deux pour voir la différence globale, ou choisissez Boulangerie ou Pâtisserie en haut.</p>
@@ -338,10 +368,19 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
                   <li key={c.id}>
                     <span className="discret">{heure(c.le)}</span>
                     <span className="montant">{formatFCFA(c.montant)}</span>
-                    <span className="note discret" title={[vueTout ? libelleActivite(activiteComptage(c)) : '', c.note, c.laisse != null ? `laissé ${formatNombre(c.laisse)} · emporté ${formatNombre(c.montant - c.laisse)}${c.emportePar ? ` (${c.emportePar})` : ''}` : ''].filter(Boolean).join(' · ')}>
-                      {[vueTout ? libelleActivite(activiteComptage(c)) : '', c.note, c.laisse != null ? `laissé ${formatNombre(c.laisse)} · emporté ${formatNombre(c.montant - c.laisse)}${c.emportePar ? ` (${c.emportePar})` : ''}` : ''].filter(Boolean).join(' · ')}
-                    </span>
-                    <button className="btn-icone" hidden={verrouille} title="Supprimer" aria-label="Supprimer ce comptage" onClick={() => supprimer(c.id)}>
+                    {(vueTout || c.note || c.laisse != null) && (
+                      <span className="historique-details">
+                        {vueTout && <span className="discret">{libelleActivite(activiteComptage(c))}</span>}
+                        {c.note && <span className="discret">{c.note}</span>}
+                        {c.laisse != null && (
+                          <>
+                            <span className="puce-laisse">Laissé {formatFCFA(c.laisse)}</span>
+                            <span className="puce-emporte">Emporté {formatFCFA(c.montant - c.laisse)}{c.emportePar ? ` (${c.emportePar})` : ''}</span>
+                          </>
+                        )}
+                      </span>
+                    )}
+                    <button className="btn-icone" hidden={verrouille} title="Supprimer" aria-label="Supprimer ce comptage" onClick={() => supprimer(c)}>
                       <Trash2 size={15} />
                     </button>
                   </li>

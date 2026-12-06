@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
 export function EnTetePage({ titre, sousTitre, children }) {
@@ -67,21 +67,29 @@ export function Vide({ icone: Icone, titre, texte, action }) {
 }
 
 export function Modale({ ouverte, titre, onFermer, children, pied, large }) {
+  const fenetre = useRef(null)
   useEffect(() => {
     if (!ouverte) return
-    const touche = (e) => e.key === 'Escape' && onFermer()
+    // Une fenêtre de confirmation ouverte au-dessus garde la touche Échap pour elle
+    const touche = (e) => {
+      if (e.key !== 'Escape') return
+      if (document.querySelector('.confirmation') && !fenetre.current?.querySelector('.confirmation')) return
+      onFermer()
+    }
+    // Fenêtres empilées : on rend le défilement tel qu'il était avant
+    const avant = document.body.style.overflow
     window.addEventListener('keydown', touche)
     document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', touche)
-      document.body.style.overflow = ''
+      document.body.style.overflow = avant
     }
   }, [ouverte, onFermer])
 
   if (!ouverte) return null
   return (
     <div className="modale-fond" onMouseDown={(e) => e.target === e.currentTarget && onFermer()}>
-      <div className={`modale${large ? ' modale-large' : ''}`} role="dialog" aria-modal="true" aria-label={titre}>
+      <div ref={fenetre} className={`modale${large ? ' modale-large' : ''}`} role="dialog" aria-modal="true" aria-label={titre}>
         <div className="modale-entete">
           <h2>{titre}</h2>
           <button className="btn-icone" onClick={onFermer} aria-label="Fermer"><X size={18} /></button>

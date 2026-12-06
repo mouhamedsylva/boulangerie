@@ -246,7 +246,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
           icone={ShoppingBasket}
           detail={
             <span className="discret">
-              {t.livre ? `+ ${formatNombre(t.livre)} livrés · ` : ''}Écoulement {formatPourcent(t.fabrique ? t.vendu / t.fabrique : 0)}
+              {t.livre ? `+ ${formatNombre(t.livre)} livrés · ` : ''}Écoulement {formatPourcent(t.fabrique ? Math.min(1, (t.vendu + t.livreBoutique) / t.fabrique) : 0)}
             </span>
           }
         />
@@ -347,7 +347,9 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
               {lignesActives
                 .sort((a, b) => b.montant - a.montant)
                 .map((l) => {
-                  const taux = l.fabrique ? Math.min(1, l.vendu / l.fabrique) : 0
+                  // Sortis de la boutique : vendus + livrés depuis le stock de la boutique
+                  const taux = l.fabrique ? Math.min(1, (l.vendu + l.livreBoutique) / l.fabrique) : 0
+                  const aPart = l.livre - l.livreBoutique
                   return (
                     <li key={l.id}>
                       <div className="ligne-produit-jour">
@@ -359,7 +361,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
                       </div>
                       <div className="ligne-produit-jour discret">
                         <span>
-                          {formatNombre(l.vendu)} vendus sur {formatNombre(l.fabrique)}{l.livre ? ` · ${formatNombre(l.livre)} livrés` : ''}
+                          {formatNombre(l.vendu)} vendus{l.livreBoutique ? ` + ${formatNombre(l.livreBoutique)} livrés` : ''} sur {formatNombre(l.fabrique)}{aPart > 0 ? ` · ${formatNombre(aPart)} livrés à part` : ''}
                         </span>
                         <span>{formatPourcent(taux)}</span>
                       </div>

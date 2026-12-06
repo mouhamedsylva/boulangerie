@@ -451,7 +451,7 @@ export default function Inventaire({ donnees }) {
     // Sans pâtisserie, la vue Boulangerie est toute l'activité : ses dépenses comptent
     () => {
       const complet = donnees.complet || donnees
-      const source = avecPatisserie(complet) ? donnees : complet
+      const source = avecPatisserie(complet) || donnees.activite === 'patisserie' ? donnees : complet
       return depensesPayees(depensesPeriode(source, debut, fin)).sort((a, b) => a.date.localeCompare(b.date))
     },
     [donnees, debut, fin],
@@ -467,7 +467,7 @@ export default function Inventaire({ donnees }) {
   // Les dépenses sont communes aux deux activités : lues dans les données complètes
   const depensesMois = useMemo(() => {
     const complet = donnees.complet || donnees
-    const communes = donnees.activite !== 'tout' && avecPatisserie(complet)
+    const communes = donnees.activite !== 'tout' && (avecPatisserie(complet) || donnees.activite === 'patisserie')
     const dm = depensesDuMois(complet, debut, fin)
     return { ...dm, communes, titre: communes ? `${dm.titre} (communes)` : dm.titre }
   }, [donnees, debut, fin])
@@ -591,7 +591,7 @@ export default function Inventaire({ donnees }) {
         <Kpi libelle="Pains vendus" valeur={formatNombre(total.vendu)} unite={`/ ${formatNombre(total.fabrique)}`} icone={ShoppingBasket}
           detail={avecLivre && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
         <Kpi libelle="Stock restant" valeur={formatNombre(total.restant)} unite="pains" icone={Package} />
-        <Kpi libelle="Écoulement" valeur={formatPourcent(total.fabrique ? total.vendu / total.fabrique : 0)} icone={Percent} />
+        <Kpi libelle="Écoulement" valeur={formatPourcent(total.fabrique ? Math.min(1, (total.vendu + total.livreBoutique) / total.fabrique) : 0)} icone={Percent} />
         <Kpi libelle="Farine utilisée" valeur={farine.jours ? formatKg(farine.kg) : '-'} unite={farine.jours ? 'kg' : undefined} icone={Wheat}
           detail={
             <span className="discret">

@@ -37,7 +37,8 @@ export function vueActivite(donnees, activite) {
   vue.depenses = []
   // Wave est commun aux deux activités : compté dans « Tout » (ou s'il n'y a pas de pâtisserie)
   // Wave et versements du propriétaire sont communs : comptés dans « Tout » (ou s'il n'y a pas de pâtisserie)
-  if (avecPatisserie(donnees)) {
+  // (jamais dans la vue Pâtisserie seule)
+  if (avecPatisserie(donnees) || activite === 'patisserie') {
     vue.wave = []
     vue.versements = []
   }

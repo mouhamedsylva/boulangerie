@@ -34,6 +34,13 @@ Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendu
 
 **Fermeture de la caisse (laissé / emporté)** : en fin de journée, après avoir compté la caisse, notez dans le bloc violet **Fermeture de la caisse** la **somme laissée dans la caisse** (monnaie, pièces) et, si vous voulez, **qui emporte** le reste (le nom est proposé les fois suivantes). L’application calcule la **somme emportée** = montant compté − laissé. Si la caisse n’a pas encore été comptée ce jour-là, le bloc demande directement le **montant compté**, la somme laissée et qui emporte, puis **Enregistrer la fermeture** (ce comptage compte comme le comptage de la caisse). Tout est enregistré sur le dernier comptage de la caisse choisie (une fermeture par caisse quand la Pâtisserie existe), avec l’heure.
 - Le **lendemain** (le jour suivant où la caisse est comptée), la somme laissée est **ajoutée automatiquement à l’argent attendu** (« Fond laissé la veille ») : la différence de caisse reste juste. Ne la saisissez donc **pas** en plus dans « Versé par le propriétaire », qui sert seulement à l’argent **nouveau** mis dans la caisse.
+
+**Calcul de la différence de caisse** : le tableau de bord le montre en deux colonnes.
+- **Argent attendu** = ventes à la table de vente (après repas) + payé par Wave + **livraisons payées ce jour** (livraisons avec un montant : l’argent est mis dans la caisse) + versé par le propriétaire + fond laissé la veille.
+- **Argent encaissé** = espèces comptées + Wave.
+- **Différence** = encaissé − attendu (positive : plus d’argent que prévu ; négative : il manque de l’argent).
+
+Une livraison à 0 FCFA (réglée en fin de mois) n’est pas attendue dans la caisse.
 - Traçabilité : la fermeture apparaît dans l’historique des comptages, dans la clôture de la journée, dans le rapport du jour (document, PDF, WhatsApp), dans le rapport du mois (« Emporté de la caisse ») et dans l’**Inventaire** : carte **Fermetures de caisse** (date et heure, compté, laissé, emporté, emporté par, totaux), reprise dans l’aperçu et le **PDF téléchargé**, plus la ligne « Emporté de la caisse » dans la synthèse.
 
 ## 3. Livraisons
@@ -71,6 +78,20 @@ Chaque dépense a un **statut** : **À acheter** (prévue, rien de payé), **Ach
 - En bas du tableau : **Total payé** (en vert) et **Total prévu** (en noir gras, avec le reste à acheter).
 - Les calculs (dépenses du mois, résultat, bilan, clôture, rapports WhatsApp, inventaire et PDF) comptent **ce qui est payé** : une dépense « à acheter » compte 0, une dépense partielle compte la somme déjà payée.
 
+### Décharges (argent remis au propriétaire)
+Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une décharge trace chaque remise d’argent au propriétaire.
+- **Nouvelle décharge** :
+  - **Période** (du… au…), proposée à la suite de la dernière décharge.
+  - **Somme totale de la période** : tapez-la, ou reprenez d’un clic une somme connue de la période (**Emporté de la caisse**, **Encaissé (espèces + Wave)**, **Ventes de la période**).
+  - **Somme remise au propriétaire** (affichée aussi en lettres).
+  - **Reste en caisse** : proposé automatiquement (somme totale − somme remise) et modifiable. C’est une **simple note**, utilisée nulle part ailleurs.
+  - **Date de remise**, **propriétaire**, **remis par** et **note** (facultatifs).
+  - **Signature du propriétaire** : il signe dans le cadre avec le doigt ou la souris, ou bien on **importe une photo** de sa signature. « Effacer » permet de recommencer.
+- Chaque décharge reçoit un numéro (**DEC-202612-001**, …).
+- La liste affiche la période, les sommes et la signature. Une décharge sans signature porte le badge **À signer** (on peut la faire signer plus tard via **Modifier**).
+- **PDF** : bouton de téléchargement (ou de partage sur téléphone). Le document reprend le texte « Je soussigné(e)… reconnais avoir reçu… » avec la somme en chiffres et en lettres, les trois montants, la note et la signature.
+- **Supprimer** : corbeille, avec confirmation.
+
 ## 5. Abonnements
 - **Nouvel abonnement** : nom complet de l’abonné, somme (FCFA), durée (en jours, semaines ou mois) et date de début. Le dernier jour couvert s’affiche avant validation.
 - La colonne **Jours restants** diminue automatiquement chaque jour. Statuts : *En cours*, *Bientôt terminé* (3 jours ou moins), *À venir*, *Terminé*, *Archivé*.
@@ -82,8 +103,10 @@ Chaque dépense a un **statut** : **À acheter** (prévue, rien de payé), **Ach
 - Les produits s’affichent en **cartes** : photo, nom, catégorie, prix et ventes du mois. Recherche par nom ou catégorie, filtres Tous / Actifs / Désactivés.
 - **Ajouter** : bouton « Nouveau produit », puis nom, prix unitaire en FCFA, catégorie (Pain, Viennoiserie, Pâtisserie, Autre) et **activité** (Boulangerie ou Pâtisserie). Les catégories Pâtisserie et Viennoiserie proposent l’activité Pâtisserie. Un filtre Boulangerie / Pâtisserie / Toutes est disponible au-dessus des cartes.
 - **Photo** : en mode **Auto**, la photo est trouvée d’après le nom (« long » → pain-long.png, « court » → pain-court.png, « gassama » → pain-gassama.png, images du dossier public/). On peut aussi choisir une image, **importer une photo** (téléphone ou ordinateur, réduite automatiquement) ou choisir **Aucune**.
-- **Modifier** : icône crayon sur la ligne du produit. Changer un prix **ne modifie pas les ventes déjà enregistrées**.
-- **Désactiver** : icône marche/arrêt. Le produit n'apparaît plus dans la saisie, mais son historique est conservé. « Réactiver » le remet en service.
+- Chaque carte a, en bas, trois boutons toujours visibles : **Modifier**, marche/arrêt (**Désactiver** / **Réactiver**) et la corbeille (**Supprimer**).
+- **Modifier** : nom, prix, catégorie, activité, photo. Changer un prix **ne modifie pas les ventes déjà enregistrées**.
+- **Désactiver** : le produit n'apparaît plus dans la saisie, mais son historique est conservé. « Réactiver » le remet en service.
+- **Supprimer** : corbeille sur la carte, ou bouton « Supprimer » dans la fenêtre de modification. Un produit **jamais utilisé** (créé par erreur, par exemple) est supprimé définitivement après confirmation. Un produit **déjà utilisé** (production, ventes, livraisons ou invendus enregistrés) ne peut pas être supprimé, car ses chiffres disparaîtraient des inventaires, rapports et clôtures passés. L'application indique où il apparaît et propose de le **désactiver** à la place.
 
 ## 7. Saisie journalière
 1. Choisissez la date (aujourd'hui par défaut ; flèches pour passer d'un jour à l'autre).

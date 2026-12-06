@@ -49,8 +49,9 @@ function lignesCaisse(r) {
   const c = r.caisse
   const v = c.versement > 0 ? [`*Versé par le propriétaire* : ${formatFCFA(c.versement)} (compté dans l’attendu)`] : []
   const f = c.fondVeille > 0 ? [`*Fond laissé la veille* : ${formatFCFA(c.fondVeille)} (compté dans l’attendu)`] : []
+  const lp = c.livraisonsPayees > 0 ? [`*Livraisons payées ce jour* : ${formatFCFA(c.livraisonsPayees)} (comptées dans l’attendu)`] : []
   const e = c.laisse != null ? [`*Laissé dans la caisse* : ${formatFCFA(c.laisse)} · *emporté* : ${formatFCFA(c.emporte)}${c.emportePar ? ` (${c.emportePar})` : ''}`] : []
-  return [...v, ...f, ...lignesEncaisse(r), ...e]
+  return [...v, ...f, ...lp, ...lignesEncaisse(r), ...e]
 }
 function lignesEncaisse(r) {
   const c = r.caisse

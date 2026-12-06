@@ -35,7 +35,8 @@ export function donneesRapportJour(donnees, date) {
     reference: referenceRapportJour(date),
     cloture: cloture ? { le: cloture.le, note: cloture.note || null } : null,
     veille: ventesVeille == null ? null : { date: veille, ventes: ventesVeille },
-    ecoulement: fabrique ? vendu / fabrique : 0,
+    // vendus + livrés depuis la boutique, sur les pains mis en boutique
+    ecoulement: fabrique ? Math.min(1, (vendu + calculerInventaire(donnees, date, date).total.livreBoutique) / fabrique) : 0,
     listeLivraisons: livraisons,
     produits: [...(r.produits || [])].sort((a, b) => b.montant - a.montant),
     depensesLignes: [...(r.depenses.lignes || [])].sort((a, b) => b.montant - a.montant),
@@ -89,6 +90,7 @@ export function caisseJour(r, moins = '−') {
     ...(c.wave != null ? [['Reçu par Wave', formatFCFA(c.wave)]] : [['Reçu par Wave', 'Non saisi']]),
     ...(c.versement > 0 ? [['Versé par le propriétaire', formatFCFA(c.versement)]] : []),
     ...(c.fondVeille > 0 ? [['Fond laissé la veille', formatFCFA(c.fondVeille)]] : []),
+    ...(c.livraisonsPayees > 0 ? [['Livraisons payées ce jour', formatFCFA(c.livraisonsPayees)]] : []),
     ['Total encaissé', c.encaisse == null ? '—' : formatFCFA(c.encaisse), 'fort'],
     ['Attendu', formatFCFA(c.attendu)],
     ['Écart de caisse', ecart == null ? '—' : signe(ecart), ecart == null ? null : ecart < 0 ? 'danger' : 'succes'],

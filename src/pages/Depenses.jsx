@@ -11,6 +11,7 @@ import { nouvelId } from '../lib/store'
 import { estCloture } from '../lib/cloture'
 import EtatCloture from '../components/EtatCloture'
 import { Badge, Carte, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
+import { demander } from '../lib/confirmation'
 
 const VIDE = { date: '', article: '', quantite: '', montant: '', statut: 'achete', paye: '' }
 const ICONES_STATUT = { 'a-acheter': CircleDashed, partiel: CircleDot, achete: CircleCheck }
@@ -186,8 +187,8 @@ export default function Depenses({ donnees, setDonnees }) {
     fermerPartiel()
   }
 
-  function supprimer(d) {
-    if (!confirm(`Supprimer la dépense « ${d.article} » de ${formatFCFA(d.montant)} ?`)) return
+  async function supprimer(d) {
+    if (!(await demander({ titre: 'Supprimer la dépense', message: `Supprimer la dépense « ${d.article} » de ${formatFCFA(d.montant)} ?`, confirmer: 'Supprimer', danger: true }))) return
     setDonnees((x) => ({ ...x, depenses: (x.depenses || []).filter((y) => y.id !== d.id) }))
   }
 

@@ -101,7 +101,7 @@ export function indicateurs(total, caisse, unJour, farine, fin) {
     ['Pains en boutique', formatNombre(total.fabrique), 'Mis en vente'],
     ['Pains vendus', formatNombre(total.vendu), total.livre > 0 ? `+ ${formatNombre(total.livre)} livrés` : `Sur ${formatNombre(total.fabrique)} en boutique`],
     ['Stock restant', formatNombre(total.restant), 'Pains invendus', total.restant < 0],
-    ['Écoulement', formatPourcent(taux(total.vendu, total.fabrique)), 'Part vendue'],
+    ['Écoulement', formatPourcent(Math.min(1, taux(total.vendu + (total.livreBoutique || 0), total.fabrique))), 'Vendus + livrés (boutique)'],
   ]
   if (farine) {
     liste.push([

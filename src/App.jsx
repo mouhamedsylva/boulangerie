@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
+import { FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
 import { useDonnees, useStatutSynchro } from './lib/store'
 import Verrou from './components/Verrou'
 import SelecteurActivite from './components/SelecteurActivite'
@@ -9,10 +9,12 @@ import Saisie from './pages/Saisie'
 import Produits from './pages/Produits'
 import Abonnements from './pages/Abonnements'
 import Depenses from './pages/Depenses'
+import Decharges from './pages/Decharges'
 import Livraisons from './pages/Livraisons'
 import Inventaire from './pages/Inventaire'
 import Parametres from './pages/Parametres'
 import './App.css'
+import { Confirmations } from './components/Confirmation'
 
 const PAGES = [
   { id: 'tableau', libelle: 'Tableau de bord', court: 'Accueil', icone: LayoutDashboard },
@@ -20,6 +22,7 @@ const PAGES = [
   { id: 'livraisons', libelle: 'Livraisons', court: 'Livraisons', icone: Truck },
   { id: 'inventaire', libelle: 'Inventaire', court: 'Inventaire', icone: FileText },
   { id: 'depenses', libelle: 'Dépenses', court: 'Dépenses', icone: Wallet },
+  { id: 'decharges', libelle: 'Décharges', court: 'Décharges', icone: FileSignature },
   { id: 'abonnements', libelle: 'Abonnements', court: 'Abonnés', icone: CalendarClock },
   { id: 'produits', libelle: 'Produits', court: 'Produits', icone: Package },
   { id: 'parametres', libelle: 'Paramètres', court: 'Réglages', icone: Settings },
@@ -161,6 +164,7 @@ export default function App() {
           {page === 'livraisons' && <Livraisons {...props} />}
           {page === 'abonnements' && <Abonnements {...props} />}
           {page === 'produits' && <Produits {...props} />}
+          {page === 'decharges' && <Decharges {...props} />}
           {page === 'parametres' && <Parametres {...props} onVerrouiller={verrouiller} />}
         </main>
       </div>
@@ -194,6 +198,7 @@ export default function App() {
           <span>Plus</span>
         </button>
       </nav>
+      <Confirmations />
     </div>
   )
 }

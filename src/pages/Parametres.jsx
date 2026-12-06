@@ -40,7 +40,7 @@ function SectionRapports({ donnees, setDonnees }) {
             <button
               className="btn-icone"
               aria-label={`Retirer ${x.nom || 'ce destinataire'}`}
-              onClick={() => window.confirm(`Retirer ${x.nom || 'ce destinataire'} des rapports ?`) && enregistrer(liste.filter((y) => y.id !== x.id))}
+              onClick={async () => (await demander({ titre: 'Retirer le destinataire', message: `Retirer ${x.nom || 'ce destinataire'} des rapports ?`, confirmer: 'Retirer', danger: true })) && enregistrer(liste.filter((y) => y.id !== x.id))}
             >
               <Trash2 size={15} />
             </button>
@@ -72,7 +72,7 @@ function SectionServeur({ donnees, afficher }) {
   }
 
   async function toutEnvoyer() {
-    if (!confirm('Envoyer toutes les données de cet appareil au serveur ? (rien n’est supprimé sur le serveur)')) return
+    if (!(await demander({ titre: 'Envoyer au serveur', message: 'Envoyer toutes les données de cet appareil au serveur ?', details: 'Rien n’est supprimé sur le serveur.', confirmer: 'Envoyer' }))) return
     setEnvoi(true)
     try {
       const r = await envoyerTout(donnees)
@@ -108,6 +108,7 @@ function SectionServeur({ donnees, afficher }) {
   )
 }
 import { EnTetePage } from '../components/ui'
+import { demander } from '../lib/confirmation'
 
 function Section({ icone: Icone, titre, description, children }) {
   return (
@@ -175,7 +176,7 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
     try {
       const d = JSON.parse(await f.text())
       if (!Array.isArray(d.produits) || typeof d.saisies !== 'object') throw new Error()
-      if (!confirm('Remplacer toutes les données actuelles par celles du fichier ?')) return
+      if (!(await demander({ titre: 'Restaurer une sauvegarde', message: 'Remplacer toutes les données actuelles par celles du fichier ?', details: 'Les données actuelles seront perdues : faites d’abord une sauvegarde si besoin. Le code PIN est conservé.', confirmer: 'Remplacer les données', danger: true }))) return
       // On conserve le code PIN actuel
       setDonnees({ ...d, parametres: { ...d.parametres, pinHash: donnees.parametres.pinHash } }, { forcer: true })
       setNom(d.parametres?.nomBoulangerie || nom)

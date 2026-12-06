@@ -8,6 +8,7 @@ import {
 } from '../lib/livraisons'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
+import { demander } from '../lib/confirmation'
 
 const VUES = [
   ['jour', 'Jour'],
@@ -200,8 +201,8 @@ export default function Livraisons({ donnees, setDonnees }) {
     majLivraison(l.id, (x) => ({ ...x, statut: 'livree' }), `Livrée${l.livreur ? ` par ${l.livreur}` : ''}`)
   const basculerPaiement = (l) =>
     majLivraison(l.id, (x) => ({ ...x, paye: !x.paye }), l.paye ? 'Paiement annulé' : `Paiement reçu (${formatFCFA(montantLivraison(l))})`)
-  function encaisserReleve(r) {
-    if (!confirm(`Encaisser ${formatFCFA(r.reste)} de ${r.client} pour ${formatMois(mois).toLowerCase()} ?\nToutes ses livraisons du mois seront marquées payées.`)) return
+  async function encaisserReleve(r) {
+    if (!(await demander({ titre: 'Encaisser le relevé', message: `Encaisser ${formatFCFA(r.reste)} de ${r.client} pour ${formatMois(mois).toLowerCase()} ?`, details: 'Toutes ses livraisons du mois seront marquées payées.', confirmer: 'Encaisser' }))) return
     const action = `Payée avec le relevé de ${formatMois(mois).toLowerCase()} (${formatFCFA(r.reste)})`
     setDonnees((d) => ({
       ...d,
@@ -220,8 +221,8 @@ export default function Livraisons({ donnees, setDonnees }) {
     if (motif === null) return
     majLivraison(l.id, (x) => ({ ...x, statut: 'annulee' }), `Livraison annulée${motif.trim() ? ` : ${motif.trim()}` : ''}`)
   }
-  function supprimer(l) {
-    if (!confirm(`Supprimer définitivement le bon ${l.numero} ? Son historique sera perdu.`)) return
+  async function supprimer(l) {
+    if (!(await demander({ titre: 'Supprimer le bon', message: `Supprimer définitivement le bon ${l.numero} (${l.client}) ?`, details: 'Son historique sera perdu.', confirmer: 'Supprimer', danger: true }))) return
     setDonnees((d) => ({ ...d, livraisons: (d.livraisons || []).filter((x) => x.id !== l.id) }))
     setDetailId(null)
   }

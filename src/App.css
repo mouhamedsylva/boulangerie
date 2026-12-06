@@ -708,6 +708,17 @@
 .total-caisse-compare dd.texte-danger { color: var(--danger); }
 .total-caisse-historique { list-style: none; margin: 0; padding: .5rem 0 0; border-top: 1px dashed var(--bordure); display: flex; flex-direction: column; gap: .15rem; max-height: 150px; overflow-y: auto; }
 .total-caisse-historique li { display: grid; grid-template-columns: 3rem auto 1fr auto; gap: .75rem; align-items: center; font-size: .85rem; }
+.total-caisse-historique { max-height: 240px; }
+.total-caisse-historique li { grid-template-columns: 3rem auto 1fr auto; grid-template-areas: "h m . b" "d d d d"; row-gap: .3rem; padding: .25rem 0; }
+.total-caisse-historique li > .discret:first-child { grid-area: h; }
+.total-caisse-historique li > .montant { grid-area: m; }
+.total-caisse-historique li > .btn-icone { grid-area: b; }
+.historique-details { grid-area: d; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; padding-left: 3.75rem; }
+.puce-laisse, .puce-emporte { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.puce-laisse { background: var(--succes-fond); color: #16a34a; border: 1px solid #bbf7d0; }
+.puce-emporte { background: var(--surface-2, var(--fond)); color: var(--encre); border: 1px solid var(--bordure); }
+small .puce-laisse { padding: 0 .45rem; }
+@media (max-width: 600px) { .historique-details { padding-left: 0; } }
 .total-caisse-historique .montant { font-weight: 600; font-variant-numeric: tabular-nums; }
 .total-caisse-historique .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .total-caisse-historique .btn-icone { width: 30px; height: 30px; }
@@ -1057,3 +1068,64 @@
 .rapport-onglets { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .rapport-onglets .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 @media (max-width: 700px) { .rapport-colonnes { grid-template-columns: 1fr; } }
+
+/* ---------- Produits : actions visibles et suppression ---------- */
+.carte-produit-boutons { display: flex; align-items: center; gap: .35rem; margin-top: .7rem; padding-top: .65rem; border-top: 1px solid var(--bordure); }
+.carte-produit-boutons .btn-compact { margin-right: auto; }
+.carte-produit-boutons .btn-icone { width: 32px; height: 32px; }
+.btn-icone-danger:hover:not(:disabled) { color: var(--danger); background: #fef3f2; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-danger:hover:not(:disabled) { filter: brightness(.92); }
+.btn-danger-texte { color: var(--danger); }
+.modale-pied .pied-gauche { margin-right: auto; }
+.suppression-produit { display: grid; gap: .75rem; }
+.suppression-produit ul { margin: 0; padding-left: 1.2rem; display: grid; gap: .2rem; font-size: .9rem; }
+.carte-produit { display: flex; flex-direction: column; }
+.carte-produit-corps { flex: 1; align-content: start; }
+
+/* ---------- Décharges ---------- */
+@media (min-width: 1100px) { .grille-kpi-3 { grid-template-columns: repeat(3, 1fr); } }
+.tableau-decharges td { vertical-align: middle; }
+.tableau-decharges .col-actions { white-space: nowrap; text-align: right; }
+.decharge-signature { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .1rem; }
+.decharge-signature img { height: 38px; max-width: 120px; object-fit: contain; background: #fff; border: 1px solid var(--bordure); border-radius: 6px; padding: 2px 4px; }
+.decharge-signature small { font-size: .72rem; color: var(--discret); }
+.form-decharge { display: grid; gap: 1rem; }
+.decharge-bloc { border: 1px solid var(--bordure); border-radius: 12px; padding: .85rem 1rem 1rem; margin: 0; display: grid; gap: .8rem; min-width: 0; }
+.decharge-bloc legend { padding: 0 .4rem; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--discret); }
+.decharge-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: -.3rem; }
+.decharge-suggestions .discret { font-size: .8rem; }
+.puce-suggestion { border: 1px solid var(--bordure); background: var(--surface-2); border-radius: 999px; padding: .3rem .7rem; font-size: .8rem; color: var(--texte); cursor: pointer; }
+.puce-suggestion strong { color: var(--encre); margin-left: .2rem; }
+.puce-suggestion:hover, .puce-suggestion.active { border-color: var(--accent); background: var(--accent-doux); }
+.signature { display: grid; gap: .5rem; }
+.signature-zone { display: block; width: 100%; max-width: 600px; aspect-ratio: 600 / 220; height: auto; background: #fff; border: 2px dashed #d6cfc6; border-radius: 12px; touch-action: none; cursor: crosshair; }
+.signature-image { display: grid; place-items: center; overflow: hidden; cursor: default; border-style: solid; }
+.signature-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.signature-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.signature-actions > .discret { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; margin-right: auto; }
+.signature-inactive .signature-zone { cursor: default; opacity: .7; }
+
+/* Calcul de la différence de caisse : attendu | encaissé, puis différence */
+.caisse-calcul { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1.25rem; margin: .25rem 0 .5rem; }
+.caisse-calcul-bloc h4 { margin: 0 0 .3rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--discret); }
+.caisse-calcul-bloc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+.caisse-calcul-bloc li, .caisse-calcul-total { display: flex; justify-content: space-between; gap: .75rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.caisse-calcul-bloc li span:last-child { white-space: nowrap; font-weight: 600; color: var(--encre); }
+.caisse-calcul-total { margin: .35rem 0 0; padding-top: .35rem; border-top: 1px solid var(--bordure); }
+.caisse-calcul-total strong { white-space: nowrap; color: var(--encre); }
+.caisse-calcul-ecart { grid-column: 1 / -1; margin: 0; padding: .5rem .75rem; border-radius: 8px; background: var(--fond); display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+.caisse-calcul-ecart strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.caisse-calcul-ecart.texte-succes strong { color: var(--succes); }
+.caisse-calcul-ecart.texte-danger strong { color: var(--danger); }
+.caisse-calcul-ecart span, .caisse-calcul-ecart small { color: var(--texte); }
+@media (max-width: 600px) { .caisse-calcul { grid-template-columns: 1fr; } }
+
+/* Fenêtre de confirmation (remplace window.confirm) : au-dessus des autres fenêtres et de la caisse */
+.modale-fond:has(.confirmation) { z-index: 80; }
+.modale:has(.confirmation) { max-width: 440px; }
+.confirmation { display: flex; gap: .9rem; align-items: flex-start; }
+.confirmation-icone { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-fond, var(--fond)); color: var(--accent); }
+.confirmation-danger .confirmation-icone { background: var(--danger-fond); color: var(--danger); }
+.confirmation-message { margin: .55rem 0 0; font-weight: 600; color: var(--encre); line-height: 1.4; }
+.confirmation-details { margin-top: .35rem; font-size: .88rem; color: var(--discret); line-height: 1.45; }

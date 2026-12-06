@@ -54,3 +54,16 @@ export function redimensionnerImage(fichier, max = 480) {
     img.src = url
   })
 }
+
+// Où un produit apparaît dans l'historique (un produit utilisé ne se supprime pas :
+// ses chiffres disparaîtraient des inventaires passés ; on le désactive à la place)
+export function historiqueProduit(donnees, id) {
+  const jours = Object.values(donnees.saisies || {}).filter((j) => {
+    const s = j?.[id]
+    return s && ((s.fabrique || 0) > 0 || (s.vendu || 0) > 0)
+  }).length
+  const tickets = (donnees.ventes || []).filter((t) => !t.annule && t.lignes?.some((x) => x.produitId === id)).length
+  const livraisons = (donnees.livraisons || []).filter((l) => l.lignes?.some((x) => x.produitId === id && (x.quantite || 0) > 0)).length
+  const invendus = (donnees.invendus || []).filter((x) => x.produitId === id).length
+  return { jours, tickets, livraisons, invendus, utilise: jours + tickets + livraisons + invendus > 0 }
+}
