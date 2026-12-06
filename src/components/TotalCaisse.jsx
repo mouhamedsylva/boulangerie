@@ -18,8 +18,6 @@ const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digi
 // comptage de chaque activité.
 // Wave : un total par jour, commun aux deux activités (lib/wave.js). Encaissé = espèces + Wave.
 export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique, estAujourdhui = true, verrouille = false }) {
-  const [montant, setMontant] = useState('')
-  const [note, setNote] = useState('')
   // Fermeture sans comptage préalable : compté + laissé + emporté par, en une fois
   const [fCompte, setFCompte] = useState('')
   const [fLaisse, setFLaisse] = useState('')
@@ -33,8 +31,6 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
   // Dernier comptage de chaque activité, additionnés
   const derniers = ACTIVITES.map((a) => comptages.find((c) => activiteComptage(c) === a.id)).filter(Boolean)
   const dernier = derniers.length ? { le: derniers[0].le, montant: derniers.reduce((s, c) => s + c.montant, 0) } : null
-  const valeur = Number(montant)
-  const valide = montant !== '' && Number.isFinite(valeur) && valeur >= 0
 
   // Wave du jour (commun) : compté avec les espèces dans « Tout », ou s'il n'y a qu'une activité
   const wave = waveDuJour(complet, jour)
@@ -79,15 +75,6 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
     setFPar('')
   }
 
-  function enregistrer(e) {
-    e.preventDefault()
-    if (!valide) return
-    const c = { id: nouvelId(), date: jour, le: new Date().toISOString(), montant: Math.round(valeur), note: note.trim(), activite }
-    setDonnees((d) => ({ ...d, comptages: [...(d.comptages || []), c] }))
-    setMontant('')
-    setNote('')
-  }
-
   async function supprimer(c) {
     const ok = await demander({
       titre: 'Supprimer ce comptage',
@@ -128,44 +115,22 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
           <span className="kpi-icone"><Banknote size={18} /></span>
           <div>
             <h2>Total de caisse{vueTout ? '' : ` · ${libelleActivite(activite)}`}</h2>
-            <p className="discret">{estAujourdhui ? 'Notez l’argent présent dans la caisse en ce moment' : `Comptages du ${formatDateFr(jour)} (vous pouvez en ajouter un)`}</p>
+            <p className="discret">{estAujourdhui ? 'Comptez la caisse à la fermeture, avec le Wave et les versements' : `Caisse du ${formatDateFr(jour)}`}</p>
           </div>
         </div>
 
         {verrouille && <p className="discret">Journée clôturée : comptages verrouillés.</p>}
-        <form className="total-caisse-form" onSubmit={enregistrer} hidden={verrouille}>
-          {vueTout && (
+        {/* Le comptage se fait dans « Fermeture de la caisse » ; en vue « Tout », choix de la caisse */}
+        {vueTout && !verrouille && (
+          <div className="total-caisse-form">
             <label className="champ">
               <span>Caisse</span>
               <select value={activiteChoisie} onChange={(e) => setActiviteChoisie(e.target.value)} aria-label="Caisse de l’activité">
                 {ACTIVITES.map((a) => <option key={a.id} value={a.id}>{a.libelle}</option>)}
               </select>
             </label>
-          )}
-          <label className="champ">
-            <span>Montant compté <em className="discret">(espèces)</em></span>
-            <div className="champ-suffixe">
-              <input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                step="1"
-                placeholder="0"
-                value={montant}
-                onChange={(e) => setMontant(e.target.value)}
-                aria-label="Montant en caisse"
-              />
-              <span>FCFA</span>
-            </div>
-          </label>
-          <label className="champ">
-            <span>Note <em className="discret">(facultatif)</em></span>
-            <input type="text" placeholder="Ex. : fin de matinée" value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} />
-          </label>
-          <button className="btn btn-principal" type="submit" disabled={!valide}>
-            <Check size={16} /> Enregistrer
-          </button>
-        </form>
+          </div>
+        )}
 
         <div className="champ-wave">
           <img className="wave-icone" src="/wave.png" alt="Wave" width="40" height="40" />
@@ -389,7 +354,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
             )}
           </>
         ) : (
-          <p className="discret total-caisse-vide">{estAujourdhui ? 'Aucun comptage aujourd’hui. Saisissez le montant présent dans la caisse et le total reçu par Wave.' : 'Aucun comptage ce jour-là.'}</p>
+          <p className="discret total-caisse-vide">{estAujourdhui ? 'Aucun comptage aujourd’hui. À la fermeture, notez le montant compté dans « Fermeture de la caisse » et le total reçu par Wave.' : 'Aucun comptage ce jour-là.'}</p>
         )}
       </div>
     </section>

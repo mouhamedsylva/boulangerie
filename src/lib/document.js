@@ -50,7 +50,7 @@ export function calculsLivraisons(lignes) {
     .map((l) => ({
       id: l.id,
       nom: l.nom,
-      restant: calculRestant({ fabrique: l.fabrique, vendu: l.vendu, details: l.detailsLivraisons, restant: l.restant }),
+      restant: calculRestant({ fabrique: l.fabrique, vendu: l.vendu, sorties: l.sortiesLivraisons, restant: l.restant }),
       montant: calculMontant({ vendu: l.vendu, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente, details: l.detailsLivraisons }),
     }))
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Truck, TriangleAlert, Wheat } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
-import { ORIGINES_LIVRAISON, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, resumeLignes } from '../lib/livraisons'
+import { ORIGINES_LIVRAISON, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
 import { avecFarine, farineDuJour, formatKg, libelleSacs } from '../lib/farine'
 import { Badge, EnTetePage, Kpi, Vide } from '../components/ui'
@@ -129,13 +129,13 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
 
   const lignes = produits.map((p) => {
     const s = duJour[p.id] || { fabrique: 0, vendu: 0 }
-    const liv = livres.get(p.id) || { quantite: 0, montant: 0, boutique: 0, details: [] }
+    const liv = livres.get(p.id) || { quantite: 0, montant: 0, boutique: 0, details: [], sorties: [] }
     // Disponible à la vente = boutique − livraisons prises dans le stock de la boutique
     const disponible = (s.fabrique || 0) - liv.boutique
     const prix = s.prixVente ?? p.prix
     const rv = revente.get(p.id) || { quantite: 0, montant: 0 }
     return {
-      p, s, disponible, prix, livre: liv.quantite, livreBoutique: liv.boutique, detailsLivraisons: liv.details, revendu: rv.quantite,
+      p, s, disponible, prix, livre: liv.quantite, livreBoutique: liv.boutique, detailsLivraisons: liv.details, sortiesLivraisons: liv.sorties, revendu: rv.quantite,
       depassement: (s.vendu || 0) > disponible,
       restant: disponible - (s.vendu || 0),
       montant: (s.vendu || 0) * prix + liv.montant + rv.montant,
@@ -169,7 +169,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
       ),
     }))
   }
-  const lignesCalcul = lignes.filter((l) => l.livre > 0)
+  const lignesCalcul = lignes.filter((l) => l.livre > 0 || l.livreBoutique > 0)
 
   function modifier(produit, champ, valeur) {
     // Champ vidé = non saisi ; « 0 » tapé = zéro saisi (affiché comme tel)
@@ -339,7 +339,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                       ) : (
                         <span className={restant === 0 && s.fabrique ? 'discret' : ''}>{formatNombre(restant)}</span>
                       )}
-                      {livreBoutique > 0 && <span className="sous-texte">dont {formatNombre(livreBoutique)} livré{livreBoutique > 1 ? 's' : ''}</span>}
+                      {livreBoutique > 0 && <span className="sous-texte">dont {formatNombre(livreBoutique)} pour les livraisons</span>}
                     </td>
                     {avecLivraisons && (
                       <td className="num" data-label="Livré">{livre ? formatNombre(livre) : <span className="discret">—</span>}</td>
@@ -370,7 +370,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
               {lignesCalcul.map((l) => (
                 <li key={l.p.id}>
                   <span className="nom">{l.p.nom}</span>
-                  <span>Restant : {calculRestant({ fabrique: l.s.fabrique, vendu: l.s.vendu, details: l.detailsLivraisons, restant: l.restant })}</span>
+                  <span>Restant : {calculRestant({ fabrique: l.s.fabrique, vendu: l.s.vendu, sorties: l.sortiesLivraisons, restant: l.restant })}</span>
                   <span>Montant : {calculMontant({ vendu: l.s.vendu || 0, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente, details: l.detailsLivraisons })}</span>
                 </li>
               ))}
@@ -396,6 +396,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                     <span className="nom">{l.client}</span>
                     <span className="sous-texte">
                       {l.numero} · {resumeLignes(l)}
+                      {resumeSorties(l, donnees.produits) && ` · pris en stock : ${resumeSorties(l, donnees.produits)}`}
                       {l.statut !== 'livree' && ' · pas encore livrée (comptée une fois livrée)'}
                     </span>
                   </div>

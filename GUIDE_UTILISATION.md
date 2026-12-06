@@ -26,7 +26,7 @@ Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendu
 - **Tickets du jour** liste les ventes encaissées ; **Annuler** un ticket retire ses quantités des ventes du jour.
 - Sur téléphone, la caisse occupe tout l’écran : produits d’abord, puis **Payer →** pour voir le ticket.
 
-**Total de caisse** : sous le bilan du mois, notez l’argent présent dans la caisse en ce moment (montant compté + note facultative, ex. « fin de matinée »), puis **Enregistrer**. Vous pouvez compter plusieurs fois par jour : le dernier comptage s’affiche en grand avec son heure, à côté des **ventes du jour** (table de vente, hors livraisons) et de la **différence** entre les deux. La liste des comptages du jour permet d’en supprimer un saisi par erreur.
+**Total de caisse** : sous le bilan du mois. Le comptage de la caisse se fait dans le bloc violet **Fermeture de la caisse** (montant compté, somme laissée, qui emporte). Saisissez aussi le **Wave** et le **versement du propriétaire**. Le dernier comptage s’affiche en grand avec son heure, avec le détail de l’**argent attendu**, de l’**argent encaissé** et de la **différence**. La liste des comptages du jour permet d’en supprimer un saisi par erreur ; le bloc Fermeture redemande alors le montant compté.
 
 **Reçu par Wave** : dans la même carte, notez le **total reçu par Wave** dans la journée (lu dans l’application Wave), en FCFA. Mettez 0 s’il n’y en a pas. Les transferts Wave sont des **ventes en plus** de celles saisies : ils s’ajoutent au **chiffre d’affaires** (du jour, du mois, graphique, bilan et résultat, Saisie journalière, inventaire, PDF, clôture et rapports WhatsApp, avec la mention « dont … par Wave »). Dans la caisse, la carte affiche **Encaissé (espèces + Wave)**, comparé aux ventes du jour + Wave : la **différence** porte donc sur les espèces. Le Wave est **commun** à la Boulangerie et à la Pâtisserie : quand les deux activités existent, il entre dans la différence en vue **Tout**, une fois les deux caisses comptées. Il figure dans la clôture, le rapport WhatsApp et la carte bleue **Total encaissé par Wave** de l’inventaire et du PDF (montant Wave, avec en dessous les espèces comptées et le total). Il est verrouillé quand la journée est clôturée.
 
@@ -57,6 +57,7 @@ Une livraison à 0 FCFA (réglée en fin de mois) n’est pas attendue dans la c
 - Pour la traçabilité, une livraison ne se supprime pas : on l’**annule** (avec un motif). Seule une livraison annulée peut ensuite être supprimée.
 - Onglets : **Jour**, **À livrer** (toutes les livraisons en attente), **Relevés du mois** et **Historique** ; recherche par client, lieu ou n° de bon.
 - **Origine des pains** (obligatoire, sans choix par défaut) : pour chaque bon, indiquez si les pains sont **pris dans le stock de la boutique** (ils sont alors retirés du restant) ou **produits à part** (fabriqués en plus pour ce client : le restant ne bouge pas). Une livraison ancienne sans choix compte comme « produits à part ». L’origine se modifie aussi depuis la Saisie journalière.
+- **Pris dans le stock de** (quand les pains viennent de la boutique) : sous chaque ligne, choisissez le produit dont les pains ont réellement été pris, et combien. Exemple : 5 Pains Longs vendus à 130, faits avec 15 Petits Pains → ligne « Pains Longs × 5 à 130 », pris dans le stock de **Petits Pains**, nombre **15**. Le prix et le chiffre d’affaires restent sur les Pains Longs ; les 15 pains sont retirés du restant des Petits Pains. Le calcul s’affiche dans la Saisie journalière (« − 15 pour 5 Pains Longs (Mame Berthé) »).
 - Seules les livraisons **livrées** comptent dans le chiffre d’affaires.
 
 ## 4. Dépenses
@@ -168,6 +169,28 @@ En haut, à côté des indicateurs, la carte bleue **Total en caisse** reprend l
    - Sans livraison, abonnement ni dépense sur la période, ces sections n’apparaissent pas.
 3. Cliquez sur **Télécharger le PDF** (en haut de la page ou depuis l’aperçu) : le fichier `inventaire_AAAA-MM-JJ.pdf` (format A4) est enregistré.
 4. Pour l’envoyer directement, cliquez sur **Envoyer sur WhatsApp** : sur téléphone, le menu de partage s’ouvre avec le PDF joint. Sinon, le PDF est téléchargé et WhatsApp s’ouvre avec un résumé ; joignez le fichier avec le trombone (📎 → Document).
+
+## Statistiques
+
+Menu **Statistiques** (sur téléphone : **Plus → Statistiques**). Tout est calculé à partir de vos saisies : rien de nouveau à noter.
+
+- **Période** : 7 jours, 30 jours, ce mois, mois précédent, 3 mois ou dates libres. Chaque chiffre clé est comparé à la période précédente de même durée (flèche verte ou rouge).
+- **Boulangerie / Pâtisserie / Tout** en haut de la page. Les dépenses et le résultat ne s'affichent que dans **Tout** (dépenses communes).
+- **8 sections**, accessibles par le sommaire :
+  1. Ventes (chiffre d'affaires par jour, origine de l'argent, jours de la semaine) ;
+  2. Produits (part, classement, écoulement, conseils de production) ;
+  3. Production et farine (rendement, jours de farine restants) ;
+  4. Invendus et pertes ;
+  5. Livraisons et clients ;
+  6. Caisse (différence jour par jour) ;
+  7. Dépenses et résultat ;
+  8. Boulangerie et Pâtisserie (quand la pâtisserie a des produits).
+- **Graphiques** :
+  - barres avec une **courbe** qui relie le sommet des barres ; le **pic** est mis en avant, la moyenne est en pointillé ;
+  - camemberts et anneaux, avec les montants et pourcentages dans la légende.
+
+  Passez la souris (ou le doigt) sur une barre ou une part pour voir le détail. Un jour sans activité n'a pas de barre et la courbe s'interrompt.
+- **PDF** et **WhatsApp** : boutons en haut de la page.
 
 ## 9. Règles de calcul
 - Stock restant = boutique − vendu − pains livrés **pris dans le stock de la boutique**

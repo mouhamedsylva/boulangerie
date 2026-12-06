@@ -15,7 +15,7 @@ export function calculerInventaire(donnees, debut, fin) {
   const lignes = new Map()
   const ligne = (produit) => {
     if (!lignes.has(produit.id)) {
-      lignes.set(produit.id, { produit, fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, detailsLivraisons: [], montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0, prix: new Set() })
+      lignes.set(produit.id, { produit, fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, detailsLivraisons: [], sortiesLivraisons: [], montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0, prix: new Set() })
     }
     return lignes.get(produit.id)
   }
@@ -42,6 +42,7 @@ export function calculerInventaire(donnees, debut, fin) {
     l.livre += liv.quantite
     l.livreBoutique += liv.boutique
     l.detailsLivraisons.push(...liv.details)
+    l.sortiesLivraisons.push(...liv.sorties)
     l.montantLivre += liv.montant
     l.montant += liv.montant
   }
@@ -71,6 +72,7 @@ export function calculerInventaire(donnees, debut, fin) {
       sortis: l.vendu + l.livre,
       livreBoutique: l.livreBoutique,
       detailsLivraisons: l.detailsLivraisons,
+      sortiesLivraisons: l.sortiesLivraisons,
       restant: l.fabrique - l.vendu - l.livreBoutique,
       montant: l.montant,
       montantLivre: l.montantLivre,

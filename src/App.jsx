@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
+import { ChartColumn, FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
 import { useDonnees, useStatutSynchro } from './lib/store'
 import Verrou from './components/Verrou'
 import SelecteurActivite from './components/SelecteurActivite'
@@ -13,6 +13,7 @@ import Decharges from './pages/Decharges'
 import Livraisons from './pages/Livraisons'
 import Inventaire from './pages/Inventaire'
 import Parametres from './pages/Parametres'
+import Statistiques from './pages/Statistiques'
 import './App.css'
 import { Confirmations } from './components/Confirmation'
 
@@ -22,6 +23,7 @@ const PAGES = [
   { id: 'livraisons', libelle: 'Livraisons', court: 'Livraisons', icone: Truck },
   { id: 'inventaire', libelle: 'Inventaire', court: 'Inventaire', icone: FileText },
   { id: 'depenses', libelle: 'Dépenses', court: 'Dépenses', icone: Wallet },
+  { id: 'statistiques', libelle: 'Statistiques', court: 'Stats', icone: ChartColumn },
   { id: 'decharges', libelle: 'Décharges', court: 'Décharges', icone: FileSignature },
   { id: 'abonnements', libelle: 'Abonnements', court: 'Abonnés', icone: CalendarClock },
   { id: 'produits', libelle: 'Produits', court: 'Produits', icone: Package },
@@ -34,7 +36,7 @@ const PAGES_MOBILE = ['tableau', 'saisie', 'livraisons', 'inventaire', 'depenses
 const CLE_SESSION = 'boulangerie-deverrouille'
 const CLE_ACTIVITE = 'boulangerie-activite'
 // Pages dont les chiffres se séparent par activité (Boulangerie | Pâtisserie | Tout)
-const PAGES_ACTIVITE = ['tableau', 'saisie', 'inventaire']
+const PAGES_ACTIVITE = ['tableau', 'saisie', 'inventaire', 'statistiques']
 
 // Enregistrement local + synchronisation avec le serveur (MySQL)
 function EtatSauvegarde({ heure }) {
@@ -161,6 +163,7 @@ export default function App() {
           {page === 'saisie' && <Saisie {...propsActivite} />}
           {page === 'inventaire' && <Inventaire {...propsActivite} />}
           {page === 'depenses' && <Depenses {...props} />}
+          {page === 'statistiques' && <Statistiques {...propsActivite} />}
           {page === 'livraisons' && <Livraisons {...props} />}
           {page === 'abonnements' && <Abonnements {...props} />}
           {page === 'produits' && <Produits {...props} />}

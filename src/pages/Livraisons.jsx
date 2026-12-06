@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Ban, Banknote, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
 } from 'lucide-react'
 import { PREMIER_JOUR, PREMIER_MOIS, ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
 import {
-  ORIGINES_LIVRAISON, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes,
+  ORIGINES_LIVRAISON, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes, resumeSorties,
 } from '../lib/livraisons'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
@@ -117,12 +117,12 @@ export default function Livraisons({ donnees, setDonnees }) {
             livreur: l.livreur || '', note: l.note || '',
             // Origine des pains : à choisir si elle n'a jamais été renseignée
             depuisBoutique: typeof l.depuisBoutique === 'boolean' ? l.depuisBoutique : null,
-            lignes: l.lignes.map((x) => ({ ...x, quantite: String(x.quantite), prix: String(x.prix) })),
+            lignes: l.lignes.map((x) => ({ ...x, quantite: String(x.quantite), prix: String(x.prix), stockProduitId: x.stockProduitId || '', stockQuantite: x.stockQuantite != null ? String(x.stockQuantite) : '' })),
           }
         : {
             client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '', depuisBoutique: null,
             lignes: produitsActifs[0]
-              ? [{ produitId: produitsActifs[0].id, nom: produitsActifs[0].nom, quantite: '', prix: String(produitsActifs[0].prix) }]
+              ? [{ produitId: produitsActifs[0].id, nom: produitsActifs[0].nom, quantite: '', prix: String(produitsActifs[0].prix), stockProduitId: '', stockQuantite: '' }]
               : [],
           },
     )
@@ -145,7 +145,7 @@ export default function Livraisons({ donnees, setDonnees }) {
         if (j !== i) return x
         if (champ === 'produitId') {
           const p = donnees.produits.find((pp) => pp.id === valeur)
-          return { ...x, produitId: valeur, nom: p.nom, prix: String(p.prix) }
+          return { ...x, produitId: valeur, nom: p.nom, prix: String(p.prix), stockProduitId: x.stockProduitId === valeur ? '' : x.stockProduitId }
         }
         return { ...x, [champ]: valeur }
       })
@@ -157,7 +157,7 @@ export default function Livraisons({ donnees, setDonnees }) {
     const dejaPris = new Set(edition.lignes.map((x) => x.produitId))
     const p = produitsActifs.find((pp) => !dejaPris.has(pp.id)) || produitsActifs[0]
     if (!p) return
-    setEdition((e) => ({ ...e, lignes: [...e.lignes, { produitId: p.id, nom: p.nom, quantite: '', prix: String(p.prix) }] }))
+    setEdition((e) => ({ ...e, lignes: [...e.lignes, { produitId: p.id, nom: p.nom, quantite: '', prix: String(p.prix), stockProduitId: '', stockQuantite: '' }] }))
   }
 
   const totalSaisi = edition
@@ -170,11 +170,20 @@ export default function Livraisons({ donnees, setDonnees }) {
     if (!client) return setErreur('Indiquez le nom du client.')
     if (!edition.date) return setErreur('Indiquez la date de livraison.')
     const lignes = edition.lignes
-      .map((x) => ({ produitId: x.produitId, nom: x.nom, quantite: parseInt(x.quantite, 10), prix: parseInt(x.prix, 10) }))
+      .map((x) => {
+        const ligne = { produitId: x.produitId, nom: x.nom, quantite: parseInt(x.quantite, 10), prix: parseInt(x.prix, 10) }
+        // Pains pris dans le stock d'un autre produit (seulement si les pains viennent de la boutique)
+        if (edition.depuisBoutique === true && x.stockProduitId && x.stockProduitId !== x.produitId) {
+          ligne.stockProduitId = x.stockProduitId
+          ligne.stockQuantite = parseInt(x.stockQuantite, 10)
+        }
+        return ligne
+      })
       .filter((x) => x.quantite > 0)
     if (lignes.length === 0) return setErreur('Ajoutez au moins un pain avec une quantité.')
     if (lignes.some((x) => !Number.isInteger(x.prix) || x.prix < 0)) return setErreur('Chaque prix doit être un nombre entier (FCFA).')
     if (typeof edition.depuisBoutique !== 'boolean') return setErreur('Indiquez d’où viennent les pains : stock de la boutique ou produits à part.')
+    if (lignes.some((x) => x.stockProduitId && !(x.stockQuantite > 0))) return setErreur('Indiquez combien de pains ont été pris dans le stock de l’autre produit.')
     const valeurs = {
       client, telephone: edition.telephone.trim(), lieu: edition.lieu.trim(), date: edition.date, heure: edition.heure,
       livreur: edition.livreur.trim(), note: edition.note.trim(), lignes, depuisBoutique: edition.depuisBoutique,
@@ -457,7 +466,8 @@ export default function Livraisons({ donnees, setDonnees }) {
                   <span>Produit</span><span>Quantité</span><span>Prix unitaire</span><span>Sous-total</span><span></span>
                 </div>
                 {edition.lignes.map((x, i) => (
-                  <div className="ligne-livraison" key={i}>
+                  <Fragment key={i}>
+                  <div className="ligne-livraison">
                     <select value={x.produitId} onChange={(e) => changerLigne(i, 'produitId', e.target.value)} aria-label="Produit">
                       {donnees.produits.filter((p) => p.actif || p.id === x.produitId).map((p) => (
                         <option key={p.id} value={p.id}>{p.nom}</option>
@@ -476,6 +486,28 @@ export default function Livraisons({ donnees, setDonnees }) {
                       <Trash2 size={16} />
                     </button>
                   </div>
+                  {edition.depuisBoutique === true && (
+                    <div className="ligne-stock">
+                      <span>Pris dans le stock de</span>
+                      <select value={x.stockProduitId || ''} aria-label={`Stock utilisé pour ${x.nom}`}
+                        onChange={(e) => changerLigne(i, 'stockProduitId', e.target.value)}>
+                        <option value="">{x.nom} (même produit)</option>
+                        {donnees.produits.filter((p) => p.id !== x.produitId && (p.actif || p.id === x.stockProduitId)).map((p) => (
+                          <option key={p.id} value={p.id}>{p.nom}</option>
+                        ))}
+                      </select>
+                      {x.stockProduitId && x.stockProduitId !== x.produitId && (
+                        <>
+                          <input type="number" inputMode="numeric" min="1" step="1" placeholder="Nombre" value={x.stockQuantite}
+                            onChange={(e) => changerLigne(i, 'stockQuantite', e.target.value)} aria-label="Nombre de pains pris dans ce stock" />
+                          <span className="sous-texte">
+                            {donnees.produits.find((p) => p.id === x.stockProduitId)?.nom} retirés du restant pour {parseInt(x.quantite, 10) || 0} {x.nom}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  </Fragment>
                 ))}
               </div>
               <div><button type="button" className="btn-lien" onClick={ajouterLigne}><Plus size={14} /> Ajouter un pain</button></div>
@@ -627,6 +659,7 @@ export default function Livraisons({ donnees, setDonnees }) {
             </table>
             <p className="aide">
               Origine des pains : {detail.depuisBoutique === true ? 'stock de la boutique (retirés du restant)' : detail.depuisBoutique === false ? 'produits à part' : 'non choisie (comptée comme produits à part)'}
+              {detail.depuisBoutique === true && resumeSorties(detail, donnees.produits) && ` · pris en stock : ${resumeSorties(detail, donnees.produits)}`}
             </p>
             {detail.note && <p className="aide">Note : {detail.note}</p>}
 

@@ -74,11 +74,19 @@ function regrouper(details) {
   return [...groupes.values()]
 }
 
+// Pains réellement sortis du stock pour une ligne de livraison.
+// Par défaut : le même produit, la même quantité. Une ligne peut préciser un autre produit
+// (ex. 5 Pains Longs faits avec 15 Petits Pains : stockProduitId = Petits Pains, stockQuantite = 15).
+export function sortieStock(x) {
+  const autre = !!x.stockProduitId && x.stockProduitId !== x.produitId
+  return { produitId: autre ? x.stockProduitId : x.produitId, quantite: autre ? (x.stockQuantite ?? x.quantite) : x.quantite, autre }
+}
+
 // Texte du calcul du restant d'une ligne : « 20 en boutique − 9 vendus − 10 livrés (Mame Berthé) = 1 »
-// details : livraisons du produit (seules celles prises dans la boutique sont retirées)
-export function calculRestant({ fabrique, vendu, details = [], restant }) {
+// sorties : pains retirés du stock de ce produit pour les livraisons (livresParProduit)
+export function calculRestant({ fabrique, vendu, sorties = [], restant }) {
   const fmt = fmtN
-  const livres = regrouper(details.filter((d) => d.boutique)).map((d) => `− ${fmt(d.quantite)} livré${d.quantite > 1 ? 's' : ''} (${d.client})`)
+  const livres = sorties.map((d) => `− ${fmt(d.quantite)} ${d.pour ? `pour ${d.pour}` : `livré${d.quantite > 1 ? 's' : ''}`} (${d.client})`)
   return [`${fmt(fabrique)} en boutique`, `− ${fmt(vendu)} vendu${vendu > 1 ? 's' : ''}`, ...livres].join(' ') + ` = ${fmt(restant)}`
 }
 
@@ -99,18 +107,28 @@ export function calculMontant({ vendu, prix, montant, montantLivre = 0, montantR
 
 // Livraisons effectuées : quantités et montants par produit (pour l'inventaire)
 // boutique = quantité prise dans le stock de la boutique (retirée du restant)
-// details = [{ client, numero, date, quantite, prix, boutique }] de chaque livraison
+// details = [{ client, numero, date, quantite, prix, boutique }] de chaque livraison (ventes du produit)
+// sorties = [{ client, numero, quantite, pour }] : pains retirés du stock de CE produit. Une ligne
+// peut être prise dans le stock d'un autre produit (pour = « 5 Pains Longs »).
 export function livresParProduit(donnees, debut, fin) {
   const parProduit = new Map()
+  const entree = (id) => {
+    if (!parProduit.has(id)) parProduit.set(id, { quantite: 0, montant: 0, boutique: 0, details: [], sorties: [] })
+    return parProduit.get(id)
+  }
   for (const l of livraisonsPeriode(donnees, debut, fin)) {
     if (l.statut !== 'livree') continue
     for (const x of l.lignes) {
-      const p = parProduit.get(x.produitId) || { quantite: 0, montant: 0, boutique: 0, details: [] }
+      const p = entree(x.produitId)
       p.quantite += x.quantite
       p.montant += x.quantite * x.prix
-      if (depuisBoutique(l)) p.boutique += x.quantite
       if (x.quantite > 0) p.details.push({ client: l.client, numero: l.numero, date: l.date, quantite: x.quantite, prix: x.prix, boutique: depuisBoutique(l) })
-      parProduit.set(x.produitId, p)
+      if (!depuisBoutique(l)) continue
+      const so = sortieStock(x)
+      if (!(so.quantite > 0)) continue
+      const st = entree(so.produitId)
+      st.boutique += so.quantite
+      st.sorties.push({ client: l.client, numero: l.numero, quantite: so.quantite, pour: so.autre ? `${fmtN(x.quantite)} ${x.nom}` : null })
     }
   }
   return parProduit
@@ -131,6 +149,15 @@ export function enRetard(l, jour) {
 
 export function resumeLignes(l) {
   return l.lignes.map((x) => `${x.quantite} ${x.nom}`).join(', ')
+}
+
+// « 15 Petits Pains pour 5 Pains Longs » : lignes prises dans le stock d'un autre produit
+export function resumeSorties(l, produits) {
+  return l.lignes
+    .map((x) => ({ x, so: sortieStock(x) }))
+    .filter(({ so }) => so.autre)
+    .map(({ x, so }) => `${fmtN(so.quantite)} ${produits.find((p) => p.id === so.produitId)?.nom || 'pains'} pour ${fmtN(x.quantite)} ${x.nom}`)
+    .join(', ')
 }
 
 // ---------- Paiement mensuel ----------
