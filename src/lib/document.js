@@ -60,7 +60,7 @@ export function calculsLivraisons(lignes) {
 export function depensesDuMois(donnees, debut, fin) {
   const de = bornesPeriode('mois', debut).debut
   const a = bornesPeriode('mois', fin).fin
-  const liste = depensesPayees(depensesPeriode(donnees, de, a)).sort((x, y) => x.date.localeCompare(y.date))
+  const liste = depensesPayees(depensesPeriode(donnees, de, a)).sort((x, y) => y.date.localeCompare(x.date))
   const unMois = de.slice(0, 7) === a.slice(0, 7)
   return {
     debut: de,

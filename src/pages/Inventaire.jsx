@@ -452,7 +452,7 @@ export default function Inventaire({ donnees }) {
     () => {
       const complet = donnees.complet || donnees
       const source = avecPatisserie(complet) || donnees.activite === 'patisserie' ? donnees : complet
-      return depensesPayees(depensesPeriode(source, debut, fin)).sort((a, b) => a.date.localeCompare(b.date))
+      return depensesPayees(depensesPeriode(source, debut, fin)).sort((a, b) => b.date.localeCompare(a.date))
     },
     [donnees, debut, fin],
   )
