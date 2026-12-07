@@ -48,7 +48,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
   // Livraisons payées à la livraison ce jour : l'argent est dans la caisse
   const livraisons = livraisonsEncaissees(donnees, jour)
   const attendu = ventesBoutique + versementCompte + fond.montant + livraisons.montant
-  // ventesBoutique contient déjà le Wave (quand il est compté) : on le montre à part
+  // ventesBoutique contient les pains payés par Wave (dans « Vendu ») : on les montre à part
   const waveAttendu = inclureWave ? wave || 0 : 0
   // ventesBoutique contient aussi les sacs de pains invendus vendus ce jour : montrés à part
   const sacs = sacsPeriode(donnees, jour, jour)

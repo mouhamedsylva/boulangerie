@@ -118,9 +118,9 @@ export function calculerStatistiques(donnees, debut, fin) {
   // ---------- 1. Ventes ----------
   const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
   const composition = [
-    { id: 'boutique', libelle: 'Table de vente', valeur: boutique },
+    { id: 'boutique', libelle: 'Table de vente (espèces)', valeur: Math.max(0, boutique - t.wave) },
     { id: 'livraisons', libelle: 'Livraisons', valeur: t.montantLivre },
-    { id: 'wave', libelle: 'Wave', valeur: t.wave },
+    { id: 'wave', libelle: 'Payé par Wave', valeur: t.wave },
     { id: 'revente', libelle: 'Revente des invendus', valeur: t.montantRevente },
     { id: 'sacs', libelle: 'Sacs d’invendus', valeur: t.montantSacs },
   ]

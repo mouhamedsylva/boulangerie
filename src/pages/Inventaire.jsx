@@ -409,7 +409,7 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
           {avecLivre && <div><span>Pains livrés</span><span>{formatNombre(total.livre)}</span></div>}
           <div><span>Prix moyen</span><span>{formatFCFA(taux(total.montantBrut, total.sortis))}</span></div>
           {total.repas > 0 && <div><span>Repas du personnel</span><span className="texte-danger">− {formatFCFA(total.repas)}</span></div>}
-          {total.wave > 0 && <div><span>Transferts Wave</span><span className="texte-succes">+ {formatFCFA(total.wave)}</span></div>}
+          {total.wave > 0 && <div><span>Dont payé par Wave</span><span>{formatFCFA(total.wave)}</span></div>}
           {caisse?.versements > 0 && <div><span>Versé par le propriétaire (caisse)</span><span>{formatFCFA(caisse.versements)}</span></div>}
           {retraits?.liste.length > 0 && <div><span>Emporté de la caisse</span><span>{formatFCFA(retraits.emporte)}</span></div>}
           {sup.resteAEncaisser > 0 && (

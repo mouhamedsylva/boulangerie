@@ -33,12 +33,12 @@ export function chiffresActivite(donnees, date, activite) {
   const { total: t } = calculerInventaire(vue, date, date)
   const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
   const attendu = boutique + t.montantRevente + t.montantSacs - t.repas
-  // + Wave quand il est compté dans cette activité (pas de pâtisserie)
+  // (le Wave est déjà dans les pains vendus : il n'est pas ajouté)
   // + versements du propriétaire (même règle : communs)
   // + monnaie laissée dans la caisse de cette activité le jour précédent
   const fond = fondVeille(donnees, date, activite).montant
   // + livraisons payées à la livraison ce jour (argent mis dans la caisse)
-  const attenduTotal = attendu + t.wave + versementsPeriode(vue, date, date).total + fond + livraisonsEncaissees(vue, date).montant
+  const attenduTotal = attendu + versementsPeriode(vue, date, date).total + fond + livraisonsEncaissees(vue, date).montant
   const c = derniersComptages(donnees, date).get(activite)
   const retrait = retraitDuJour(donnees, date, activite)
   const compte = c ? c.montant : null
@@ -70,7 +70,7 @@ export function recapJournee(donnees, date) {
   const invendus = bilanInvendus(donnees, date, date, lignes)
   const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
   const repas = repasDuJour(donnees, date)
-  // Argent attendu (espèces + Wave) : ventes boutique + revente des invendus de la veille − repas du personnel + Wave
+  // Argent attendu (espèces + Wave) : ventes boutique (espèces et Wave) + revente des invendus de la veille − repas du personnel
   // + sommes versées par le propriétaire dans la caisse (pas des ventes)
   const versement = versementDuJour(donnees, date)
   // + monnaie laissée dans la caisse le jour précédent (fond de caisse)
@@ -78,7 +78,7 @@ export function recapJournee(donnees, date) {
   // + livraisons payées à la livraison ce jour (argent mis dans la caisse)
   const livraisonsPayees = livraisonsEncaissees(donnees, date).montant
   // + sacs de pains invendus vendus ce jour (argent mis dans la caisse)
-  const attendu = boutique + t.montantRevente + t.montantSacs - t.repas + t.wave + (versement || 0) + fond + livraisonsPayees
+  const attendu = boutique + t.montantRevente + t.montantSacs - t.repas + (versement || 0) + fond + livraisonsPayees
   // Fin de journée : somme laissée dans la caisse et somme emportée (chaque caisse)
   const retraits = ACTIVITES.map((a) => retraitDuJour(donnees, date, a.id)).filter(Boolean)
   const laisse = retraits.length ? retraits.reduce((s, x) => s + x.laisse, 0) : null

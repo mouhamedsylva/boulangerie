@@ -110,7 +110,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
   const revente = reventeParProduit(donnees, date, date)
   // Repas du personnel : retirés de la vente totale du jour
   const repas = totalRepas(repasDuJour(donnees, date))
-  // Transferts Wave du jour : ajoutés au chiffre d'affaires
+  // Wave du jour : les pains payés par Wave sont dans « Vendu » (montant seulement indiqué)
   const wave = waveDuJour(donnees, date) || 0
   // Sacs de pains invendus vendus ce jour : comptés dans le chiffre d'affaires
   const sacs = sacsPeriode(donnees, date, date)
@@ -240,7 +240,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
         <Kpi libelle="Fabriqué" valeur={formatNombre(total.fabrique)} />
         <Kpi libelle="Vendu" valeur={formatNombre(total.vendu)} detail={avecLivraisons && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
         <Kpi libelle="Restant" valeur={formatNombre(total.restant)} />
-        <Kpi accent libelle="Chiffre d’affaires" valeur={formatNombre(total.montant - repas + wave + sacs.montant)} unite="FCFA"
+        <Kpi accent libelle="Chiffre d’affaires" valeur={formatNombre(total.montant - repas + sacs.montant)} unite="FCFA"
           detail={(total.revendu > 0 || repas > 0 || wave > 0 || sacs.montant > 0) && (
             <span className="discret">
               {total.revendu > 0 && `dont ${formatFCFA(total.montantRevente)} de revente (${formatNombre(total.revendu)} invendus d’hier)`}

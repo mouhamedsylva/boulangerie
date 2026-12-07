@@ -72,11 +72,11 @@ const pluriel = (n, mot) => `${formatNombre(n)} ${mot}${n > 1 ? 's' : ''}`
 // Lignes « Composition des ventes » (partagées avec le PDF)
 export function compositionJour(r) {
   return [
-    ['Ventes boutique', pluriel(r.boutique.vendu, 'pain'), r.boutique.montant],
+    ['Ventes boutique', `${pluriel(r.boutique.vendu, 'pain')}${r.caisse.wave > 0 ? ' · en espèces' : ''}`, r.boutique.montant - (r.caisse.wave > 0 ? r.caisse.wave : 0)],
     ...(r.livraisons.nombre || r.livraisons.montant ? [['Livraisons aux clients', `${r.livraisons.nombre} livraison${r.livraisons.nombre > 1 ? 's' : ''} · ${pluriel(r.livraisons.pains, 'pain')}`, r.livraisons.montant]] : []),
     ...(r.revente.montant ? [['Revente des invendus d’hier', pluriel(r.revente.pains, 'pain'), r.revente.montant]] : []),
     ...(r.sacs?.montant ? [['Sacs de pains invendus', pluriel(r.sacs.sacs, 'sac'), r.sacs.montant]] : []),
-    ...(r.caisse.wave > 0 ? [['Transferts Wave', 'ventes en plus', r.caisse.wave]] : []),
+    ...(r.caisse.wave > 0 ? [['Payé par Wave', 'pains vendus payés par Wave', r.caisse.wave]] : []),
     ...(r.repas?.total ? [['Repas du personnel', [r.repas.petitDejeuner ? `petit-déj. ${formatNombre(r.repas.petitDejeuner)}` : '', r.repas.dejeuner ? `déjeuner ${formatNombre(r.repas.dejeuner)}` : ''].filter(Boolean).join(' · ') || 'retiré des ventes', -r.repas.total]] : []),
   ]
 }

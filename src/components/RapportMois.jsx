@@ -52,11 +52,11 @@ export default function RapportMoisDocument({ r }) {
     ['Pains vendus', formatNombre(r.pains.vendu), `${r.pains.livre ? `+ ${formatNombre(r.pains.livre)} livrés · ` : ''}écoulement ${formatPourcent(r.pains.ecoulement)}`, 'en boutique'],
   ]
   const composition = [
-    ['Ventes boutique', `${formatNombre(r.pains.vendu)} pains`, v.boutique],
+    ['Ventes boutique', `${formatNombre(r.pains.vendu)} pains${v.wave ? ' · en espèces' : ''}`, v.boutique - (v.wave || 0)],
     ...(v.livraisons || r.pains.livre ? [['Livraisons aux clients', `${formatNombre(r.pains.livre)} pains`, v.livraisons]] : []),
     ...(v.revente ? [['Revente d’invendus', `${formatNombre(r.pains.revendu)} pains`, v.revente]] : []),
     ...(v.sacs ? [['Sacs de pains invendus', `${formatNombre(r.pains.sacs)} sac${r.pains.sacs > 1 ? 's' : ''}`, v.sacs]] : []),
-    ...(v.wave ? [['Transferts Wave', 'ventes en plus', v.wave]] : []),
+    ...(v.wave ? [['Payé par Wave', 'pains vendus payés par Wave', v.wave]] : []),
     ...(v.repas ? [['Repas du personnel', 'retiré des ventes', -v.repas]] : []),
   ]
   const postes = r.depenses.postes.slice(0, 8)

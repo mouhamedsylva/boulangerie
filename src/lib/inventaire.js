@@ -107,9 +107,10 @@ export function calculerInventaire(donnees, debut, fin) {
 
   total.montantBrut = total.montant
   total.repas = repasPeriode(donnees, debut, fin).total
-  // Transferts Wave : ventes en plus de celles saisies (commun aux deux activités)
+  // Wave : moyen de paiement. Les pains payés par Wave sont déjà dans « Vendu » :
+  // le montant est seulement indiqué (« dont … par Wave »), pas ajouté aux ventes.
   total.wave = wavePeriode(donnees, debut, fin).total
-  total.montant = total.montantBrut - total.repas + total.wave
+  total.montant = total.montantBrut - total.repas
 
   return { lignes: resultat, total }
 }

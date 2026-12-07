@@ -33,7 +33,7 @@ export function Recapitulatif({ r }) {
         {r.revente.pains > 0 && <Ligne libelle="Revente invendus d’hier" valeur={`${formatNombre(r.revente.pains)} · ${formatFCFA(r.revente.montant)}`} />}
         {r.sacs?.sacs > 0 && <Ligne libelle="Sacs d’invendus vendus" valeur={`${formatNombre(r.sacs.sacs)} sac${r.sacs.sacs > 1 ? 's' : ''} · ${formatFCFA(r.sacs.montant)}`} />}
         {r.repas?.total > 0 && <Ligne libelle="Repas du personnel" valeur={`− ${formatFCFA(r.repas.total)}`} ton="danger" />}
-        {r.caisse.wave > 0 && <Ligne libelle="Transferts Wave" valeur={`+ ${formatFCFA(r.caisse.wave)}`} ton="succes" />}
+        {r.caisse.wave > 0 && <Ligne libelle="Dont payé par Wave" valeur={formatFCFA(r.caisse.wave)} />}
         <Ligne libelle={r.repas?.total > 0 ? "Total des ventes (après repas)" : "Total des ventes"} valeur={formatFCFA(r.ventes)} />
       </Bloc>
       <Bloc titre="Livraisons">
@@ -79,7 +79,7 @@ export function Recapitulatif({ r }) {
         {r.caisse.versement > 0 && <Ligne libelle="Versé par le propriétaire" valeur={formatFCFA(r.caisse.versement)} />}
         {r.caisse.fondVeille > 0 && <Ligne libelle="Fond laissé la veille" valeur={formatFCFA(r.caisse.fondVeille)} />}
         {r.caisse.livraisonsPayees > 0 && <Ligne libelle="Livraisons payées ce jour" valeur={formatFCFA(r.caisse.livraisonsPayees)} />}
-        <Ligne libelle={`Attendue (boutique${r.repas?.total > 0 ? ' − repas' : ''}${r.caisse.wave > 0 ? ' + Wave' : ''}${r.caisse.versement > 0 ? ' + versement' : ''}${r.caisse.fondVeille > 0 ? ' + fond' : ''}${r.caisse.livraisonsPayees > 0 ? ' + livraisons payées' : ''})`} valeur={formatFCFA(r.caisse.attendu)} />
+        <Ligne libelle={`Attendue (boutique${r.repas?.total > 0 ? ' − repas' : ''}${r.caisse.versement > 0 ? ' + versement' : ''}${r.caisse.fondVeille > 0 ? ' + fond' : ''}${r.caisse.livraisonsPayees > 0 ? ' + livraisons payées' : ''})`} valeur={formatFCFA(r.caisse.attendu)} />
         {r.caisse.ecart !== null && (
           <Ligne libelle="Écart" valeur={signe(r.caisse.ecart)} ton={r.caisse.ecart === 0 ? undefined : r.caisse.ecart > 0 ? 'succes' : 'danger'} />
         )}
