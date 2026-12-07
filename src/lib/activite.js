@@ -42,6 +42,7 @@ export function vueActivite(donnees, activite) {
     vue.wave = []
     vue.versements = []
   }
+  if (activite === 'patisserie') vue.sacs = []
   if (activite !== 'boulangerie') {
     vue.repas = []
     vue.farine = []

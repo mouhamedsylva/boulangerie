@@ -62,7 +62,7 @@ export function donneesRapportMois(donnees, mois) {
   const debutPrecedent = ajouterMois(debut, -1)
   const precedent = debut > PREMIER_MOIS ? { mois: debutPrecedent, ...essentiel(donnees, debutPrecedent, bornesPeriode('mois', debutPrecedent).fin) } : null
 
-  const boutique = t.montantBrut - t.montantLivre - t.montantRevente
+  const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
   const resultat = t.montant - depenses
 
   const r = {
@@ -81,12 +81,13 @@ export function donneesRapportMois(donnees, mois) {
       boutique,
       livraisons: t.montantLivre,
       revente: t.montantRevente,
+      sacs: t.montantSacs,
       wave: wave.total,
       repas: repas.total,
       total: t.montant,
       moyenne: actifs.length ? Math.round(t.montant / actifs.length) : 0,
     },
-    pains: { fabrique: t.fabrique, vendu: t.vendu, livre: t.livre, revendu: t.revendu, restant: t.restant, ecoulement: t.fabrique ? Math.min(1, (t.vendu + t.livreBoutique) / t.fabrique) : 0 },
+    pains: { fabrique: t.fabrique, vendu: t.vendu, livre: t.livre, revendu: t.revendu, sacs: t.sacs, restant: t.restant, ecoulement: t.fabrique ? Math.min(1, (t.vendu + t.livreBoutique) / t.fabrique) : 0 },
     parActivite: avecPatisserie(donnees)
       ? ACTIVITES.map((a) => ({ libelle: a.libelle, montant: calculerInventaire(vueActivite(donnees, a.id), debut, fin).total.montant }))
       : null,

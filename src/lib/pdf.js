@@ -345,7 +345,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     const s = invendus.sacs
     tableauAnnexe(
       `Sacs de pains invendus vendus : ${formatNombre(s.sacs)} sac${s.sacs > 1 ? 's' : ''} · ${formatFCFA(s.montant)}`,
-      'Sacs de 50 kg · suivi à part (hors ventes et caisse), en FCFA',
+      'Sacs de 50 kg · compris dans le chiffre d’affaires, en FCFA',
       ['Date', 'Sacs', 'Prix d’un sac', 'Total'],
       s.liste.map((x) => [formatDateFr(x.date), formatNombre(x.sacs), formatNombre(x.prix), formatNombre(x.montant)]),
       ['Total', formatNombre(s.sacs), '', formatNombre(s.montant)],
@@ -494,7 +494,7 @@ export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnement
     ...(caisse?.waveJours ? [`*Total encaissé (espèces + Wave) : ${formatFCFA(caisse.montant + caisse.wave)}*`] : []),
     ...(caisse?.versements > 0 ? [`Versé par le propriétaire (caisse) : ${formatFCFA(caisse.versements)}`] : []),
     ...(retraits?.liste.length ? [`Fermetures de caisse : laissé ${formatFCFA(retraits.laisse)} · emporté ${formatFCFA(retraits.emporte)}`] : []),
-    ...(invendus?.sacs?.liste.length ? [`Sacs d’invendus vendus : ${formatNombre(invendus.sacs.sacs)} (${formatFCFA(invendus.sacs.montant)}), hors ventes et caisse`] : []),
+    ...(invendus?.sacs?.liste.length ? [`Sacs d’invendus vendus : ${formatNombre(invendus.sacs.sacs)} (${formatFCFA(invendus.sacs.montant)})`] : []),
     ...(invendus?.lignes.length
       ? [`Invendus : ${formatNombre(invendus.total.jete)} jetés, ${formatNombre(invendus.total.donne)} donnés, ${formatNombre(invendus.total.revendu)} mis en sac, ${formatNombre(invendus.total.transforme)} transformés · pertes ${formatFCFA(invendus.total.pertes)}`]
       : []),

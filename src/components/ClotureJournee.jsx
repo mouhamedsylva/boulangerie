@@ -31,6 +31,7 @@ export function Recapitulatif({ r }) {
         <Ligne libelle="Pains fabriqués" valeur={formatNombre(r.production.fabrique)} />
         <Ligne libelle="Vendus en boutique" valeur={`${formatNombre(r.boutique.vendu)} · ${formatFCFA(r.boutique.montant)}`} />
         {r.revente.pains > 0 && <Ligne libelle="Revente invendus d’hier" valeur={`${formatNombre(r.revente.pains)} · ${formatFCFA(r.revente.montant)}`} />}
+        {r.sacs?.sacs > 0 && <Ligne libelle="Sacs d’invendus vendus" valeur={`${formatNombre(r.sacs.sacs)} sac${r.sacs.sacs > 1 ? 's' : ''} · ${formatFCFA(r.sacs.montant)}`} />}
         {r.repas?.total > 0 && <Ligne libelle="Repas du personnel" valeur={`− ${formatFCFA(r.repas.total)}`} ton="danger" />}
         {r.caisse.wave > 0 && <Ligne libelle="Transferts Wave" valeur={`+ ${formatFCFA(r.caisse.wave)}`} ton="succes" />}
         <Ligne libelle={r.repas?.total > 0 ? "Total des ventes (après repas)" : "Total des ventes"} valeur={formatFCFA(r.ventes)} />

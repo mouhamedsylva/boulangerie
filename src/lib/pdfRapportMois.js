@@ -134,6 +134,7 @@ export function construirePDFRapportMois(r) {
     ['Ventes boutique', `${formatNombre(r.pains.vendu)} pains`, v.boutique],
     ...(v.livraisons || r.pains.livre ? [['Livraisons aux clients', `${formatNombre(r.pains.livre)} pains`, v.livraisons]] : []),
     ...(v.revente ? [['Revente d’invendus', `${formatNombre(r.pains.revendu)} pains`, v.revente]] : []),
+    ...(v.sacs ? [['Sacs de pains invendus', `${formatNombre(r.pains.sacs)} sac${r.pains.sacs > 1 ? 's' : ''}`, v.sacs]] : []),
     ...(v.wave ? [['Transferts Wave', 'ventes en plus', v.wave]] : []),
     ...(v.repas ? [['Repas du personnel', 'retiré des ventes', -v.repas]] : []),
   ]

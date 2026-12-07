@@ -116,12 +116,13 @@ export function calculerStatistiques(donnees, debut, fin) {
   const nbActifs = joursActifs.length
 
   // ---------- 1. Ventes ----------
-  const boutique = t.montantBrut - t.montantLivre - t.montantRevente
+  const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
   const composition = [
     { id: 'boutique', libelle: 'Table de vente', valeur: boutique },
     { id: 'livraisons', libelle: 'Livraisons', valeur: t.montantLivre },
     { id: 'wave', libelle: 'Wave', valeur: t.wave },
     { id: 'revente', libelle: 'Revente des invendus', valeur: t.montantRevente },
+    { id: 'sacs', libelle: 'Sacs d’invendus', valeur: t.montantSacs },
   ]
   const semaine = JOURS_SEMAINE.map((libelle, i) => {
     const js = joursActifs.filter((j) => indexSemaine(j.date) === i)

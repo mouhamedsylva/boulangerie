@@ -8,6 +8,7 @@ import { avecVersement, versementDuJour } from '../lib/versements'
 import { avecRetrait, dernierComptage, emporteursConnus, fondVeille } from '../lib/fondCaisse'
 import { livraisonsEncaissees } from '../lib/livraisons'
 import { demander } from '../lib/confirmation'
+import { sacsPeriode } from '../lib/sacs'
 
 const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
@@ -49,8 +50,11 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
   const attendu = ventesBoutique + versementCompte + fond.montant + livraisons.montant
   // ventesBoutique contient déjà le Wave (quand il est compté) : on le montre à part
   const waveAttendu = inclureWave ? wave || 0 : 0
+  // ventesBoutique contient aussi les sacs de pains invendus vendus ce jour : montrés à part
+  const sacs = sacsPeriode(donnees, jour, jour)
   const lignesAttendu = [
-    [`Ventes à la table de vente (après repas)`, ventesBoutique - waveAttendu],
+    [`Ventes à la table de vente (après repas)`, ventesBoutique - waveAttendu - sacs.montant],
+    ...(sacs.montant > 0 ? [[`Sacs de pains invendus (${sacs.sacs})`, sacs.montant]] : []),
     ...(waveAttendu > 0 ? [['Payé par Wave', waveAttendu]] : []),
     ...(livraisons.montant > 0 ? [[`Livraisons payées (${livraisons.liste.map((l) => l.client).join(', ')})`, livraisons.montant, livraisons.liste.map((l) => `${l.numero} · ${l.client} : ${formatFCFA(l.montant)}`).join('\n')]] : []),
     ...(versementCompte > 0 ? [['Versé par le propriétaire', versementCompte]] : []),

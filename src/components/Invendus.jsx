@@ -5,7 +5,7 @@ import { POIDS_SAC, PRIX_SAC, avecSacs, sacsDuJour } from '../lib/sacs'
 
 // Saisie des invendus du jour : ce que deviennent les pains restants (fabriqué − vendu),
 // en pains par produit, et les sacs de pains invendus (50 kg) vendus ce jour-là.
-// Les sacs sont un suivi à part : ni ventes ni caisse.
+// L'argent des sacs compte dans le chiffre d'affaires et dans l'argent attendu en caisse du jour.
 // lignes : [{ p (produit), restant }]
 export default function CarteInvendus({ donnees, setDonnees, date, lignes, verrouille }) {
   const parProduit = invendusDuJour(donnees, date)
@@ -96,7 +96,7 @@ export default function CarteInvendus({ donnees, setDonnees, date, lignes, verro
       <div className="sacs-invendus">
         <div className="sacs-invendus-tete">
           <h3><ShoppingBag size={16} className="icone-texte" /> Sacs de pains invendus vendus le {formatDateFr(date)}</h3>
-          <p className="discret">Sacs de {POIDS_SAC} kg · suivi à part : ni dans les ventes, ni dans la caisse.</p>
+          <p className="discret">Sacs de {POIDS_SAC} kg · compté dans le chiffre d’affaires et la caisse de ce jour.</p>
         </div>
         <div className="sacs-invendus-grille">
           <label className="champ">

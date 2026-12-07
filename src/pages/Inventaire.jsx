@@ -146,7 +146,7 @@ function TableauAbonnements({ abonnements, total, className = 'tableau' }) {
 }
 
 // Dépenses de la période (date affichée seulement si la période dépasse un jour)
-// Sacs de pains invendus (50 kg) vendus sur la période : suivi à part (ni ventes, ni caisse)
+// Sacs de pains invendus (50 kg) vendus sur la période (compris dans le chiffre d'affaires)
 function SacsVendus({ sacs, className = '' }) {
   if (!sacs?.liste.length) return null
   return (
@@ -371,7 +371,7 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
 
       {(invendus?.lignes.length > 0 || invendus?.sacs.liste.length > 0) && (
         <>
-          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Invendus et pertes</span><small>Pains invendus par produit · pertes = jetés + donnés · sacs vendus à part (hors ventes et caisse)</small></div>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Invendus et pertes</span><small>Pains invendus par produit · pertes = jetés + donnés · sacs vendus (compris dans le chiffre d’affaires)</small></div>
           {invendus.lignes.length > 0 && <TableauInvendus invendus={invendus} className="doc-tableau" />}
           <SacsVendus sacs={invendus.sacs} className="doc-sacs" />
         </>

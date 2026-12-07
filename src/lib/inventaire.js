@@ -2,6 +2,7 @@ import { livresParProduit } from './livraisons'
 import { reventeParProduit } from './invendus'
 import { repasPeriode } from './repas'
 import { wavePeriode } from './wave'
+import { sacsPeriode } from './sacs'
 
 // Calcule l'inventaire par produit sur une période [debut, fin] (dates AAAA-MM-JJ)
 // Stock restant = fabriqué − vendu − livraisons prises dans le stock de la boutique.
@@ -9,6 +10,7 @@ import { wavePeriode } from './wave'
 // Montant = ventes boutique (prix enregistré au moment de la vente)
 //         + livraisons effectuées (prix figé sur le bon de livraison)
 //         + revente des invendus de la veille (prix réduit)
+//         + sacs de pains invendus (50 kg) vendus pendant la période (total.montantSacs, hors lignes)
 // total.montant est NET : ventes − repas du personnel (total.montantBrut = avant déduction,
 // égal à la somme des lignes ; total.repas = sommes prises pour les repas).
 export function calculerInventaire(donnees, debut, fin) {
@@ -96,6 +98,12 @@ export function calculerInventaire(donnees, debut, fin) {
     }),
     { fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, sortis: 0, restant: 0, montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0 },
   )
+
+  // Sacs de pains invendus vendus : comptés dans les ventes (et la caisse), pas dans les lignes produits
+  const sacs = sacsPeriode(donnees, debut, fin)
+  total.sacs = sacs.sacs
+  total.montantSacs = sacs.montant
+  total.montant += sacs.montant
 
   total.montantBrut = total.montant
   total.repas = repasPeriode(donnees, debut, fin).total

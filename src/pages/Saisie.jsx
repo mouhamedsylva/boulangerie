@@ -11,6 +11,7 @@ import CarteInvendus from '../components/Invendus'
 import ChampRepas from '../components/Repas'
 import { repasDuJour, totalRepas } from '../lib/repas'
 import { waveDuJour } from '../lib/wave'
+import { sacsPeriode } from '../lib/sacs'
 import ClotureJournee from '../components/ClotureJournee'
 import EtatCloture from '../components/EtatCloture'
 
@@ -111,6 +112,8 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
   const repas = totalRepas(repasDuJour(donnees, date))
   // Transferts Wave du jour : ajoutés au chiffre d'affaires
   const wave = waveDuJour(donnees, date) || 0
+  // Sacs de pains invendus vendus ce jour : comptés dans le chiffre d'affaires
+  const sacs = sacsPeriode(donnees, date, date)
   const estAujourdhui = date === aujourdhui()
   const duJour = donnees.saisies[date] || {}
   const veille = donnees.saisies[ajouterJours(date, -1)] || {}
@@ -237,13 +240,14 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
         <Kpi libelle="Fabriqué" valeur={formatNombre(total.fabrique)} />
         <Kpi libelle="Vendu" valeur={formatNombre(total.vendu)} detail={avecLivraisons && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
         <Kpi libelle="Restant" valeur={formatNombre(total.restant)} />
-        <Kpi accent libelle="Chiffre d’affaires" valeur={formatNombre(total.montant - repas + wave)} unite="FCFA"
-          detail={(total.revendu > 0 || repas > 0 || wave > 0) && (
+        <Kpi accent libelle="Chiffre d’affaires" valeur={formatNombre(total.montant - repas + wave + sacs.montant)} unite="FCFA"
+          detail={(total.revendu > 0 || repas > 0 || wave > 0 || sacs.montant > 0) && (
             <span className="discret">
               {total.revendu > 0 && `dont ${formatFCFA(total.montantRevente)} de revente (${formatNombre(total.revendu)} invendus d’hier)`}
               {total.revendu > 0 && repas > 0 && ' · '}
               {repas > 0 && `après ${formatFCFA(repas)} de repas du personnel`}
               {wave > 0 && `${total.revendu > 0 || repas > 0 ? ' · ' : ''}dont ${formatFCFA(wave)} par Wave`}
+              {sacs.montant > 0 && `${total.revendu > 0 || repas > 0 || wave > 0 ? ' · ' : ''}dont ${formatFCFA(sacs.montant)} de sacs d’invendus`}
             </span>
           )} />
       </div>

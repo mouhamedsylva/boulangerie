@@ -31,8 +31,8 @@ function derniersComptages(donnees, date) {
 export function chiffresActivite(donnees, date, activite) {
   const vue = vueActivite(donnees, activite)
   const { total: t } = calculerInventaire(vue, date, date)
-  const boutique = t.montantBrut - t.montantLivre - t.montantRevente
-  const attendu = boutique + t.montantRevente - t.repas
+  const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
+  const attendu = boutique + t.montantRevente + t.montantSacs - t.repas
   // + Wave quand il est compté dans cette activité (pas de pâtisserie)
   // + versements du propriétaire (même règle : communs)
   // + monnaie laissée dans la caisse de cette activité le jour précédent
@@ -68,7 +68,7 @@ export function recapJournee(donnees, date) {
   const depenses = depensesPeriode(donnees, date, date)
   const farine = farineDuJour(donnees, date)
   const invendus = bilanInvendus(donnees, date, date, lignes)
-  const boutique = t.montantBrut - t.montantLivre - t.montantRevente
+  const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
   const repas = repasDuJour(donnees, date)
   // Argent attendu (espèces + Wave) : ventes boutique + revente des invendus de la veille − repas du personnel + Wave
   // + sommes versées par le propriétaire dans la caisse (pas des ventes)
@@ -77,7 +77,8 @@ export function recapJournee(donnees, date) {
   const fond = fondVeille(donnees, date).montant
   // + livraisons payées à la livraison ce jour (argent mis dans la caisse)
   const livraisonsPayees = livraisonsEncaissees(donnees, date).montant
-  const attendu = boutique + t.montantRevente - t.repas + t.wave + (versement || 0) + fond + livraisonsPayees
+  // + sacs de pains invendus vendus ce jour (argent mis dans la caisse)
+  const attendu = boutique + t.montantRevente + t.montantSacs - t.repas + t.wave + (versement || 0) + fond + livraisonsPayees
   // Fin de journée : somme laissée dans la caisse et somme emportée (chaque caisse)
   const retraits = ACTIVITES.map((a) => retraitDuJour(donnees, date, a.id)).filter(Boolean)
   const laisse = retraits.length ? retraits.reduce((s, x) => s + x.laisse, 0) : null
@@ -117,6 +118,7 @@ export function recapJournee(donnees, date) {
       nonPayees: livrees.filter((l) => !estPayee(l)).reduce((s, l) => s + montantLivraison(l), 0),
     },
     revente: { pains: t.revendu, montant: t.montantRevente },
+    sacs: { sacs: t.sacs, montant: t.montantSacs },
     repas: { petitDejeuner: repas.petitDejeuner ?? null, dejeuner: repas.dejeuner ?? null, total: t.repas },
     ventes: t.montant,
     invendus,
