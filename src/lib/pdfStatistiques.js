@@ -426,7 +426,7 @@ export function construirePDFStatistiques(s, parametres) {
   graphique(40, (y) => camembert(doc, M, y, 38, [...s.invendus.destinations.map((d, i) => ({ libelle: d.libelle, valeur: d.valeur, couleur: PARTS[i] })), { libelle: 'Sans destination', valeur: s.invendus.nonRenseigne, autres: true }], { anneau: true, format: (v) => `${formatNombre(v)} pains`, centre: { valeur: formatNombre(s.invendus.restant), libelle: 'restants' }, largeurLegende: 80 }))
   if (s.invendus.parProduit.length) {
     tableau({
-      head: [['Produit', 'Jetés', 'Donnés', 'Revendus', 'Transformés', 'Valeur perdue']],
+      head: [['Produit', 'Jetés', 'Donnés', 'Mis en sac', 'Transformés', 'Valeur perdue']],
       body: s.invendus.parProduit.map((p) => [p.nom, formatNombre(p.jete), formatNombre(p.donne), formatNombre(p.revendu), formatNombre(p.transforme), fcfa(p.pertes)]),
       columnStyles: { 0: { textColor: ENCRE, fontStyle: 'bold' } },
     })

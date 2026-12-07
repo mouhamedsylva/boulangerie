@@ -332,12 +332,25 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     const t = invendus.total
     tableauAnnexe(
       'Invendus et pertes',
-      'Devenir des pains restants · pertes = jetés + donnés, en FCFA',
-      ['Produit', 'Jetés', 'Donnés', 'Revendus', 'Transformés', 'Pertes'],
-      invendus.lignes.map((l) => [l.nom, formatNombre(l.jete), formatNombre(l.donne), formatNombre(l.revendu), formatNombre(l.transforme), formatNombre(l.pertes)]),
-      ['Total', formatNombre(t.jete), formatNombre(t.donne), formatNombre(t.revendu), formatNombre(t.transforme), formatNombre(t.pertes)],
-      [1, 2, 3, 4, 5],
-      { 5: { cellWidth: 26, textColor: ENCRE, fontStyle: 'bold' } },
+      'Pains invendus par produit · pertes = jetés + donnés, en FCFA',
+      ['Produit', 'Jetés', 'Donnés', 'Mis en sac', 'Transformés', 'Total', 'Pertes'],
+      invendus.lignes.map((l) => [l.nom, formatNombre(l.jete), formatNombre(l.donne), formatNombre(l.revendu), formatNombre(l.transforme), formatNombre(l.total), formatNombre(l.pertes)]),
+      ['Total', formatNombre(t.jete), formatNombre(t.donne), formatNombre(t.revendu), formatNombre(t.transforme), formatNombre(t.total), formatNombre(t.pertes)],
+      [1, 2, 3, 4, 5, 6],
+      { 5: { fontStyle: 'bold' }, 6: { cellWidth: 24, textColor: ENCRE, fontStyle: 'bold' } },
+    )
+  }
+
+  if (invendus?.sacs?.liste.length) {
+    const s = invendus.sacs
+    tableauAnnexe(
+      `Sacs de pains invendus vendus : ${formatNombre(s.sacs)} sac${s.sacs > 1 ? 's' : ''} · ${formatFCFA(s.montant)}`,
+      'Sacs de 50 kg · suivi à part (hors ventes et caisse), en FCFA',
+      ['Date', 'Sacs', 'Prix d’un sac', 'Total'],
+      s.liste.map((x) => [formatDateFr(x.date), formatNombre(x.sacs), formatNombre(x.prix), formatNombre(x.montant)]),
+      ['Total', formatNombre(s.sacs), '', formatNombre(s.montant)],
+      [1, 2, 3],
+      { 3: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },
     )
   }
 
@@ -481,8 +494,9 @@ export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnement
     ...(caisse?.waveJours ? [`*Total encaissé (espèces + Wave) : ${formatFCFA(caisse.montant + caisse.wave)}*`] : []),
     ...(caisse?.versements > 0 ? [`Versé par le propriétaire (caisse) : ${formatFCFA(caisse.versements)}`] : []),
     ...(retraits?.liste.length ? [`Fermetures de caisse : laissé ${formatFCFA(retraits.laisse)} · emporté ${formatFCFA(retraits.emporte)}`] : []),
+    ...(invendus?.sacs?.liste.length ? [`Sacs d’invendus vendus : ${formatNombre(invendus.sacs.sacs)} (${formatFCFA(invendus.sacs.montant)}), hors ventes et caisse`] : []),
     ...(invendus?.lignes.length
-      ? [`Invendus : ${formatNombre(invendus.total.jete)} jetés, ${formatNombre(invendus.total.donne)} donnés, ${formatNombre(invendus.total.revendu)} revendus, ${formatNombre(invendus.total.transforme)} transformés · pertes ${formatFCFA(invendus.total.pertes)}`]
+      ? [`Invendus : ${formatNombre(invendus.total.jete)} jetés, ${formatNombre(invendus.total.donne)} donnés, ${formatNombre(invendus.total.revendu)} mis en sac, ${formatNombre(invendus.total.transforme)} transformés · pertes ${formatFCFA(invendus.total.pertes)}`]
       : []),
     ...(sup.avecLivraisons
       ? [

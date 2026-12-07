@@ -1,10 +1,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Ban, Banknote, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
+  Ban, Banknote, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, School, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
 } from 'lucide-react'
 import { PREMIER_JOUR, PREMIER_MOIS, ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
 import {
-  ORIGINES_LIVRAISON, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes, resumeSorties,
+  ORIGINES_LIVRAISON, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, livraisonsEcoles, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes, resumeSorties,
 } from '../lib/livraisons'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
@@ -71,6 +71,9 @@ export default function Livraisons({ donnees, setDonnees }) {
   const impayees = livraisons.filter((l) => l.statut === 'livree' && !estPayee(l))
   const resteAEncaisser = impayees.reduce((t, l) => t + montantLivraison(l), 0)
   const clientsAEncaisser = new Set(impayees.map((l) => l.client.trim().toLowerCase())).size
+
+  // Pains livrés aux écoles (mois du jour sélectionné)
+  const ecoles = useMemo(() => livraisonsEcoles(donnees, date), [donnees, date])
 
   // Relevés mensuels (paiement en fin de mois)
   const estMoisCourant = mois.slice(0, 7) === jour.slice(0, 7)
@@ -254,6 +257,41 @@ export default function Livraisons({ donnees, setDonnees }) {
         <Kpi libelle="Reste à encaisser" valeur={formatNombre(resteAEncaisser)} unite="FCFA" icone={HandCoins}
           detail={<span className="discret">Paiement en fin de mois · {clientsAEncaisser} client{clientsAEncaisser > 1 ? 's' : ''}</span>} />
       </div>
+
+      {ecoles.map((e) => (
+        <section key={e.cle} className="carte carte-ecole" aria-label={`Livré à ${e.client}`}>
+          <div className="carte-ecole-tete">
+            <span className="kpi-icone"><School size={18} /></span>
+            <div>
+              <h2>Livré à {e.client}</h2>
+              <p className="discret">{formatMois(date)} · {e.mois.livraisons} livraison{e.mois.livraisons > 1 ? 's' : ''} sur {e.mois.jours} jour{e.mois.jours > 1 ? 's' : ''}{e.derniere ? ` · dernière le ${formatDateFr(e.derniere)}` : ''}</p>
+            </div>
+          </div>
+          <div className="carte-ecole-chiffres">
+            <div className="carte-ecole-principal">
+              <span className="discret">Total livré ce mois</span>
+              <strong>{formatNombre(e.mois.pains)} <small>pains</small></strong>
+            </div>
+            <div>
+              <span className="discret">Le {formatDateFr(date)}</span>
+              <strong>{formatNombre(e.jourPains)} <small>pains</small></strong>
+            </div>
+            <div>
+              <span className="discret">Moyenne par livraison</span>
+              <strong>{formatNombre(e.mois.livraisons ? Math.round(e.mois.pains / e.mois.livraisons) : 0)} <small>pains</small></strong>
+            </div>
+            <div>
+              <span className="discret">{e.mois.montant > 0 ? 'Montant du mois' : 'Depuis le début'}</span>
+              <strong>{e.mois.montant > 0 ? <>{formatNombre(e.mois.montant)} <small>FCFA</small></> : <>{formatNombre(e.total)} <small>pains</small></>}</strong>
+            </div>
+          </div>
+          {e.mois.produits.length > 0 && (
+            <ul className="carte-ecole-produits">
+              {e.mois.produits.map(([nom, q]) => <li key={nom}><strong>{formatNombre(q)}</strong> {nom}</li>)}
+            </ul>
+          )}
+        </section>
+      ))}
 
       <section className="carte">
         <div className="barre-outils">

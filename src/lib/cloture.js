@@ -137,7 +137,7 @@ export function recapJournee(donnees, date) {
 
 // ---------- Verrouillage ----------
 const egal = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
-const COLLECTIONS_DATEES = ['farine', 'comptages', 'invendus', 'ventes', 'depenses', 'repas', 'wave', 'versements']
+const COLLECTIONS_DATEES = ['farine', 'comptages', 'invendus', 'ventes', 'depenses', 'repas', 'wave', 'versements', 'sacs']
 // Livraisons d'un jour clôturé : seul le règlement (paye + historique) reste modifiable
 const sansReglement = (l) => {
   if (!l) return l

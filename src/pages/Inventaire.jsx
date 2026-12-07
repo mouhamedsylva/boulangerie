@@ -146,6 +146,28 @@ function TableauAbonnements({ abonnements, total, className = 'tableau' }) {
 }
 
 // Dépenses de la période (date affichée seulement si la période dépasse un jour)
+// Sacs de pains invendus (50 kg) vendus sur la période : suivi à part (ni ventes, ni caisse)
+function SacsVendus({ sacs, className = '' }) {
+  if (!sacs?.liste.length) return null
+  return (
+    <div className={`sacs-inventaire ${className}`}>
+      <div className="sacs-inventaire-cartes">
+        <div><span className="discret">Sacs de 50 kg vendus</span><strong>{formatNombre(sacs.sacs)} <small>sac{sacs.sacs > 1 ? 's' : ''}</small></strong></div>
+        <div><span className="discret">Prix total des sacs</span><strong>{formatNombre(sacs.montant)} <small>FCFA</small></strong></div>
+      </div>
+      <table className={className ? 'doc-tableau' : 'tableau'}>
+        <thead><tr><th>Date</th><th className="num">Sacs</th><th className="num">Prix d’un sac</th><th className="num">Total (FCFA)</th></tr></thead>
+        <tbody>
+          {sacs.liste.map((x) => (
+            <tr key={x.id}><td>{formatDateFr(x.date)}</td><td className="num">{formatNombre(x.sacs)}</td><td className="num">{formatNombre(x.prix)}</td><td className="num fort">{formatNombre(x.montant)}</td></tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td>Total</td><td className="num">{formatNombre(sacs.sacs)}</td><td /><td className="num">{formatNombre(sacs.montant)}</td></tr></tfoot>
+      </table>
+    </div>
+  )
+}
+
 // Invendus et pertes de la période (devenir des pains restants)
 function TableauInvendus({ invendus, className = 'tableau' }) {
   const t = invendus.total
@@ -153,7 +175,7 @@ function TableauInvendus({ invendus, className = 'tableau' }) {
     <table className={className}>
       <thead>
         <tr>
-          <th>Produit</th><th className="num">Jetés</th><th className="num">Donnés</th><th className="num">Revendus</th><th className="num">Transformés</th><th className="num">Pertes (FCFA)</th>
+          <th>Produit</th><th className="num">Jetés</th><th className="num">Donnés</th><th className="num">Mis en sac</th><th className="num">Transformés</th><th className="num">Total invendus</th><th className="num">Pertes (FCFA)</th>
         </tr>
       </thead>
       <tbody>
@@ -164,6 +186,7 @@ function TableauInvendus({ invendus, className = 'tableau' }) {
             <td className="num">{formatNombre(l.donne)}</td>
             <td className="num">{formatNombre(l.revendu)}</td>
             <td className="num">{formatNombre(l.transforme)}</td>
+            <td className="num fort">{formatNombre(l.total)}</td>
             <td className="num fort">{formatNombre(l.pertes)}</td>
           </tr>
         ))}
@@ -175,6 +198,7 @@ function TableauInvendus({ invendus, className = 'tableau' }) {
           <td className="num">{formatNombre(t.donne)}</td>
           <td className="num">{formatNombre(t.revendu)}</td>
           <td className="num">{formatNombre(t.transforme)}</td>
+          <td className="num">{formatNombre(t.total)}</td>
           <td className="num">{formatNombre(t.pertes)}</td>
         </tr>
       </tfoot>
@@ -345,10 +369,11 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
         </>
       )}
 
-      {invendus?.lignes.length > 0 && (
+      {(invendus?.lignes.length > 0 || invendus?.sacs.liste.length > 0) && (
         <>
-          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Invendus et pertes</span><small>Devenir des pains restants · pertes = jetés + donnés</small></div>
-          <TableauInvendus invendus={invendus} className="doc-tableau" />
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Invendus et pertes</span><small>Pains invendus par produit · pertes = jetés + donnés · sacs vendus à part (hors ventes et caisse)</small></div>
+          {invendus.lignes.length > 0 && <TableauInvendus invendus={invendus} className="doc-tableau" />}
+          <SacsVendus sacs={invendus.sacs} className="doc-sacs" />
         </>
       )}
 
@@ -653,7 +678,7 @@ export default function Inventaire({ donnees }) {
         </section>
       )}
 
-      {invendus.lignes.length > 0 && (
+      {(invendus.lignes.length > 0 || invendus.sacs.liste.length > 0) && (
         <section className="carte">
           <div className="carte-entete">
             <div className="titre-icone">
@@ -661,14 +686,17 @@ export default function Inventaire({ donnees }) {
               <div>
                 <h2>Invendus et pertes</h2>
                 <p>
-                  Devenir des pains restants (saisis dans la Saisie journalière) · pertes (jetés + donnés) : {formatFCFA(invendus.total.pertes)}
+                  Pains invendus par produit (saisis dans la Saisie journalière) : {formatNombre(invendus.total.total)} · pertes (jetés + donnés) : {formatFCFA(invendus.total.pertes)}
                 </p>
               </div>
             </div>
           </div>
-          <div className="tableau-conteneur">
-            <TableauInvendus invendus={invendus} />
-          </div>
+          {invendus.lignes.length > 0 && (
+            <div className="tableau-conteneur">
+              <TableauInvendus invendus={invendus} />
+            </div>
+          )}
+          <SacsVendus sacs={invendus.sacs} />
         </section>
       )}
 

@@ -235,3 +235,33 @@ export function livraisonsEncaissees(donnees, date) {
   }
   return { montant: liste.reduce((t, x) => t + x.montant, 0), liste }
 }
+
+// ---------- Livraisons aux écoles ----------
+const sansAccents = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export const estEcole = (l) => /\becole\b/.test(sansAccents(l.client))
+
+// Pains livrés aux écoles : pour le mois de `jour` et depuis le début, par école et par produit
+export function livraisonsEcoles(donnees, jour) {
+  const prefixe = jour.slice(0, 7)
+  const ecoles = new Map()
+  for (const l of donnees.livraisons || []) {
+    if (l.statut !== 'livree' || !estEcole(l)) continue
+    const cle = sansAccents(l.client).trim().replace(/\s+/g, ' ')
+    const e = ecoles.get(cle) || { cle, client: l.client.trim(), mois: { pains: 0, montant: 0, livraisons: 0, jours: new Set(), produits: new Map() }, total: 0, jourPains: 0, derniere: null }
+    const q = quantiteLivraison(l)
+    e.total += q
+    if (l.date === jour) e.jourPains += q
+    if (!e.derniere || l.date > e.derniere) e.derniere = l.date
+    if (l.date.startsWith(prefixe)) {
+      e.mois.pains += q
+      e.mois.montant += montantLivraison(l)
+      e.mois.livraisons += 1
+      e.mois.jours.add(l.date)
+      for (const x of l.lignes || []) e.mois.produits.set(x.nom, (e.mois.produits.get(x.nom) || 0) + x.quantite)
+    }
+    ecoles.set(cle, e)
+  }
+  return [...ecoles.values()]
+    .map((e) => ({ ...e, mois: { ...e.mois, jours: e.mois.jours.size, produits: [...e.mois.produits].sort((a, b) => b[1] - a[1]) } }))
+    .sort((a, b) => b.mois.pains - a.mois.pains)
+}

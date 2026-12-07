@@ -250,13 +250,13 @@ export default function Statistiques({ donnees, allerA }) {
                   parts={[...s.invendus.destinations.map((d, i) => ({ libelle: d.libelle, valeur: d.valeur, couleur: COULEURS[i] })), { libelle: 'Sans destination', valeur: s.invendus.nonRenseigne, autres: true }]}
                   centre={{ valeur: formatNombre(s.invendus.restant), libelle: 'pains restants' }} />
               </Carte>
-              <Carte titre="Valeur perdue par jour" sousTitre={`${formatFCFA(s.invendus.valeurPerdue)} perdus (jetés + donnés) · revente prévue ${formatFCFA(s.invendus.reventePrevue)}`}>
+              <Carte titre="Valeur perdue par jour" sousTitre={`${formatFCFA(s.invendus.valeurPerdue)} perdus (jetés + donnés)`}>
                 <BarresCourbe titre="Valeur perdue par jour" points={pointsJour('pertes', null, (j) => !j.actif)} />
               </Carte>
             </div>
             {s.invendus.parProduit.length > 0 && (
               <Carte titre="Pertes par produit">
-                <BarresHorizontales titre="Pertes par produit" lignes={s.invendus.parProduit.map((p) => ({ libelle: p.nom, valeur: p.pertes, ton: 'danger', detail: `${formatNombre(p.jete)} jetés · ${formatNombre(p.donne)} donnés · ${formatNombre(p.revendu)} revendus · ${formatNombre(p.transforme)} transformés` }))} />
+                <BarresHorizontales titre="Pertes par produit" lignes={s.invendus.parProduit.map((p) => ({ libelle: p.nom, valeur: p.pertes, ton: 'danger', detail: `${formatNombre(p.jete)} jetés · ${formatNombre(p.donne)} donnés · ${formatNombre(p.revendu)} mis en sac · ${formatNombre(p.transforme)} transformés` }))} />
               </Carte>
             )}
           </Section>

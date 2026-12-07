@@ -3,14 +3,16 @@
 //   date        = jour de fabrication des pains restants
 //   jete        = jetés (perte)
 //   donne       = donnés (perte)
-//   revendu     = revendus le lendemain à prix réduit (prixRevente, sinon prix du produit)
+//   revendu     = mis dans les sacs de 50 kg (en pains, sans montant : les sacs vendus sont suivis
+//                 à part, voir lib/sacs.js). Ancien usage : revendus le lendemain à prixRevente.
 //   transforme  = transformés (chapelure, pain perdu…)
 import { ajouterJours } from './format'
+import { sacsPeriode } from './sacs'
 
 export const DESTINATIONS = [
   { id: 'jete', libelle: 'Jetés', court: 'jetés' },
   { id: 'donne', libelle: 'Donnés', court: 'donnés' },
-  { id: 'revendu', libelle: 'Revendus demain', court: 'revendus' },
+  { id: 'revendu', libelle: 'Mis en sac', court: 'mis en sac' },
   { id: 'transforme', libelle: 'Transformés', court: 'transformés' },
 ]
 
@@ -36,18 +38,19 @@ export function avecInvendu(d, date, produitId, champ, valeur) {
 
 const quantiteRenseignee = (x) => DESTINATIONS.reduce((t, k) => t + (x?.[k.id] || 0), 0)
 
-// Pains revendus pendant [debut, fin] : invendus de la veille de chaque jour
+// Pains revendus pendant [debut, fin] : invendus de la veille de chaque jour.
+// Seulement les anciennes saisies avec un prix de revente : les pains mis en sac ne rapportent rien ici.
 export function reventeParProduit(donnees, debut, fin) {
   const de = ajouterJours(debut, -1)
   const a = ajouterJours(fin, -1)
   const parProduit = new Map()
   for (const x of donnees.invendus || []) {
-    if (x.date < de || x.date > a || !x.revendu) continue
+    if (x.date < de || x.date > a || !x.revendu || x.prixRevente == null) continue
     const produit = donnees.produits.find((p) => p.id === x.produitId)
     if (!produit) continue
     const r = parProduit.get(x.produitId) || { quantite: 0, montant: 0 }
     r.quantite += x.revendu
-    r.montant += x.revendu * (x.prixRevente ?? produit.prix)
+    r.montant += x.revendu * x.prixRevente
     parProduit.set(x.produitId, r)
   }
   return parProduit
@@ -64,7 +67,7 @@ export function bilanInvendus(donnees, debut, fin, lignes) {
     const p = prix.get(x.produitId) ?? 0
     for (const k of DESTINATIONS) t[k.id] += x[k.id] || 0
     t.valeurPerdue += ((x.jete || 0) + (x.donne || 0)) * p
-    t.reventePrevue += (x.revendu || 0) * (x.prixRevente ?? p)
+    t.reventePrevue += x.prixRevente != null ? (x.revendu || 0) * x.prixRevente : 0
   }
   t.renseigne = quantiteRenseignee(t)
   t.nonRenseigne = Math.max(0, t.restant - t.renseigne)
@@ -85,15 +88,17 @@ export function invendusParProduit(donnees, debut, fin) {
     if (x.date < debut || x.date > fin) continue
     const produit = donnees.produits.find((p) => p.id === x.produitId)
     if (!produit) continue
-    const r = parProduit.get(x.produitId) || { nom: produit.nom, jete: 0, donne: 0, revendu: 0, transforme: 0, pertes: 0 }
+    const r = parProduit.get(x.produitId) || { nom: produit.nom, jete: 0, donne: 0, revendu: 0, transforme: 0, total: 0, pertes: 0 }
     for (const k of DESTINATIONS) r[k.id] += x[k.id] || 0
+    r.total += quantiteRenseignee(x)
     r.pertes += ((x.jete || 0) + (x.donne || 0)) * produit.prix
     parProduit.set(x.produitId, r)
   }
   const lignes = [...parProduit.values()].filter((r) => quantiteRenseignee(r) > 0).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
   const total = lignes.reduce(
-    (t, r) => ({ jete: t.jete + r.jete, donne: t.donne + r.donne, revendu: t.revendu + r.revendu, transforme: t.transforme + r.transforme, pertes: t.pertes + r.pertes }),
-    { jete: 0, donne: 0, revendu: 0, transforme: 0, pertes: 0 },
+    (t, r) => ({ jete: t.jete + r.jete, donne: t.donne + r.donne, revendu: t.revendu + r.revendu, transforme: t.transforme + r.transforme, total: t.total + r.total, pertes: t.pertes + r.pertes }),
+    { jete: 0, donne: 0, revendu: 0, transforme: 0, total: 0, pertes: 0 },
   )
-  return { lignes, total }
+  // Sacs de 50 kg vendus sur la période (suivi à part, hors ventes et caisse)
+  return { lignes, total, sacs: sacsPeriode(donnees, debut, fin) }
 }

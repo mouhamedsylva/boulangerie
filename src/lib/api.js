@@ -11,7 +11,7 @@ const CLE_REJETS = 'boulangerie-sync-rejets'
 export const CLE_COPIE_AVANT_SERVEUR = 'boulangerie-donnees-v1-avant-serveur'
 const DELAI_REPRISE = 15000
 
-const COLLECTIONS = ['produits', 'abonnements', 'depenses', 'livraisons', 'ventes', 'comptages', 'farine', 'invendus', 'clotures', 'repas', 'wave', 'versements', 'decharges']
+const COLLECTIONS = ['produits', 'abonnements', 'depenses', 'livraisons', 'ventes', 'comptages', 'farine', 'invendus', 'clotures', 'repas', 'wave', 'versements', 'decharges', 'sacs']
 
 class ErreurReseau extends Error {}
 

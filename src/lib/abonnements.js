@@ -52,6 +52,8 @@ export const STATUTS = {
 
 // Renouvellement : la nouvelle période démarre à la fin de l'actuelle,
 // ou aujourd'hui si l'abonnement est déjà terminé.
+// periodes : nombre de paiements qui couvrent la période en cours [debut, fin)
+// (un renouvellement avant la fin s'ajoute à la période ; après la fin, on repart de 1).
 export function renouveler(a, jour = aujourdhui()) {
   const termine = a.fin <= jour
   const depart = termine ? jour : a.fin
@@ -60,8 +62,29 @@ export function renouveler(a, jour = aujourdhui()) {
     debut: termine ? jour : a.debut,
     fin: ajouterDuree(depart, a.duree, a.unite),
     renouvellements: (a.renouvellements || 0) + 1,
+    periodes: termine ? 1 : (a.periodes || 1) + 1,
     archive: false,
   }
+}
+
+// ---------- Pains pris avec l'abonnement (simple suivi, sans effet sur le stock ni la caisse) ----------
+// a.prises : [{ id, date, le, lignes: [{ produitId, nom, quantite, prix }] }]
+// Valeur d'un pain = prix du produit au moment de la prise.
+export const totalPrise = (p) => (p.lignes || []).reduce((t, l) => t + l.quantite * l.prix, 0)
+export const painsPrise = (p) => (p.lignes || []).reduce((t, l) => t + l.quantite, 0)
+
+// Prises de la période en cours (les périodes précédentes ne comptent plus)
+export function prisesEnCours(a) {
+  return (a.prises || []).filter((p) => p.date >= a.debut && p.date < a.fin).sort((x, y) => y.le.localeCompare(x.le))
+}
+
+// Somme payée pour la période en cours, utilisée, restante
+export function soldeAbonnement(a) {
+  const budget = a.montant * (a.periodes || 1)
+  const prises = prisesEnCours(a)
+  const utilise = prises.reduce((t, p) => t + totalPrise(p), 0)
+  const pains = prises.reduce((t, p) => t + painsPrise(p), 0)
+  return { budget, utilise, reste: budget - utilise, pains, prises }
 }
 
 // Abonnements actifs pendant la période [debut, fin] (dates incluses),

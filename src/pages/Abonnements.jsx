@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Archive, Banknote, CalendarClock, Clock, Pencil, Plus, RefreshCw, Search, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { Archive, Banknote, CalendarClock, Clock, Pencil, Plus, RefreshCw, Search, ShoppingBasket, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { aujourdhui, formatDateFr, formatFCFA, formatNombre } from '../lib/format'
-import { STATUTS, UNITES, ajouterDuree, etatAbonnement, libelleDuree, renouveler } from '../lib/abonnements'
+import { STATUTS, UNITES, ajouterDuree, etatAbonnement, libelleDuree, renouveler, soldeAbonnement } from '../lib/abonnements'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { demander } from '../lib/confirmation'
+import PrisesAbonnement from '../components/PrisesAbonnement'
 
 const FILTRES = [
   ['tous', 'Tous'],
@@ -38,6 +39,7 @@ export default function Abonnements({ donnees, setDonnees }) {
   const [filtre, setFiltre] = useState('tous')
   const [edition, setEdition] = useState(null)
   const [erreur, setErreur] = useState('')
+  const [prisesDe, setPrisesDe] = useState(null) // id de l'abonnement dont on note les pains pris
   const jour = aujourdhui()
   const abonnements = useMemo(() => donnees.abonnements || [], [donnees.abonnements])
 
@@ -71,6 +73,8 @@ export default function Abonnements({ donnees, setDonnees }) {
     )
   }
   const fermer = useCallback(() => setEdition(null), [])
+  const fermerPrises = useCallback(() => setPrisesDe(null), [])
+  const abonnementPrises = prisesDe ? abonnements.find((a) => a.id === prisesDe) : null
 
   const dureeSaisie = parseInt(edition?.duree, 10)
   const finPrevue =
@@ -155,6 +159,7 @@ export default function Abonnements({ donnees, setDonnees }) {
                   <th>Durée</th>
                   <th>Période</th>
                   <th>Jours restants</th>
+                  <th>Pains pris</th>
                   <th>Statut</th>
                   <th className="col-actions"><span className="visuellement-cache">Actions</span></th>
                 </tr>
@@ -162,6 +167,8 @@ export default function Abonnements({ donnees, setDonnees }) {
               <tbody>
                 {liste.map(({ a, etat }) => {
                   const s = STATUTS[etat.statut]
+                  const solde = soldeAbonnement(a)
+                  const enCoursAbo = ['actif', 'bientot', 'a-venir'].includes(etat.statut)
                   return (
                     <tr key={a.id} className={etat.statut === 'archive' ? 'ligne-inactive' : ''}>
                       <td className="col-produit">
@@ -181,6 +188,15 @@ export default function Abonnements({ donnees, setDonnees }) {
                         {formatDateFr(a.debut)} → {formatDateFr(etat.dernierJour)}
                       </td>
                       <td data-label="Jours restants"><JoursRestants etat={etat} /></td>
+                      <td data-label="Pains pris">
+                        <div className="solde-abonnement">
+                          <span className={solde.reste <= 0 ? 'fort texte-danger' : 'fort'}>Reste {formatFCFA(solde.reste)}</span>
+                          <div className="progression progression-fine" aria-hidden="true">
+                            <span style={{ width: `${Math.min(100, (solde.utilise / Math.max(1, solde.budget)) * 100)}%` }} className={solde.utilise >= solde.budget * 0.8 ? 'avert' : ''} />
+                          </div>
+                          <span className="sous-texte discret">{formatNombre(solde.pains)} pain{solde.pains > 1 ? 's' : ''} · {formatFCFA(solde.utilise)} sur {formatFCFA(solde.budget)}</span>
+                        </div>
+                      </td>
                       <td data-label="Statut">
                         <Badge ton={s.ton}>{s.libelle}</Badge>
                         {etat.statut === 'termine' && etat.joursDepuisFin > 0 && (
@@ -188,6 +204,11 @@ export default function Abonnements({ donnees, setDonnees }) {
                         )}
                       </td>
                       <td className="col-actions">
+                        {enCoursAbo && (
+                          <button className="btn-icone" title="Pains pris" aria-label={`Noter les pains pris par ${a.nom}`} onClick={() => setPrisesDe(a.id)}>
+                            <ShoppingBasket size={16} />
+                          </button>
+                        )}
                         <button className="btn-icone" title="Renouveler" aria-label={`Renouveler ${a.nom}`}
                           onClick={() => modifierAbonnement(a.id, (x) => renouveler(x, jour))}>
                           <RefreshCw size={16} />
@@ -214,6 +235,10 @@ export default function Abonnements({ donnees, setDonnees }) {
           </div>
         )}
       </section>
+
+      {abonnementPrises && (
+        <PrisesAbonnement abonnement={abonnementPrises} produits={donnees.produits || []} setDonnees={setDonnees} onFermer={fermerPrises} />
+      )}
 
       <Modale
         ouverte={!!edition}

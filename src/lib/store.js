@@ -38,6 +38,8 @@ const DONNEES_INITIALES = {
   versements: [],
   // décharges : sommes remises au propriétaire (période, date, signature) : voir lib/decharges.js
   decharges: [],
+  // sacs de pains invendus (50 kg) vendus, un total par jour (suivi à part) : voir lib/sacs.js
+  sacs: [],
 }
 
 // Des données existaient-elles déjà dans ce navigateur ? (lu une fois, avant toute écriture)
