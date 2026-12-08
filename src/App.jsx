@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChartColumn, FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
 import { useDonnees, useStatutSynchro } from './lib/store'
 import Verrou from './components/Verrou'
+import { connexionRequise, enregistrerJeton } from './lib/auth'
+import { reprendreApresConnexion } from './lib/api'
 import SelecteurActivite from './components/SelecteurActivite'
 import { VUES, vueActivite } from './lib/activite'
 import TableauDeBord from './pages/TableauDeBord'
@@ -48,6 +50,9 @@ function EtatSauvegarde({ heure }) {
   if (s.etat === 'envoi' || s.etat === 'connexion') {
     return <div className="etat-sauvegarde"><RefreshCw size={14} /> Enregistré à {heure} · {s.etat === 'envoi' ? 'envoi au serveur…' : 'connexion au serveur…'}</div>
   }
+  if (s.etat === 'connexion-requise') {
+    return <div className="etat-sauvegarde etat-alerte" title={s.message}><TriangleAlert size={14} /> Enregistré sur cet appareil · code PIN à saisir pour synchroniser{s.enAttente ? ` (${s.enAttente} en attente)` : ''}</div>
+  }
   if (s.etat === 'erreur') {
     return <div className="etat-sauvegarde etat-alerte" title={s.message}><TriangleAlert size={14} /> Enregistré sur cet appareil · serveur en erreur</div>
   }
@@ -64,9 +69,14 @@ export default function App() {
     const h = window.location.hash.slice(1)
     return PAGES.some((p) => p.id === h) ? h : 'tableau'
   })
-  const [deverrouille, setDeverrouille] = useState(
-    () => sessionStorage.getItem(CLE_SESSION) === '1' && !!donnees.parametres.pinHash,
-  )
+  // Déverrouillé pour cet onglet seulement : le code est redemandé à chaque ouverture
+  const [deverrouille, setDeverrouille] = useState(() => sessionStorage.getItem(CLE_SESSION) === '1')
+  // Le serveur refuse la connexion (jeton expiré, code changé ailleurs) : on redemande le code.
+  // Les données restent sur l'appareil et les envois attendent la nouvelle connexion.
+  useEffect(() => connexionRequise.abonner(() => {
+    sessionStorage.removeItem(CLE_SESSION)
+    setDeverrouille(false)
+  }), [])
 
   // Nouveau rendu chaque minute : le compte à rebours des abonnements
   // et la date du jour se mettent à jour même si l'appli reste ouverte.
@@ -91,13 +101,16 @@ export default function App() {
     return () => clearInterval(id)
   }, [])
 
-  function deverrouiller() {
+  function deverrouiller(enLigne) {
     sessionStorage.setItem(CLE_SESSION, '1')
     setDeverrouille(true)
+    // Connecté au serveur : chargement des données et envoi de ce qui attendait
+    if (enLigne) reprendreApresConnexion()
   }
 
   function verrouiller() {
     sessionStorage.removeItem(CLE_SESSION)
+    enregistrerJeton(null)
     setDeverrouille(false)
   }
 
@@ -110,12 +123,7 @@ export default function App() {
 
   if (!deverrouille) {
     return (
-      <Verrou
-        pinHash={donnees.parametres.pinHash}
-        nomBoulangerie={donnees.parametres.nomBoulangerie}
-        onDefinirPin={(pinHash) => setDonnees((d) => ({ ...d, parametres: { ...d.parametres, pinHash } }))}
-        onDeverrouiller={deverrouiller}
-      />
+      <Verrou nomBoulangerie={donnees.parametres.nomBoulangerie} onDeverrouiller={deverrouiller} />
     )
   }
 

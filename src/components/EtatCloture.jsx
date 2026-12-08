@@ -3,10 +3,10 @@ import { Lock, LockOpen } from 'lucide-react'
 import { formatDateFr } from '../lib/format'
 import { heureTicket } from '../lib/caisse'
 import { clotureDu, sansCloture } from '../lib/cloture'
-import { hasherPin } from '../lib/store'
-import { demander } from '../lib/confirmation'
+import { ErreurReseau, auth } from '../lib/api'
+import { verifierPinLocal } from '../lib/auth'
 
-// Bandeau « journée clôturée » avec réouverture (code PIN demandé s'il existe)
+// Bandeau « journée clôturée » avec réouverture (code PIN vérifié par le serveur)
 // texte : explication sous le titre ; avecDate : précise le jour concerné (pages hors Saisie)
 export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, avecDate = false }) {
   const cloture = clotureDu(donnees, date)
@@ -14,17 +14,15 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, 
   const [pin, setPin] = useState('')
   const [erreur, setErreur] = useState('')
   if (!cloture) return null
-  const pinHash = donnees.parametres.pinHash
-
   async function rouvrir(e) {
     e?.preventDefault()
-    if (pinHash) {
-      if ((await hasherPin(pin)) !== pinHash) {
-        setErreur('Code incorrect')
-        return
-      }
-    } else if (!(await demander({ titre: 'Rouvrir la journée', message: `Rouvrir la journée du ${formatDateFr(date)} ?`, details: 'Elle pourra de nouveau être modifiée.', confirmer: 'Rouvrir' }))) {
-      return
+    if (!/^d{4,6}$/.test(pin)) return setErreur('Code incorrect')
+    try {
+      await auth.verifier(pin)
+    } catch (err) {
+      if (!(err instanceof ErreurReseau)) return setErreur(err.status === 401 ? 'Code incorrect' : err.message)
+      // Hors ligne : vérification sur cet appareil
+      if (!(await verifierPinLocal(pin))) return setErreur('Code incorrect')
     }
     setDonnees((d) => sansCloture(d, date), { forcer: true })
   }
@@ -39,7 +37,7 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, 
       <div className="actions">
         {onVoir && <button className="btn btn-secondaire" onClick={onVoir}>Récapitulatif et rapport</button>}
         {!demande ? (
-          <button className="btn btn-secondaire" onClick={() => (pinHash ? setDemande(true) : rouvrir())}>
+          <button className="btn btn-secondaire" onClick={() => setDemande(true)}>
             <LockOpen size={15} /> Rouvrir
           </button>
         ) : (

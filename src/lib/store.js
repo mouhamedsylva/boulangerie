@@ -5,7 +5,7 @@ import { joursVerrouillesModifies, messageVerrouillage } from './cloture'
 const CLE = 'boulangerie-donnees-v1'
 
 const DONNEES_INITIALES = {
-  parametres: { nomBoulangerie: 'Ma Boulangerie', pinHash: null },
+  parametres: { nomBoulangerie: 'Ma Boulangerie' },
   produits: [
     { id: 'p1', nom: 'Baguette', prix: 150, actif: true },
     { id: 'p2', nom: 'Pain complet', prix: 300, actif: true },
@@ -51,7 +51,13 @@ const LOCAL_EXISTAIT = (() => {
   }
 })()
 
-const completer = (d) => ({ ...DONNEES_INITIALES, ...d, parametres: { ...DONNEES_INITIALES.parametres, ...(d?.parametres || {}) } })
+// Le code PIN n'est plus gardé dans les données (vérifié par le serveur) : l'ancien hachage est retiré
+function sansPin(p) {
+  const reste = { ...(p || {}) }
+  delete reste.pinHash
+  return reste
+}
+const completer = (d) => ({ ...DONNEES_INITIALES, ...d, parametres: { ...DONNEES_INITIALES.parametres, ...sansPin(d?.parametres) } })
 
 function charger() {
   try {
@@ -135,12 +141,4 @@ export function useStatutSynchro() {
 
 export function nouvelId() {
   return `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-}
-
-export async function hasherPin(pin) {
-  const octets = new TextEncoder().encode(`boulangerie:${pin}`)
-  const hash = await crypto.subtle.digest('SHA-256', octets)
-  return Array.from(new Uint8Array(hash))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
 }

@@ -2,8 +2,9 @@
 
 ## 1. Premier lancement
 1. Ouvrez l'application. Elle vous demande de **créer un code PIN** (4 à 6 chiffres), puis de le confirmer.
-2. Ce code sera demandé à chaque ouverture. Le bouton **Verrouiller** (menu de gauche, ou cadenas en haut sur téléphone ; les pages Abonnements, Produits et Paramètres sont dans le bouton **Plus** de la barre du bas) verrouille l'application.
-3. Dans **Paramètres**, indiquez le **nom de la boulangerie**, et si vous le souhaitez son **adresse** et son **téléphone** : ils apparaissent en en-tête de l’inventaire PDF.
+2. Ce code est **vérifié par le serveur** et demandé à chaque ouverture de l'application, dans chaque nouvel onglet. Après plusieurs codes faux, les essais sont bloqués quelques minutes. Si le serveur est injoignable (coupure d'internet), le bon code ouvre quand même l'application **sur un appareil où vous vous êtes déjà connecté** : vos saisies restent sur l'appareil, puis l'application redemande le code au retour du réseau et envoie tout. Changer le code (Paramètres › Sécurité, en ligne seulement) oblige les autres appareils à saisir le nouveau code ; rien n'est perdu.
+3. Le bouton **Verrouiller** (menu de gauche, ou cadenas en haut sur téléphone ; les pages Abonnements, Produits et Paramètres sont dans le bouton **Plus** de la barre du bas) verrouille l'application.
+4. Dans **Paramètres**, indiquez le **nom de la boulangerie**, et si vous le souhaitez son **adresse** et son **téléphone** : ils apparaissent en en-tête de l’inventaire PDF.
 
 ### Boulangerie et Pâtisserie
 La boulangerie et la pâtisserie sont **deux activités séparées**. En haut du Tableau de bord, de la Saisie journalière et de l’Inventaire, le sélecteur **Boulangerie | Pâtisserie | Tout** choisit les chiffres affichés. Le choix est mémorisé.
@@ -69,7 +70,7 @@ Une livraison à 0 FCFA (réglée en fin de mois) n’est pas attendue dans la c
 - **Répartition par article** : la part de chaque article dans les dépenses du mois.
 - **Répartition par jour** : la somme payée chaque jour du mois et sa part dans le total.
 - Crayon pour modifier, corbeille pour supprimer.
-- Une dépense datée d’une **journée clôturée** est verrouillée : le jour porte le badge **Clôturée** et un bandeau en haut du tableau propose **Rouvrir** (code PIN demandé s’il existe). Rouvrez la journée, modifiez ou supprimez la dépense, puis clôturez de nouveau la journée depuis la Saisie journalière.
+- Une dépense datée d’une **journée clôturée** est verrouillée : le jour porte le badge **Clôturée** et un bandeau en haut du tableau propose **Rouvrir** (code PIN demandé). Rouvrez la journée, modifiez ou supprimez la dépense, puis clôturez de nouveau la journée depuis la Saisie journalière.
 - **Télécharger le PDF** : rapport A4 du mois affiché (fichier `depenses_AAAA-MM.pdf`) avec le total des dépenses mis en avant, le détail des achats regroupé par jour avec sous-totaux et les zones de signature.
 
 ### Statut des dépenses
@@ -134,7 +135,7 @@ En fin de journée, après avoir noté les invendus, la farine et compté la cai
 3. Ajoutez une note si besoin, puis **Valider et verrouiller la journée**.
 4. Envoyez le **rapport WhatsApp** en un clic (voir ci-dessous).
 
-Une journée clôturée est **verrouillée** : la production, les ventes (et la caisse « Vendre »), les invendus, la farine, les comptages de caisse, les dépenses et les livraisons de ce jour ne peuvent plus être modifiés. Seul le **règlement** d’une livraison (relevé encaissé) reste possible. Pour corriger une erreur, cliquez sur **Rouvrir** dans le bandeau bleu de la Saisie journalière (le **code PIN** est demandé s’il est défini), corrigez, puis clôturez à nouveau.
+Une journée clôturée est **verrouillée** : la production, les ventes (et la caisse « Vendre »), les invendus, la farine, les comptages de caisse, les dépenses et les livraisons de ce jour ne peuvent plus être modifiés. Seul le **règlement** d’une livraison (relevé encaissé) reste possible. Pour corriger une erreur, cliquez sur **Rouvrir** dans le bandeau bleu de la Saisie journalière (le **code PIN** est demandé), corrigez, puis clôturez à nouveau.
 
 ### Rapports WhatsApp
 - **Destinataires** : dans **Paramètres → Rapports WhatsApp**, ajoutez le gérant, le propriétaire… (nom, rôle, numéro ; un numéro sénégalais à 9 chiffres reçoit l’indicatif 221).

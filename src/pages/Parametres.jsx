@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react'
 import { CircleCheck, Database, Download, KeyRound, Lock, MessageCircle, Plus, Store, Trash2, TriangleAlert, Upload } from 'lucide-react'
 import { aujourdhui, formatDateFr } from '../lib/format'
-import { hasherPin, nouvelId, useStatutSynchro } from '../lib/store'
+import { nouvelId, useStatutSynchro } from '../lib/store'
 import { numeroWhatsApp } from '../lib/livraisons'
-import { api, envoyerTout } from '../lib/api'
+import { ErreurReseau, api, auth, envoyerTout } from '../lib/api'
+import { enregistrerJeton, memoriserPinLocal } from '../lib/auth'
 
 const LIBELLES_ETAT = {
   synchro: 'Connecté, données synchronisées',
   envoi: 'Envoi en cours…',
   connexion: 'Connexion au serveur…',
   'hors-ligne': 'Serveur injoignable (données gardées sur cet appareil)',
+  'connexion-requise': 'Code PIN à saisir pour synchroniser',
   erreur: 'Erreur du serveur',
 }
 
@@ -150,13 +152,19 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
 
   async function changerPin(e) {
     e.preventDefault()
-    if ((await hasherPin(ancien)) !== donnees.parametres.pinHash) return afficher('Code PIN actuel incorrect.', true)
     if (!/^\d{4,6}$/.test(nouveau)) return afficher('Le nouveau code doit contenir 4 à 6 chiffres.', true)
-    const pinHash = await hasherPin(nouveau)
-    setDonnees((d) => ({ ...d, parametres: { ...d.parametres, pinHash } }))
+    try {
+      // Vérifié et enregistré par le serveur ; les autres appareils devront saisir le nouveau code
+      const r = await auth.changerPin(ancien, nouveau)
+      enregistrerJeton(r.jeton)
+      await memoriserPinLocal(nouveau)
+    } catch (err) {
+      if (err instanceof ErreurReseau) return afficher('Serveur injoignable : le code ne peut être changé qu’en ligne.', true)
+      return afficher(err.status === 401 ? 'Code PIN actuel incorrect.' : err.message, true)
+    }
     setAncien('')
     setNouveau('')
-    afficher('Code PIN modifié.')
+    afficher('Code PIN modifié. Les autres appareils devront saisir le nouveau code.')
   }
 
   function exporter() {
@@ -177,8 +185,10 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
       const d = JSON.parse(await f.text())
       if (!Array.isArray(d.produits) || typeof d.saisies !== 'object') throw new Error()
       if (!(await demander({ titre: 'Restaurer une sauvegarde', message: 'Remplacer toutes les données actuelles par celles du fichier ?', details: 'Les données actuelles seront perdues : faites d’abord une sauvegarde si besoin. Le code PIN est conservé.', confirmer: 'Remplacer les données', danger: true }))) return
-      // On conserve le code PIN actuel
-      setDonnees({ ...d, parametres: { ...d.parametres, pinHash: donnees.parametres.pinHash } }, { forcer: true })
+      // Le code PIN n'est pas dans le fichier (il reste sur le serveur) : un ancien hachage est ignoré
+      const parametres = { ...(d.parametres || {}) }
+      delete parametres.pinHash
+      setDonnees({ ...d, parametres }, { forcer: true })
       setNom(d.parametres?.nomBoulangerie || nom)
       setAdresse(d.parametres?.adresse || '')
       setTelephone(d.parametres?.telephone || '')
@@ -217,7 +227,7 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
         </form>
       </Section>
 
-      <Section icone={KeyRound} titre="Sécurité" description="Code PIN de 4 à 6 chiffres demandé à l’ouverture de l’application.">
+      <Section icone={KeyRound} titre="Sécurité" description="Code PIN de 4 à 6 chiffres, vérifié par le serveur et demandé à chaque ouverture de l’application.">
         <form className="formulaire" onSubmit={changerPin}>
           <div className="champs-2">
             <label className="champ">

@@ -459,6 +459,8 @@
 .verrou-boite { width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .verrou-cadenas { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent-doux); color: var(--accent); margin-bottom: 1rem; }
 .verrou-boite h2 { font-size: 1.35rem; margin-bottom: .3rem; }
+.verrou-hors-ligne { display: flex; align-items: center; gap: .35rem; margin-top: .4rem; padding: .35rem .6rem; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: .8rem; text-align: left; }
+.pave .touche:disabled { opacity: .6; cursor: wait; }
 .points-pin { display: flex; gap: .75rem; margin: 1.75rem 0 .5rem; }
 .points-pin span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--bordure-forte); transition: background .15s, border-color .15s; }
 .points-pin span.rempli { background: var(--encre); border-color: var(--encre); }

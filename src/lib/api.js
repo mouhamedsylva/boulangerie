@@ -5,7 +5,10 @@
 // l'état précédent et seules les différences sont envoyées (PUT / DELETE).
 // Les envois en attente sont conservés et repris automatiquement.
 
-const BASE = '/api'
+import { connexionRequise, lireJeton } from './auth'
+
+// En ligne, le site et l'API peuvent être à deux adresses : VITE_API_URL (ex. https://boulangerie-api.onrender.com)
+const BASE = `${(import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')}/api`
 const CLE_FILE = 'boulangerie-file-sync'
 const CLE_REJETS = 'boulangerie-sync-rejets'
 export const CLE_COPIE_AVANT_SERVEUR = 'boulangerie-donnees-v1-avant-serveur'
@@ -14,13 +17,20 @@ const DELAI_REPRISE = 15000
 const COLLECTIONS = ['produits', 'abonnements', 'depenses', 'livraisons', 'ventes', 'comptages', 'farine', 'invendus', 'clotures', 'repas', 'wave', 'versements', 'decharges', 'sacs']
 
 class ErreurReseau extends Error {}
+// Le serveur demande une (nouvelle) connexion : rien n'est perdu, les envois attendent
+export class ErreurConnexion extends Error {}
 
 async function requete(methode, chemin, corps) {
   let res
   try {
+    const jeton = lireJeton()
+    const headers = {
+      ...(corps === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
+    }
     res = await fetch(BASE + chemin, {
       method: methode,
-      headers: corps === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers,
       body: corps === undefined ? undefined : JSON.stringify(corps),
     })
   } catch {
@@ -39,6 +49,11 @@ async function requete(methode, chemin, corps) {
     json = texte ? JSON.parse(texte) : null
   } catch {
     throw new ErreurReseau("L'API ne répond pas (JSON illisible)")
+  }
+  // Jeton absent, expiré ou PIN changé : il faut se reconnecter (sauf réponse de /auth : code incorrect)
+  if (res.status === 401 && !chemin.startsWith('/auth/')) {
+    connexionRequise.signaler()
+    throw new ErreurConnexion('Connexion requise')
   }
   if (!res.ok) {
     const e = new Error(Array.isArray(json?.message) ? json.message.join(' · ') : json?.message || `Erreur ${res.status}`)
@@ -159,6 +174,11 @@ export function envoyer(force = false) {
           programmerReprise()
           return false
         }
+        // Reconnexion nécessaire : l'opération reste en attente (envoyée après la connexion)
+        if (e instanceof ErreurConnexion) {
+          majStatut({ etat: 'connexion-requise', message: 'Code PIN à saisir pour synchroniser' })
+          return false
+        }
         // Suppression d'un élément déjà absent du serveur : rien à faire
         if (!(op.methode === 'DELETE' && e.status === 404)) {
           // Refus du serveur (donnée invalide) : on le note, la copie locale reste intacte
@@ -205,7 +225,21 @@ function absentsDuServeur(local, serveur) {
 // ---------- Démarrage : migration ou chargement depuis le serveur ----------
 // obtenirLocal() : état actuel de l'application ; appliquer(d) : remplace l'état
 // localExiste : des données étaient déjà enregistrées dans ce navigateur
-export async function demarrer({ obtenirLocal, appliquer, localExiste }) {
+let optionsDemarrage = null
+let demarrageEnCours = null
+export function demarrer(options) {
+  optionsDemarrage = options
+  if (!demarrageEnCours) demarrageEnCours = demarrerUneFois(options).finally(() => { demarrageEnCours = null })
+  return demarrageEnCours
+}
+
+// Après une connexion : reprend le démarrage (s'il attendait) ou les envois en attente
+export function reprendreApresConnexion() {
+  if (!pret && optionsDemarrage) return demarrer(optionsDemarrage)
+  return envoyer()
+}
+
+async function demarrerUneFois({ obtenirLocal, appliquer, localExiste }) {
   try {
     // 1. Serveur vide : on y envoie toutes les données de ce navigateur (migration).
     //    Les modifications en attente sont renvoyées ensuite (sans effet : déjà incluses).
@@ -222,7 +256,10 @@ export async function demarrer({ obtenirLocal, appliquer, localExiste }) {
     }
 
     // 2. Envoyer d'abord ce qui attend encore (modifications faites hors ligne)
-    if (!(await envoyer(true))) throw new ErreurReseau('Serveur injoignable')
+    if (!(await envoyer(true))) {
+      if (statut.etat === 'connexion-requise') throw new ErreurConnexion('Connexion requise')
+      throw new ErreurReseau('Serveur injoignable')
+    }
 
     // 3. Le serveur fait référence : on recharge ses données
     const avant = obtenirLocal()
@@ -255,6 +292,11 @@ export async function demarrer({ obtenirLocal, appliquer, localExiste }) {
     appliquer(serveur)
     majStatut({ etat: 'synchro', derniereSynchro: new Date() })
   } catch (e) {
+    // Pas de nouvel essai automatique : reprise après la saisie du code PIN
+    if (e instanceof ErreurConnexion) {
+      majStatut({ etat: 'connexion-requise', message: 'Code PIN à saisir pour synchroniser' })
+      return
+    }
     if (e instanceof ErreurReseau) {
       majStatut({ etat: 'hors-ligne', message: e.message })
     } else {
@@ -264,6 +306,16 @@ export async function demarrer({ obtenirLocal, appliquer, localExiste }) {
     setTimeout(() => demarrer({ obtenirLocal, appliquer, localExiste }), DELAI_REPRISE)
   }
 }
+
+// ---------- Connexion (code PIN vérifié par le serveur) ----------
+export const auth = {
+  etat: () => api.get('/auth/etat'),
+  connexion: (pin) => api.post('/auth/connexion', { pin }),
+  creer: (pin) => api.post('/auth/creer', { pin }),
+  verifier: (pin) => api.post('/auth/verifier', { pin }),
+  changerPin: (ancien, nouveau) => api.post('/auth/pin', { ancien, nouveau }),
+}
+export { ErreurReseau }
 
 // Envoi manuel de toutes les données (Paramètres)
 export async function envoyerTout(donnees) {
