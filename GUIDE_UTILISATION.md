@@ -107,7 +107,8 @@ Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une d
 
 ## 6. Produits
 - Les produits s’affichent en **cartes** : photo, nom, catégorie, prix et ventes du mois. Recherche par nom ou catégorie, filtres Tous / Actifs / Désactivés.
-- **Ajouter** : bouton « Nouveau produit », puis nom, prix unitaire en FCFA, catégorie (Pain, Viennoiserie, Pâtisserie, Autre) et **activité** (Boulangerie ou Pâtisserie). Les catégories Pâtisserie et Viennoiserie proposent l’activité Pâtisserie. Un filtre Boulangerie / Pâtisserie / Toutes est disponible au-dessus des cartes.
+- **Ajouter** : bouton « Nouveau produit », puis nom, prix unitaire en FCFA, catégorie (Pain, Viennoiserie, Pâtisserie, Autre) et **activité** (Boulangerie ou Pâtisserie). Les catégories Pâtisserie et Viennoiserie proposent l’activité Pâtisserie.
+- La page suit le sélecteur **Boulangerie | Pâtisserie | Tout** en haut de l’écran : en Boulangerie, seuls les produits du boulanger sont listés ; en Pâtisserie, seuls ceux de la pâtisserie ; en Tout, tous, avec leur activité sur chaque carte. Un produit ajouté depuis la vue Pâtisserie est créé directement en Pâtisserie.
 - **Photo** : en mode **Auto**, la photo est trouvée d’après le nom (« long » → pain-long.png, « court » → pain-court.png, « gassama » → pain-gassama.png, images du dossier public/). On peut aussi choisir une image, **importer une photo** (téléphone ou ordinateur, réduite automatiquement) ou choisir **Aucune**.
 - Chaque carte a, en bas, trois boutons toujours visibles : **Modifier**, marche/arrêt (**Désactiver** / **Réactiver**) et la corbeille (**Supprimer**).
 - **Modifier** : nom, prix, catégorie, activité, photo. Changer un prix **ne modifie pas les ventes déjà enregistrées**.

@@ -15,10 +15,9 @@ const FILTRES = [
 ]
 
 // Catalogue : ajouter, modifier, désactiver ou supprimer un produit
-export default function Produits({ donnees, setDonnees }) {
+export default function Produits({ donnees, setDonnees, activite = 'tout' }) {
   const [recherche, setRecherche] = useState('')
   const [filtre, setFiltre] = useState('tous')
-  const [filtreActivite, setFiltreActivite] = useState('tout')
   const [edition, setEdition] = useState(null) // null | { id?, nom, prix, categorie, image }
   const [erreur, setErreur] = useState('')
   const [suppression, setSuppression] = useState(null) // produit à supprimer
@@ -30,20 +29,22 @@ export default function Produits({ donnees, setDonnees }) {
   }, [donnees])
 
   const q = recherche.trim().toLowerCase()
-  const liste = donnees.produits
-    .filter((p) => filtreActivite === 'tout' || activiteProduit(p) === filtreActivite)
+  // Produits de l'activité choisie dans le sélecteur (Boulangerie | Pâtisserie | Tout)
+  const produitsVue = donnees.produits.filter((p) => activite === 'tout' || activiteProduit(p) === activite)
+  const liste = produitsVue
     .filter((p) => (filtre === 'actifs' ? p.actif : filtre === 'inactifs' ? !p.actif : true))
     .filter((p) => !q || p.nom.toLowerCase().includes(q) || categorieProduit(p).toLowerCase().includes(q))
     .sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'))
 
-  const nbActifs = donnees.produits.filter((p) => p.actif).length
+  const nbActifs = produitsVue.filter((p) => p.actif).length
+  const libelleVue = activite === 'tout' ? '' : ` en ${libelleActivite(activite).toLowerCase()}`
 
   function ouvrir(p) {
     setErreur('')
     setEdition(
       p
         ? { id: p.id, nom: p.nom, prix: String(p.prix), categorie: categorieProduit(p), activite: activiteProduit(p), image: p.image }
-        : { nom: '', prix: '', categorie: 'Pain', activite: filtreActivite === 'patisserie' ? 'patisserie' : 'boulangerie', image: undefined },
+        : { nom: '', prix: '', categorie: activite === 'patisserie' ? 'Pâtisserie' : 'Pain', activite: activite === 'patisserie' ? 'patisserie' : 'boulangerie', image: undefined },
     )
   }
   const fermer = useCallback(() => setEdition(null), [])
@@ -106,8 +107,8 @@ export default function Produits({ donnees, setDonnees }) {
   return (
     <>
       <EnTetePage
-        titre="Produits"
-        sousTitre={`${nbActifs} produit${nbActifs > 1 ? 's' : ''} actif${nbActifs > 1 ? 's' : ''} sur ${donnees.produits.length}`}
+        titre={activite === 'tout' ? 'Produits' : `Produits · ${libelleActivite(activite)}`}
+        sousTitre={`${nbActifs} produit${nbActifs > 1 ? 's' : ''} actif${nbActifs > 1 ? 's' : ''} sur ${produitsVue.length}${libelleVue}`}
       >
         <button className="btn btn-principal" onClick={() => ouvrir(null)}>
           <Plus size={16} /> Nouveau produit
@@ -124,11 +125,6 @@ export default function Produits({ donnees, setDonnees }) {
             aria-label="Rechercher un produit"
           />
         </label>
-        <div className="segment" role="tablist" aria-label="Activité">
-          {[...ACTIVITES, { id: 'tout', libelle: 'Toutes' }].map((a) => (
-            <button key={a.id} role="tab" aria-selected={filtreActivite === a.id} onClick={() => setFiltreActivite(a.id)}>{a.libelle}</button>
-          ))}
-        </div>
         <div className="segment" role="tablist">
           {FILTRES.map(([v, l]) => (
             <button key={v} role="tab" aria-selected={filtre === v} onClick={() => setFiltre(v)}>{l}</button>
@@ -138,7 +134,7 @@ export default function Produits({ donnees, setDonnees }) {
 
       {liste.length === 0 ? (
         <section className="carte">
-          <Vide icone={PackageOpen} titre="Aucun produit" texte="Aucun produit ne correspond à votre recherche." />
+          <Vide icone={PackageOpen} titre="Aucun produit" texte={produitsVue.length === 0 ? `Aucun produit${libelleVue} pour l’instant : ajoutez-en un, ou passez en vue Tout pour changer l’activité d’un produit existant.` : 'Aucun produit ne correspond à votre recherche.'} />
         </section>
       ) : (
         <div className="grille-catalogue">
@@ -153,7 +149,7 @@ export default function Produits({ donnees, setDonnees }) {
                 <div className="carte-produit-corps">
                   <div className="carte-produit-titre">
                     <h3>{p.nom}</h3>
-                    <span className="pastille-categorie">{libelleActivite(activiteProduit(p))} · {categorieProduit(p)}</span>
+                    <span className="pastille-categorie">{activite === 'tout' ? `${libelleActivite(activiteProduit(p))} · ` : ''}{categorieProduit(p)}</span>
                   </div>
                   <strong className="carte-produit-prix">{formatFCFA(p.prix)}</strong>
                   <p className="carte-produit-info">
