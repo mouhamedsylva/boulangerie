@@ -419,7 +419,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     ...(sup.resteAEncaisser > 0 ? [['Livraisons à encaisser', formatFCFA(sup.resteAEncaisser), DANGER]] : []),
     ...(sup.avecDepenses
       ? [
-          [`Dépenses${parActivite ? ' communes' : ''} de la période`, formatFCFA(sup.totalDepenses)],
+          [`Dépenses de la période${activite && activite !== 'tout' ? ' (hors communes)' : ''}`, formatFCFA(sup.totalDepenses)],
           ['Résultat (ventes - dépenses)', `${resultat > 0 ? '+' : ''}${formatFCFA(resultat)}`, resultat < 0 ? DANGER : [21, 128, 61]],
         ]
       : []),

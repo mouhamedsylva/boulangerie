@@ -17,7 +17,8 @@ const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digi
 // comptages : [{ id, date, le (ISO), montant, note, activite }] : une caisse par activité
 // (boulangerie, pâtisserie). En vue « Tout », le montant en caisse additionne le dernier
 // comptage de chaque activité.
-// Wave : un total par jour, commun aux deux activités (lib/wave.js). Encaissé = espèces + Wave.
+// Wave et versements : un montant par jour et par caisse (lib/wave.js). Encaissé = espèces + Wave.
+// En vue « Tout », les deux caisses sont additionnées ; la saisie se fait pour la caisse choisie.
 export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique, estAujourdhui = true, verrouille = false }) {
   // Fermeture sans comptage préalable : compté + laissé + emporté par, en une fois
   const [fCompte, setFCompte] = useState('')
@@ -33,15 +34,18 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
   const derniers = ACTIVITES.map((a) => comptages.find((c) => activiteComptage(c) === a.id)).filter(Boolean)
   const dernier = derniers.length ? { le: derniers[0].le, montant: derniers.reduce((s, c) => s + c.montant, 0) } : null
 
-  // Wave du jour (commun) : compté avec les espèces dans « Tout », ou s'il n'y a qu'une activité
-  const wave = waveDuJour(complet, jour)
-  const inclureWave = vueTout || (!plusieursActivites && activite === 'boulangerie')
+  // Wave du jour : celui de cette caisse (ou des deux en vue « Tout ») ; saisie pour la caisse choisie
+  const vueCaisse = vueTout ? 'tout' : activite
+  const wave = waveDuJour(complet, jour, vueCaisse)
+  const waveSaisie = waveDuJour(complet, jour, activite)
+  const inclureWave = true
   // En vue « Tout » avec deux activités : différence globale seulement quand chaque caisse est comptée
   const toutesComptees = derniers.length === ACTIVITES.length
   const comparer = dernier && (!vueTout || !plusieursActivites || toutesComptees)
   const encaisse = dernier ? dernier.montant + (inclureWave ? wave || 0 : 0) : null
-  // Versé par le propriétaire (commun, même règle que le Wave) : pas une vente, mais dans la caisse
-  const versement = versementDuJour(complet, jour)
+  // Versé par le propriétaire (par caisse, même règle que le Wave) : pas une vente, mais dans la caisse
+  const versement = versementDuJour(complet, jour, vueCaisse)
+  const versementSaisie = versementDuJour(complet, jour, activite)
   const versementCompte = inclureWave ? versement || 0 : 0
   // Monnaie laissée dans la caisse le jour précédent : déjà dans la caisse, donc attendue
   const fond = fondVeille(donnees, jour)
@@ -94,7 +98,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
 
   function changerVersement(v) {
     const n = v === '' ? undefined : Math.max(0, parseInt(v, 10) || 0)
-    setDonnees((d) => avecVersement(d, jour, n))
+    setDonnees((d) => avecVersement(d, jour, n, activite))
   }
 
   function changerLaisse(v) {
@@ -109,7 +113,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
 
   function changerWave(v) {
     const n = v === '' ? undefined : Math.max(0, parseInt(v, 10) || 0)
-    setDonnees((d) => avecWave(d, jour, n))
+    setDonnees((d) => avecWave(d, jour, n, activite))
   }
 
   return (
@@ -141,7 +145,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
           <label htmlFor={`wave-${jour}`}>
             <strong>Reçu par Wave</strong>
             <span className="discret">
-              Total du jour lu dans l’application Wave{plusieursActivites ? ' · commun aux deux activités' : ''}
+              Total du jour lu dans l’application Wave{plusieursActivites ? ` · caisse ${libelleActivite(activite)}` : ''}
             </span>
           </label>
           <div className="champ-suffixe">
@@ -153,7 +157,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
               step="1"
               placeholder="0"
               disabled={verrouille}
-              value={wave ?? ''}
+              value={waveSaisie ?? ''}
               onFocus={(e) => e.target.select()}
               onChange={(e) => changerWave(e.target.value)}
               aria-label="Montant reçu par Wave"
@@ -167,7 +171,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
           <label htmlFor={`versement-${jour}`}>
             <strong>Versé par le propriétaire</strong>
             <span className="discret">
-              Somme mise dans la caisse (monnaie, fond de caisse) · pas une vente{plusieursActivites ? ' · commun' : ''}
+              Somme mise dans la caisse (monnaie, fond de caisse) · pas une vente{plusieursActivites ? ` · caisse ${libelleActivite(activite)}` : ''}
             </span>
           </label>
           <div className="champ-suffixe">
@@ -179,7 +183,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
               step="1"
               placeholder="0"
               disabled={verrouille}
-              value={versement ?? ''}
+              value={versementSaisie ?? ''}
               onFocus={(e) => e.target.select()}
               onChange={(e) => changerVersement(e.target.value)}
               aria-label="Somme versée par le propriétaire"
@@ -293,12 +297,6 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
                   <div><dt>Espèces{dernier ? ` (${heure(dernier.le)})` : ''}</dt><dd>{dernier ? formatFCFA(dernier.montant) : 'Non comptées'}</dd></div>
                   <div><dt>Wave</dt><dd>{formatFCFA(wave)}</dd></div>
                 </>
-              )}
-              {!inclureWave && wave !== null && (
-                <div><dt>Wave (commun, compté dans « Tout »)</dt><dd>{formatFCFA(wave)}</dd></div>
-              )}
-              {!inclureWave && versement !== null && (
-                <div><dt>Versé par le propriétaire (commun, compté dans « Tout »)</dt><dd>{formatFCFA(versement)}</dd></div>
               )}
             </dl>
             {comparer && (

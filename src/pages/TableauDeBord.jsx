@@ -290,7 +290,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
           <span className="kpi-icone"><Wallet size={18} /></span>
           <div>
             <h2>Bilan de {formatMois(jour).toLowerCase()}{vueTout ? '' : ` · ${libelleActivite(donnees.activite)}`}</h2>
-            <p className="discret">{vueTout ? 'Ventes et livraisons des deux activités − dépenses communes du mois' : 'Ventes et livraisons de cette activité · les dépenses sont communes : voir « Tout »'}</p>
+            <p className="discret">{vueTout ? 'Ventes et livraisons − toutes les dépenses du mois' : 'Ventes et livraisons de cette activité − ses dépenses (hors dépenses communes)'}</p>
           </div>
         </div>
         <dl className="bilan-chiffres">
@@ -301,8 +301,8 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
               <small className="bilan-activites">{[...parActivite.map((a) => `${a.libelle} ${formatFCFA(a.montant)}`), ...(totMois.wave > 0 ? [`dont Wave ${formatFCFA(totMois.wave)}`] : [])].join(' · ')}</small>
             )}
           </div>
-          {vueTout && <div><dt>Dépenses{parActivite ? ' communes' : ''}</dt><dd>{formatFCFA(depMois)}</dd></div>}
-          {vueTout && (
+          <div><dt>Dépenses</dt><dd>{formatFCFA(depMois)}</dd></div>
+          {(
             <div>
               <dt>Résultat</dt>
               <dd className={totMois.montant - depMois >= 0 ? 'texte-succes' : 'texte-danger'}>

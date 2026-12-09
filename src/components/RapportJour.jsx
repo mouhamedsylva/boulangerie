@@ -126,7 +126,7 @@ export default function RapportJourDocument({ r }) {
         </>
       )}
 
-      <div className="doc-section doc-section-suite"><span className="doc-etiquette">Dépenses du jour{r.activites ? ' (communes)' : ''}</span><small>Sommes payées, en FCFA</small></div>
+      <div className="doc-section doc-section-suite"><span className="doc-etiquette">Dépenses du jour</span><small>Sommes payées, en FCFA</small></div>
       {r.depensesLignes.length === 0 ? (
         <p className="discret rapport-vide">Aucune dépense payée ce jour-là.</p>
       ) : (

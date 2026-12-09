@@ -38,7 +38,7 @@ const PAGES_MOBILE = ['tableau', 'saisie', 'livraisons', 'inventaire', 'depenses
 const CLE_SESSION = 'boulangerie-deverrouille'
 const CLE_ACTIVITE = 'boulangerie-activite'
 // Pages dont les chiffres se séparent par activité (Boulangerie | Pâtisserie | Tout)
-const PAGES_ACTIVITE = ['tableau', 'saisie', 'inventaire', 'statistiques']
+const PAGES_ACTIVITE = ['tableau', 'saisie', 'inventaire', 'statistiques', 'depenses', 'livraisons', 'abonnements', 'decharges']
 
 // Enregistrement local + synchronisation avec le serveur (MySQL)
 function EtatSauvegarde({ heure }) {
@@ -170,12 +170,12 @@ export default function App() {
           {page === 'tableau' && <TableauDeBord {...propsActivite} />}
           {page === 'saisie' && <Saisie {...propsActivite} />}
           {page === 'inventaire' && <Inventaire {...propsActivite} />}
-          {page === 'depenses' && <Depenses {...props} />}
+          {page === 'depenses' && <Depenses {...propsActivite} />}
           {page === 'statistiques' && <Statistiques {...propsActivite} />}
-          {page === 'livraisons' && <Livraisons {...props} />}
-          {page === 'abonnements' && <Abonnements {...props} />}
+          {page === 'livraisons' && <Livraisons {...propsActivite} />}
+          {page === 'abonnements' && <Abonnements {...propsActivite} />}
           {page === 'produits' && <Produits {...props} />}
-          {page === 'decharges' && <Decharges {...props} />}
+          {page === 'decharges' && <Decharges {...propsActivite} />}
           {page === 'parametres' && <Parametres {...props} onVerrouiller={verrouiller} />}
         </main>
       </div>

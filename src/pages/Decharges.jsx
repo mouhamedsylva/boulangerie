@@ -1,3 +1,4 @@
+import { ACTIVITES, activiteDecharge } from '../lib/activite'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CircleCheck, Download, FileSignature, HandCoins, Pencil, Plus, Share2, Trash2, Wallet } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornesPeriode, formatDateFr, formatFCFA, formatNombre } from '../lib/format'
@@ -11,6 +12,8 @@ const nombre = (v) => (v === '' || v == null ? null : Math.max(0, parseInt(v, 10
 // Décharges : sommes remises au propriétaire pour une période, avec date et signature
 export default function Decharges({ donnees, setDonnees }) {
   const [edition, setEdition] = useState(null)
+  // Activité proposée : celle de la vue (Boulangerie en vue « Tout »)
+  const activiteParDefaut = donnees.activite === 'patisserie' ? 'patisserie' : 'boulangerie'
   const [erreur, setErreur] = useState('')
   const [suppression, setSuppression] = useState(null)
   const [erreurPDF, setErreurPDF] = useState(false)
@@ -39,6 +42,7 @@ export default function Decharges({ donnees, setDonnees }) {
       remisPar: derniere?.remisPar || '',
       note: '',
       signature: '',
+      activite: activiteParDefaut,
     })
   }
   function modifier(d) {
@@ -53,6 +57,7 @@ export default function Decharges({ donnees, setDonnees }) {
       remisPar: d.remisPar || '',
       note: d.note || '',
       signature: d.signature || '',
+      activite: activiteDecharge(d),
     })
   }
   const fermer = useCallback(() => setEdition(null), [])
@@ -86,6 +91,7 @@ export default function Decharges({ donnees, setDonnees }) {
       remisPar: x.remisPar.trim() || undefined,
       note: x.note.trim() || undefined,
       signature: x.signature || null,
+      activite: x.activite || 'boulangerie',
     }
     setDonnees((d) => {
       const decharges = d.decharges || []
@@ -195,6 +201,15 @@ export default function Decharges({ donnees, setDonnees }) {
       >
         {edition && (
           <form id="form-decharge" className="formulaire form-decharge" onSubmit={enregistrer}>
+            <div className="champ">
+              <span>Activité</span>
+              <div className="segment" role="tablist" aria-label="Activité">
+                {ACTIVITES.map((a) => (
+                  <button type="button" role="tab" key={a.id} aria-selected={edition.activite === a.id}
+                    onClick={() => setEdition({ ...edition, activite: a.id })}>{a.libelle}</button>
+                ))}
+              </div>
+            </div>
             <fieldset className="decharge-bloc">
               <legend>Période</legend>
               <div className="champs-2">

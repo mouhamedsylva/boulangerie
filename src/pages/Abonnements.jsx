@@ -1,3 +1,4 @@
+import { ACTIVITES, activiteAbonnement, activiteProduit } from '../lib/activite'
 import { useCallback, useMemo, useState } from 'react'
 import { Archive, Banknote, CalendarClock, Clock, Pencil, Plus, RefreshCw, Search, ShoppingBasket, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { aujourdhui, formatDateFr, formatFCFA, formatNombre } from '../lib/format'
@@ -68,8 +69,8 @@ export default function Abonnements({ donnees, setDonnees }) {
     setErreur('')
     setEdition(
       a
-        ? { id: a.id, nom: a.nom, montant: String(a.montant), duree: String(a.duree), unite: a.unite, debut: a.debut }
-        : { ...VIDE, debut: jour },
+        ? { id: a.id, nom: a.nom, montant: String(a.montant), duree: String(a.duree), unite: a.unite, debut: a.debut, activite: activiteAbonnement(a) }
+        : { ...VIDE, debut: jour, activite: donnees.activite === 'patisserie' ? 'patisserie' : 'boulangerie' },
     )
   }
   const fermer = useCallback(() => setEdition(null), [])
@@ -89,7 +90,7 @@ export default function Abonnements({ donnees, setDonnees }) {
     if (!Number.isInteger(montant) || montant <= 0) return setErreur('La somme doit être un nombre entier positif (FCFA).')
     if (!Number.isInteger(duree) || duree <= 0) return setErreur('La durée doit être un nombre entier positif.')
     if (!edition.debut) return setErreur('Indiquez la date de début.')
-    const valeurs = { nom, montant, duree, unite: edition.unite, debut: edition.debut, fin: finPrevue }
+    const valeurs = { nom, montant, duree, unite: edition.unite, debut: edition.debut, fin: finPrevue, activite: edition.activite || 'boulangerie' }
     setDonnees((d) => ({
       ...d,
       abonnements: edition.id
@@ -237,7 +238,7 @@ export default function Abonnements({ donnees, setDonnees }) {
       </section>
 
       {abonnementPrises && (
-        <PrisesAbonnement abonnement={abonnementPrises} produits={donnees.produits || []} setDonnees={setDonnees} onFermer={fermerPrises} />
+        <PrisesAbonnement abonnement={abonnementPrises} produits={((donnees.complet || donnees).produits || []).filter((p) => activiteProduit(p) === activiteAbonnement(abonnementPrises))} setDonnees={setDonnees} onFermer={fermerPrises} />
       )}
 
       <Modale
@@ -255,6 +256,15 @@ export default function Abonnements({ donnees, setDonnees }) {
       >
         {edition && (
           <form id="form-abonnement" className="formulaire" onSubmit={enregistrer}>
+            <div className="champ">
+              <span>Activité</span>
+              <div className="segment" role="tablist" aria-label="Activité">
+                {ACTIVITES.map((a) => (
+                  <button type="button" role="tab" key={a.id} aria-selected={edition.activite === a.id}
+                    onClick={() => setEdition({ ...edition, activite: a.id })}>{a.libelle}</button>
+                ))}
+              </div>
+            </div>
             <label className="champ">
               <span>Nom complet</span>
               <input autoFocus value={edition.nom} onChange={(e) => setEdition({ ...edition, nom: e.target.value })} placeholder="ex. Aminata Diallo" />

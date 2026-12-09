@@ -9,7 +9,7 @@ import { formatDateFr } from './format'
 import { repasDuJour } from './repas'
 import { waveDuJour } from './wave'
 import { versementDuJour, versementsPeriode } from './versements'
-import { ACTIVITES, activiteComptage, avecPatisserie, vueActivite } from './activite'
+import { ACTIVITES, activiteComptage, activiteDepense, avecPatisserie, vueActivite } from './activite'
 import { fondVeille, retraitDuJour } from './fondCaisse'
 
 export const clotureDu = (donnees, date) => (donnees.clotures || []).find((c) => c.date === date) || null
@@ -33,8 +33,8 @@ export function chiffresActivite(donnees, date, activite) {
   const { total: t } = calculerInventaire(vue, date, date)
   const boutique = t.montantBrut - t.montantLivre - t.montantRevente - t.montantSacs
   const attendu = boutique + t.montantRevente + t.montantSacs - t.repas
-  // (le Wave est déjà dans les pains vendus : il n'est pas ajouté)
-  // + versements du propriétaire (même règle : communs)
+  // (le Wave est déjà dans les pains vendus : il n'est pas ajouté à l'attendu, mais à l'encaissé)
+  // + versements du propriétaire dans cette caisse
   // + monnaie laissée dans la caisse de cette activité le jour précédent
   const fond = fondVeille(donnees, date, activite).montant
   // + livraisons payées à la livraison ce jour (argent mis dans la caisse)
@@ -42,6 +42,11 @@ export function chiffresActivite(donnees, date, activite) {
   const c = derniersComptages(donnees, date).get(activite)
   const retrait = retraitDuJour(donnees, date, activite)
   const compte = c ? c.montant : null
+  // Wave de cette caisse : s'ajoute aux espèces comptées
+  const wave = waveDuJour(vue, date)
+  const encaisse = compte === null ? null : compte + (wave || 0)
+  // Dépenses de l'activité (hors dépenses communes)
+  const depenses = totalDepenses(depensesPeriode(vue, date, date))
   return {
     id: activite,
     libelle: ACTIVITES.find((a) => a.id === activite)?.libelle,
@@ -55,7 +60,11 @@ export function chiffresActivite(donnees, date, activite) {
     emporte: retrait ? retrait.emporte : null,
     emportePar: retrait?.emportePar || null,
     compte,
-    ecart: compte === null ? null : compte - attenduTotal,
+    wave,
+    encaisse,
+    ecart: encaisse === null ? null : encaisse - attenduTotal,
+    depenses,
+    resultat: t.montant - depenses,
   }
 }
 
@@ -85,7 +94,7 @@ export function recapJournee(donnees, date) {
   const emporte = retraits.length ? retraits.reduce((s, x) => s + x.emporte, 0) : null
   const emportePar = [...new Set(retraits.map((x) => x.emportePar).filter(Boolean))].join(', ') || null
   const compte = derniers.length ? derniers.reduce((s, c) => s + c.montant, 0) : null
-  // Wave (commun) : s'ajoute aux espèces pour comparer aux ventes
+  // Wave (les deux caisses) : s'ajoute aux espèces pour comparer aux ventes
   const wave = waveDuJour(donnees, date)
   const encaisse = compte === null ? null : compte + (wave || 0)
   const totalDep = totalDepenses(depenses)
@@ -130,6 +139,8 @@ export function recapJournee(donnees, date) {
     resultat: t.montant - totalDep,
     // Boulangerie et Pâtisserie séparées (seulement s'il existe des produits de pâtisserie)
     activites: avecPatisserie(donnees) ? ACTIVITES.map((a) => chiffresActivite(donnees, date, a.id)) : null,
+    // Dépenses communes aux deux activités (loyer, électricité…)
+    depensesCommunes: totalDepenses(depenses.filter((d) => activiteDepense(d) === 'commune')),
     produits: lignes
       .filter((l) => l.fabrique || l.vendu || l.livre || l.revendu)
       .map((l) => ({ nom: l.nom, fabrique: l.fabrique, vendu: l.vendu, livre: l.livre, restant: l.restant, montant: l.montant })),

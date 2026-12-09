@@ -210,7 +210,7 @@ export function construirePDFRapportJour(r) {
   }
 
   // Dépenses du jour, avec barre de part
-  const startDep = titreSection(`Dépenses du jour${r.activites ? ' (communes)' : ''}`, 'Sommes payées, en FCFA', 11 * Math.min(r.depensesLignes.length + 2, 5))
+  const startDep = titreSection('Dépenses du jour', 'Sommes payées, en FCFA', 11 * Math.min(r.depensesLignes.length + 2, 5))
   if (!r.depensesLignes.length) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)

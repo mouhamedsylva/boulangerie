@@ -253,7 +253,7 @@ export function construirePDFRapportMois(r) {
   // Dépenses par poste, avec barre de part
   const postes = r.depenses.postes.slice(0, 8)
   const autres = r.depenses.postes.slice(8).reduce((t, p) => t + p.montant, 0)
-  const startDep = titreSection(`Dépenses${r.parActivite ? ' communes' : ''} par poste`, 'Sommes payées, en FCFA', 11 * Math.min(postes.length + 2, 5))
+  const startDep = titreSection('Dépenses par poste', 'Sommes payées, en FCFA', 11 * Math.min(postes.length + 2, 5))
   if (!postes.length) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)

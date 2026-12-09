@@ -1,3 +1,4 @@
+import { AFFECTATIONS_DEPENSE, activiteDepense, libelleAffectation } from '../lib/activite'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, ChevronLeft, Lock, CircleCheck, CircleDashed, CircleDot, Download, TriangleAlert, ChevronRight, Pencil, Plus, Receipt, Scale, ShoppingCart, Trash2, Wallet,
@@ -48,6 +49,9 @@ function Evolution({ actuel, precedent, premierMois }) {
 // Dépenses mensuelles : farine, améliorants, sel, sucre, charges…
 export default function Depenses({ donnees, setDonnees }) {
   const jour = aujourdhui()
+  // Vue d'une activité : seulement ses dépenses ; vue « Tout » : toutes, y compris les communes
+  const vueTout = !donnees.activite || donnees.activite === 'tout'
+  const affectationParDefaut = vueTout ? 'boulangerie' : donnees.activite
   const [mois, setMois] = useState(jour.slice(0, 8) + '01')
   const [edition, setEdition] = useState(null)
   const [erreur, setErreur] = useState('')
@@ -124,8 +128,9 @@ export default function Depenses({ donnees, setDonnees }) {
         ? {
             id: d.id, date: d.date, article: d.article, quantite: d.quantite || '', montant: String(d.montant),
             statut: statutDepense(d), paye: statutDepense(d) === 'partiel' ? String(montantPaye(d)) : '',
+            activite: activiteDepense(d),
           }
-        : { ...VIDE, date: estMoisCourant ? jour : debut },
+        : { ...VIDE, activite: affectationParDefaut, date: estMoisCourant ? jour : debut },
     )
   }
   const fermer = useCallback(() => setEdition(null), [setEdition])
@@ -152,7 +157,7 @@ export default function Depenses({ donnees, setDonnees }) {
       if (!Number.isInteger(paye) || paye <= 0) return setErreur('Indiquez la somme déjà payée (FCFA).')
       if (paye >= montant) statut = 'achete' // tout est payé
     }
-    const valeurs = { date: edition.date, article, quantite: edition.quantite.trim(), montant }
+    const valeurs = { date: edition.date, article, quantite: edition.quantite.trim(), montant, activite: edition.activite || 'boulangerie' }
     setDonnees((d) => ({
       ...d,
       depenses: edition.id
@@ -161,7 +166,7 @@ export default function Depenses({ donnees, setDonnees }) {
     }))
     if (continuer) {
       setErreur('')
-      setEdition({ ...VIDE, date: edition.date })
+      setEdition({ ...VIDE, activite: edition.activite, date: edition.date })
     } else {
       fermer()
     }
@@ -308,6 +313,7 @@ export default function Depenses({ donnees, setDonnees }) {
                         <div className="cellule-produit">
                           <span className="avatar-produit" aria-hidden="true">{d.article.charAt(0).toUpperCase()}</span>
                           <span className="nom">{d.article}</span>
+                          {vueTout && <span className={`pastille-categorie pastille-${activiteDepense(d)}`}>{libelleAffectation(activiteDepense(d))}</span>}
                         </div>
                       </td>
                       {affichage === 'liste' && <td data-label="Date">{formatDateFr(d.date)}</td>}
@@ -456,6 +462,16 @@ export default function Depenses({ donnees, setDonnees }) {
                 <span>Date</span>
                 <input type="date" value={edition.date} max={jour} onChange={(e) => setEdition({ ...edition, date: e.target.value })} />
               </label>
+            </div>
+            <div className="champ">
+              <span>Activité</span>
+              <div className="segment" role="tablist" aria-label="Activité de la dépense">
+                {AFFECTATIONS_DEPENSE.map((a) => (
+                  <button type="button" role="tab" key={a.id} aria-selected={edition.activite === a.id}
+                    onClick={() => setEdition({ ...edition, activite: a.id })}>{a.libelle}</button>
+                ))}
+              </div>
+              <small className="discret">« Commune » : loyer, électricité… partagés par les deux activités (comptés seulement dans la vue « Tout »).</small>
             </div>
             <div className="champ">
               <span>Statut</span>

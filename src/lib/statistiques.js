@@ -283,8 +283,9 @@ export function calculerStatistiques(donnees, debut, fin) {
   const parArticle = repartitionParArticle(listeDep)
   const totalDep = totalDepenses(listeDep)
   const depenses = {
-    // Les dépenses sont communes : seulement dans la vue « Tout »
-    visible: activite === 'tout',
+    // Vue d'une activité : ses dépenses (hors dépenses communes, comptées seulement dans « Tout »)
+    visible: true,
+    horsCommunes: activite !== 'tout',
     total: totalDep,
     nombre: depensesPayees(listeDep).length,
     parArticle,

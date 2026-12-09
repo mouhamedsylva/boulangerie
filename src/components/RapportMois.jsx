@@ -158,7 +158,7 @@ export default function RapportMoisDocument({ r }) {
         </>
       )}
 
-      <div className="doc-section doc-section-suite"><span className="doc-etiquette">Dépenses{r.parActivite ? ' communes' : ''} par poste</span><small>Sommes payées, en FCFA</small></div>
+      <div className="doc-section doc-section-suite"><span className="doc-etiquette">Dépenses par poste</span><small>Sommes payées, en FCFA</small></div>
       {postes.length === 0 ? (
         <p className="discret rapport-vide">Aucune dépense payée ce mois-ci.</p>
       ) : (

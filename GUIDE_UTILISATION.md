@@ -7,13 +7,16 @@
 4. Dans **Paramètres**, indiquez le **nom de la boulangerie**, et si vous le souhaitez son **adresse** et son **téléphone** : ils apparaissent en en-tête de l’inventaire PDF.
 
 ### Boulangerie et Pâtisserie
-La boulangerie et la pâtisserie sont **deux activités séparées**. En haut du Tableau de bord, de la Saisie journalière et de l’Inventaire, le sélecteur **Boulangerie | Pâtisserie | Tout** choisit les chiffres affichés. Le choix est mémorisé.
-- **Boulangerie** ou **Pâtisserie** : seuls les produits, les ventes, la caisse et l’inventaire de cette activité sont affichés.
-- **Tout** : le total général, avec la part de chaque activité, puis les **dépenses**, qui sont **communes**, et le **résultat** (ventes − dépenses).
-- Chaque activité a **sa propre caisse**. En vue Tout, choisissez la caisse avant d’enregistrer un comptage.
-- La farine et les repas du personnel relèvent de la boulangerie.
-- Les livraisons, les dépenses et les abonnements restent communs.
-- La **clôture de la journée** et les **rapports WhatsApp** portent sur les deux activités, avec les ventes et la caisse de chacune.
+La boulangerie et la pâtisserie sont **deux activités séparées**. En haut du Tableau de bord, de la Saisie journalière, de l’Inventaire, des Statistiques, des Dépenses, des Livraisons, des Abonnements et des Décharges, le sélecteur **Boulangerie | Pâtisserie | Tout** choisit les chiffres affichés. Le choix est mémorisé.
+- **Produits** : chaque produit a une **Activité** (Boulangerie ou Pâtisserie), à choisir dans sa fiche (page Produits).
+- **Boulangerie** ou **Pâtisserie** : seuls les produits, les ventes, la caisse, les dépenses, l’inventaire et les statistiques de cette activité sont affichés. Le **résultat** est celui de l’activité, **hors dépenses communes**.
+- **Tout** : le total général, avec la part de chaque activité, toutes les dépenses (y compris les communes) et le résultat global.
+- **Dépenses** : chaque dépense est **Boulangerie**, **Pâtisserie** ou **Commune** (loyer, électricité… partagés). Les dépenses communes ne comptent que dans la vue Tout. Les dépenses enregistrées avant cette séparation sont en Boulangerie : modifiez celles qui sont communes ou de la pâtisserie.
+- **Caisse** : chaque activité a **sa propre caisse**, avec son **Wave** et son **versement du propriétaire**. Saisissez-les dans la vue de l’activité. En vue Tout, choisissez la caisse avant de saisir ; les montants des deux caisses sont additionnés.
+- **Livraisons** : séparées selon les produits livrés (une livraison avec des produits des deux activités apparaît dans les deux).
+- **Abonnements** et **décharges** : chacun a une **Activité** à choisir dans sa fiche ; les pains pris sur un abonnement sont ceux de son activité.
+- La farine, les repas du personnel et les sacs de pains invendus relèvent de la boulangerie.
+- La **clôture de la journée** et les **rapports WhatsApp** portent sur les deux activités : ventes, caisse et dépenses de chacune, dépenses communes, puis le résultat global.
 
 ## 2. Tableau de bord
 Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendus, stock restant, chiffre d'affaires du mois, graphique des 7 derniers jours et ventes par produit. Une carte **Bilan du mois** indique les ventes, les dépenses et le résultat (ventes − dépenses). Les alertes de stock y apparaissent, ainsi que les messages d’abonnement : **abonnement terminé** (rouge) et **abonnement bientôt terminé** (orange, 3 jours ou moins). Les **livraisons à faire aujourd’hui** (bleu) et les **livraisons en retard** (rouge) y sont aussi signalées.

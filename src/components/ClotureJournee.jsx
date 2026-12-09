@@ -56,11 +56,11 @@ export function Recapitulatif({ r }) {
         <Bloc titre="Caisses">
           {r.activites.map((a) => (
             <Ligne key={a.id} libelle={`${a.libelle} (attendu ${formatFCFA(a.attendu)})`}
-              valeur={a.compte === null ? 'Non comptée' : `${formatFCFA(a.compte)} · ${signe(a.ecart)}`}
+              valeur={a.compte === null ? 'Non comptée' : `${formatFCFA(a.compte)}${a.wave ? ` + Wave ${formatFCFA(a.wave)}` : ''} · ${signe(a.ecart)}`}
               ton={a.compte === null ? 'danger' : a.ecart ? (a.ecart > 0 ? 'succes' : 'danger') : undefined} />
           ))}
-          {'wave' in r.caisse && <Ligne libelle="Wave (commun)" valeur={r.caisse.wave === null ? 'Non saisi' : formatFCFA(r.caisse.wave)} ton={r.caisse.wave === null ? 'danger' : undefined} />}
-          {r.caisse.versement > 0 && <Ligne libelle="Versé par le propriétaire (commun)" valeur={formatFCFA(r.caisse.versement)} />}
+          {'wave' in r.caisse && <Ligne libelle="Wave (les deux caisses)" valeur={r.caisse.wave === null ? 'Non saisi' : formatFCFA(r.caisse.wave)} ton={r.caisse.wave === null ? 'danger' : undefined} />}
+          {r.caisse.versement > 0 && <Ligne libelle="Versé par le propriétaire (les deux caisses)" valeur={formatFCFA(r.caisse.versement)} />}
           {r.activites.filter((a) => a.fondVeille > 0).map((a) => <Ligne key={`f-${a.id}`} libelle={`Fond laissé la veille · ${a.libelle}`} valeur={formatFCFA(a.fondVeille)} />)}
           {r.activites.filter((a) => a.laisse != null).map((a) => (
             <Ligne key={`r-${a.id}`} libelle={`${a.libelle} : laissé en caisse / emporté${a.emportePar ? ` (${a.emportePar})` : ''}`} valeur={`${formatFCFA(a.laisse)} / ${formatFCFA(a.emporte)}`} />
@@ -95,8 +95,12 @@ export function Recapitulatif({ r }) {
           ))}
         </Bloc>
       )}
-      <Bloc titre={r.activites ? 'Dépenses communes et résultat' : 'Dépenses et résultat'}>
-        <Ligne libelle={`Dépenses (${r.depenses.nombre})`} valeur={formatFCFA(r.depenses.total)} />
+      <Bloc titre="Dépenses et résultat">
+        {r.activites?.map((a) => (
+          <Ligne key={`d-${a.id}`} libelle={`Dépenses ${a.libelle}`} valeur={formatFCFA(a.depenses ?? 0)} />
+        ))}
+        {r.activites && r.depensesCommunes > 0 && <Ligne libelle="Dépenses communes" valeur={formatFCFA(r.depensesCommunes)} />}
+        <Ligne libelle={`Dépenses${r.activites ? ' (total)' : ''} (${r.depenses.nombre})`} valeur={formatFCFA(r.depenses.total)} />
         <Ligne libelle="Résultat du jour" valeur={signe(r.resultat)} ton={r.resultat >= 0 ? 'succes' : 'danger'} />
       </Bloc>
     </div>

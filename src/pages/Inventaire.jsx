@@ -417,7 +417,7 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
           )}
           {sup.avecDepenses && (
             <>
-              <div><span>Dépenses{parActivite ? ' communes' : ''} de la période</span><span>{formatFCFA(sup.totalDepenses)}</span></div>
+              <div><span>Dépenses de la période{activite && activite !== 'tout' ? ' (hors communes)' : ''}</span><span>{formatFCFA(sup.totalDepenses)}</span></div>
               <div>
                 <span>Résultat (ventes − dépenses)</span>
                 <span className={total.montant - sup.totalDepenses < 0 ? 'texte-danger' : 'texte-succes'}>
@@ -489,12 +489,11 @@ export default function Inventaire({ donnees }) {
   const avecLivre = total.livre > 0
   const nom = donnees.parametres.nomBoulangerie
   // Dépenses du mois : toujours listées (le résultat reste celui de la période)
-  // Les dépenses sont communes aux deux activités : lues dans les données complètes
+  // Vue d'une activité : ses dépenses (les dépenses communes ne comptent que dans « Tout »)
   const depensesMois = useMemo(() => {
-    const complet = donnees.complet || donnees
-    const communes = donnees.activite !== 'tout' && (avecPatisserie(complet) || donnees.activite === 'patisserie')
-    const dm = depensesDuMois(complet, debut, fin)
-    return { ...dm, communes, titre: communes ? `${dm.titre} (communes)` : dm.titre }
+    const dm = depensesDuMois(donnees, debut, fin)
+    const seule = donnees.activite && donnees.activite !== 'tout'
+    return { ...dm, communes: false, titre: seule ? `${dm.titre} · ${titreActivite(donnees.activite)}` : dm.titre }
   }, [donnees, debut, fin])
   // Vue « Tout » : sous-totaux de la boulangerie et de la pâtisserie
   const parActivite = useMemo(() => {

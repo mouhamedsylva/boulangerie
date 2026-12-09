@@ -147,7 +147,7 @@ export default function Statistiques({ donnees, allerA }) {
             {s.depenses.visible ? (
               <Kpi libelle="Résultat (ventes − dépenses)" valeur={`${s.depenses.resultat > 0 ? '+' : ''}${formatNombre(s.depenses.resultat)}`} unite="FCFA" icone={PiggyBank}
                 ton={s.depenses.resultat < 0 ? 'danger' : undefined}
-                detail={<><Variation valeur={c?.resultat} /><span className="discret">Dépenses {formatFCFA(s.depenses.total)}</span></>} />
+                detail={<><Variation valeur={c?.resultat} /><span className="discret">Dépenses {formatFCFA(s.depenses.total)}{s.depenses.horsCommunes ? ' · hors dépenses communes' : ''}</span></>} />
             ) : (
               <Kpi libelle="Résultat" valeur="—" icone={PiggyBank} detail={<span className="discret">Dépenses communes : voir « Tout »</span>} />
             )}

@@ -44,7 +44,7 @@ function lignesActivites(activites) {
   ]
 }
 
-// Caisse du jour : espèces + Wave (le Wave est commun aux deux activités)
+// Caisse du jour : espèces + Wave (un montant par caisse, additionnés ici)
 function lignesCaisse(r) {
   const c = r.caisse
   const v = c.versement > 0 ? [`*Versé par le propriétaire* : ${formatFCFA(c.versement)} (compté dans l’attendu)`] : []
@@ -60,7 +60,7 @@ function lignesEncaisse(r) {
     if (w == null) return []
     const toutes = r.activites.every((a) => a.compte !== null)
     return [
-      `*Wave (commun)* : ${formatFCFA(w)}`,
+      `*Wave (les deux caisses)* : ${formatFCFA(w)}`,
       ...(toutes && c.encaisse != null ? [`*Total encaissé (espèces + Wave)* : ${formatFCFA(c.encaisse)} (attendu ${formatFCFA(c.attendu)}, écart ${signe(c.ecart)})`] : []),
     ]
   }
@@ -102,7 +102,7 @@ export function rapportJour(donnees, date) {
     ...section('PRODUCTION'),
     `• Farine : ${r.farine.kg == null ? 'utilisée non saisie' : `${formatKg(r.farine.kg)} kg utilisés`}${r.farine.restant == null ? '' : ` · reste ${formatKg(r.farine.restant)} kg`}`,
     ...(lignesInvendus(r.invendus).length ? lignesInvendus(r.invendus).map((l) => `• ${l.replaceAll('*', '')}`) : ['• Invendus : aucun']),
-    ...section(`DÉPENSES${r.activites ? ' (COMMUNES)' : ''}`),
+    ...section('DÉPENSES'),
     `• Total payé : ${formatFCFA(r.depenses.total)}${r.depenses.nombre ? ` (${pluriel(r.depenses.nombre, 'achat')})` : ''}`,
     ...(r.depensesLignes.length ? [`• Détail :${detailDepenses(r.depensesLignes).replace(/^ \(|\)$/g, ' ').trimEnd()}`] : []),
     ...section('À RETENIR'),
