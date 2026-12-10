@@ -13,7 +13,7 @@ import { versementsPeriode } from '../lib/versements'
 import { retraitsPeriode } from '../lib/fondCaisse'
 import { detailRestant, farinePeriode, formatKg, libelleSacs } from '../lib/farine'
 import { invendusParProduit } from '../lib/invendus'
-import { ACTIVITES, avecPatisserie, libelleActivite, titreActivite, vueActivite } from '../lib/activite'
+import { ACTIVITES, Mots, activiteProduit, avecPatisserie, libelleActivite, motArticle, titreActivite, vueActivite } from '../lib/activite'
 
 const PERIODES = [
   ['jour', 'Jour'],
@@ -38,7 +38,14 @@ function TableauCalculs({ calculs, className = 'tableau' }) {
   )
 }
 
-function TableauInventaire({ lignes, total, avecLivre }) {
+// Pastille « Pâtisserie » (vue Tout) devant le nom d'un produit de pâtisserie
+const Pastille = () => <span className="pastille-patisserie" title="Pâtisserie" aria-label="Pâtisserie" />
+// Légende des couleurs (vue Tout)
+const LegendeActivites = () => (
+  <p className="legende-activites"><span><span className="pastille-boulangerie" /> Boulangerie</span><span><Pastille /> Pâtisserie</span></p>
+)
+
+function TableauInventaire({ lignes, total, avecLivre, patisserie = null }) {
   return (
     <table className="tableau tableau-inventaire">
       <thead>
@@ -57,8 +64,8 @@ function TableauInventaire({ lignes, total, avecLivre }) {
           <tr><td colSpan="7" className="cellule-vide">Aucune donnée pour cette période.</td></tr>
         )}
         {lignes.map((l) => (
-          <tr key={l.id}>
-            <td className="nom">{l.nom}</td>
+          <tr key={l.id} className={patisserie?.has(l.id) ? 'ligne-patisserie' : undefined}>
+            <td className="nom">{patisserie?.has(l.id) && <Pastille />}{l.nom}</td>
             <td className="num">{l.prix == null ? 'variable' : formatNombre(l.prix)}</td>
             <td className="num">{formatNombre(l.fabrique)}</td>
             <td className="num">{formatNombre(l.vendu)}</td>
@@ -84,12 +91,12 @@ function TableauInventaire({ lignes, total, avecLivre }) {
 }
 
 // Livraisons effectuées sur la période (traçabilité par bon)
-function TableauLivraisons({ livraisons, total, avecDate, className = 'tableau' }) {
+function TableauLivraisons({ livraisons, total, avecDate, mot = 'pain', className = 'tableau' }) {
   return (
     <table className={className}>
       <thead>
         <tr>
-          <th>Bon</th>{avecDate && <th>Date</th>}<th>Client</th><th>Pains livrés</th><th>Paiement</th><th className="num">Montant (FCFA)</th>
+          <th>Bon</th>{avecDate && <th>Date</th>}<th>Client</th><th>{Mots(mot)} livrés</th><th>Paiement</th><th className="num">Montant (FCFA)</th>
         </tr>
       </thead>
       <tbody>
@@ -276,13 +283,13 @@ function TableauRetraits({ retraits, className = 'tableau' }) {
 }
 
 // Aperçu fidèle du PDF (même structure que lib/pdf.js)
-function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements, depenses, depensesMois, livraisons, caisse, retraits, farine, invendus, activite, parActivite }) {
+function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements, depenses, depensesMois, livraisons, caisse, retraits, farine, invendus, activite, parActivite, mot = 'pain', patisserie = null }) {
   const { lignes, total } = inventaire
   const sup = sectionsComplementaires(abonnements, depenses, livraisons)
   const avecLivre = total.livre > 0
   const jours = nbJours(debut, fin)
   const coord = coordonnees({ adresse, telephone })
-  const kpis = indicateurs(total, caisse, debut === fin, farine, fin)
+  const kpis = indicateurs(total, caisse, debut === fin, farine, fin, mot)
   return (
     <article className="doc">
       <header className="doc-entete">
@@ -317,6 +324,7 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
       </div>
 
       <div className="doc-section"><span className="doc-etiquette">Détail par produit</span><small>Quantités en unités · montants en FCFA</small></div>
+      {patisserie && <LegendeActivites />}
       <table className="doc-tableau">
         <thead>
           <tr>
@@ -329,9 +337,9 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
         <tbody>
           {lignes.length === 0 && <tr><td colSpan="9" className="cellule-vide">Aucune donnée pour cette période.</td></tr>}
           {lignes.map((l, i) => (
-            <tr key={l.id}>
+            <tr key={l.id} className={patisserie?.has(l.id) ? 'ligne-patisserie' : undefined}>
               <td className="doc-num">{String(i + 1).padStart(2, '0')}</td>
-              <td className="fort">{l.nom}</td>
+              <td className="fort">{patisserie?.has(l.id) && <Pastille />}{l.nom}</td>
               <td className="num">{l.prix == null ? 'variable' : formatNombre(l.prix)}</td>
               <td className="num">{formatNombre(l.fabrique)}</td>
               <td className="num">{formatNombre(l.vendu)}</td>
@@ -365,13 +373,13 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
       {sup.avecLivraisons && (
         <>
           <div className="doc-section doc-section-suite"><span className="doc-etiquette">Livraisons de la période</span><small>Bons de livraison effectués</small></div>
-          <TableauLivraisons livraisons={sup.livraisons} total={sup.totalLivraisons} avecDate={debut !== fin} className="doc-tableau" />
+          <TableauLivraisons livraisons={sup.livraisons} total={sup.totalLivraisons} avecDate={debut !== fin} mot={mot} className="doc-tableau" />
         </>
       )}
 
       {(invendus?.lignes.length > 0 || invendus?.sacs.liste.length > 0) && (
         <>
-          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Invendus et pertes</span><small>Pains invendus par produit · pertes = jetés + donnés · sacs vendus (compris dans le chiffre d’affaires)</small></div>
+          <div className="doc-section doc-section-suite"><span className="doc-etiquette">Invendus et pertes</span><small>{Mots(mot)} invendus par produit · pertes = jetés + donnés{activite !== 'patisserie' ? ' · sacs vendus (compris dans le chiffre d’affaires)' : ''}</small></div>
           {invendus.lignes.length > 0 && <TableauInvendus invendus={invendus} className="doc-tableau" />}
           <SacsVendus sacs={invendus.sacs} className="doc-sacs" />
         </>
@@ -405,8 +413,8 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
         </div>
         <div className="doc-synthese">
           {parActivite?.map((a) => <div key={a.libelle}><span>Ventes {a.libelle}</span><span>{formatFCFA(a.montant)}</span></div>)}
-          <div><span>Pains vendus</span><span>{formatNombre(total.vendu)}</span></div>
-          {avecLivre && <div><span>Pains livrés</span><span>{formatNombre(total.livre)}</span></div>}
+          <div><span>{Mots(mot)} vendus</span><span>{formatNombre(total.vendu)}</span></div>
+          {avecLivre && <div><span>{Mots(mot)} livrés</span><span>{formatNombre(total.livre)}</span></div>}
           <div><span>Prix moyen</span><span>{formatFCFA(taux(total.montantBrut, total.sortis))}</span></div>
           {total.repas > 0 && <div><span>Repas du personnel</span><span className="texte-danger">− {formatFCFA(total.repas)}</span></div>}
           {total.wave > 0 && <div><span>Dont payé par Wave</span><span>{formatFCFA(total.wave)}</span></div>}
@@ -450,6 +458,13 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
 
 // Inventaire par période + aperçu et export PDF
 export default function Inventaire({ donnees }) {
+  const mot = motArticle(donnees)
+  // Vue « Tout » : produits de pâtisserie colorés aux couleurs de la Pâtisserie
+  const patisserie = useMemo(() => {
+    const complet = donnees.complet || donnees
+    if (donnees.activite !== 'tout' || !avecPatisserie(complet)) return null
+    return new Set(complet.produits.filter((p) => activiteProduit(p) === 'patisserie').map((p) => p.id))
+  }, [donnees])
   const [type, setType] = useState('jour')
   const [ref, setRef] = useState(aujourdhui())
   const [debutPerso, setDebutPerso] = useState(aujourdhui())
@@ -528,6 +543,8 @@ export default function Inventaire({ donnees }) {
     invendus,
     activite: donnees.activite,
     parActivite,
+    mot,
+    patisserie,
   }
 
   async function avecPDF(action) {
@@ -612,9 +629,9 @@ export default function Inventaire({ donnees }) {
       <div className="grille-kpi grille-kpi-7">
         <Kpi accent libelle="Total vendu" valeur={formatNombre(total.montant)} unite="FCFA" icone={Banknote}
           detail={(total.repas > 0 || total.wave > 0) && <span className="discret">{[total.repas > 0 && `Après ${formatFCFA(total.repas)} de repas du personnel`, total.wave > 0 && `dont ${formatFCFA(total.wave)} par Wave`].filter(Boolean).join(' · ')}</span>} />
-        <Kpi libelle="Pains vendus" valeur={formatNombre(total.vendu)} unite={`/ ${formatNombre(total.fabrique)}`} icone={ShoppingBasket}
+        <Kpi libelle={`${Mots(mot)} vendus`} valeur={formatNombre(total.vendu)} unite={`/ ${formatNombre(total.fabrique)}`} icone={ShoppingBasket}
           detail={avecLivre && <span className="discret">+ {formatNombre(total.livre)} livrés aux clients</span>} />
-        <Kpi libelle="Stock restant" valeur={formatNombre(total.restant)} unite="pains" icone={Package} />
+        <Kpi libelle="Stock restant" valeur={formatNombre(total.restant)} unite={`${mot}s`} icone={Package} />
         <Kpi libelle="Écoulement" valeur={formatPourcent(total.fabrique ? Math.min(1, (total.vendu + total.livreBoutique) / total.fabrique) : 0)} icone={Percent} />
         <Kpi libelle="Farine utilisée" valeur={farine.jours ? formatKg(farine.kg) : '-'} unite={farine.jours ? 'kg' : undefined} icone={Wheat}
           detail={
@@ -639,13 +656,14 @@ export default function Inventaire({ donnees }) {
             <h2>Détail par produit</h2>
             <p>
               {avecLivre
-                ? 'Stock restant = boutique − vendu − livraisons prises dans la boutique · Livré = pains livrés aux clients · Montant = ventes + livraisons'
+                ? `Stock restant = boutique − vendu − livraisons prises dans la boutique · Livré = ${mot}s livrés aux clients · Montant = ventes + livraisons`
                 : 'Stock restant = boutique − vendu · Montant = vendu × prix au moment de la vente'}
             </p>
           </div>
         </div>
         <div className="tableau-conteneur">
-          <TableauInventaire lignes={lignes} total={total} avecLivre={avecLivre} />
+          {patisserie && <LegendeActivites />}
+          <TableauInventaire lignes={lignes} total={total} avecLivre={avecLivre} patisserie={patisserie} />
         </div>
         {calculsLivraisons(lignes).length > 0 && (
           <div className="calcul-restant">
@@ -672,7 +690,7 @@ export default function Inventaire({ donnees }) {
             </div>
           </div>
           <div className="tableau-conteneur">
-            <TableauLivraisons livraisons={livraisons} total={sup.totalLivraisons} avecDate={debut !== fin} />
+            <TableauLivraisons livraisons={livraisons} total={sup.totalLivraisons} avecDate={debut !== fin} mot={mot} />
           </div>
         </section>
       )}
@@ -685,7 +703,7 @@ export default function Inventaire({ donnees }) {
               <div>
                 <h2>Invendus et pertes</h2>
                 <p>
-                  Pains invendus par produit (saisis dans la Saisie journalière) : {formatNombre(invendus.total.total)} · pertes (jetés + donnés) : {formatFCFA(invendus.total.pertes)}
+                  {Mots(mot)} invendus par produit (saisis dans la Saisie journalière) : {formatNombre(invendus.total.total)} · pertes (jetés + donnés) : {formatFCFA(invendus.total.pertes)}
                 </p>
               </div>
             </div>

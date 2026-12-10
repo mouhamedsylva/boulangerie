@@ -17,11 +17,11 @@ const detailRepas = (x) => {
 const signe = (n) => (n > 0 ? '+' : '') + formatFCFA(n)
 const pluriel = (n, mot) => `${formatNombre(n)} ${mot}${n > 1 ? 's' : ''}`
 
-function lignesInvendus(inv) {
+function lignesInvendus(inv, mot = 'pain') {
   if (!inv.restant && !inv.renseigne) return []
   const detail = resumeDestinations(inv)
   return [
-    `*Invendus* : ${pluriel(inv.restant, 'pain')}${detail ? ` (${detail})` : ''}${inv.nonRenseigne ? ` · ${inv.nonRenseigne} sans destination` : ''}`,
+    `*Invendus* : ${pluriel(inv.restant, mot)}${detail ? ` (${detail})` : ''}${inv.nonRenseigne ? ` · ${inv.nonRenseigne} sans destination` : ''}`,
     ...(inv.valeurPerdue ? [`Pertes (jetés + donnés) : ${formatFCFA(inv.valeurPerdue)}`] : []),
   ]
 }
@@ -86,10 +86,10 @@ export function rapportJour(donnees, date) {
     `Dépenses payées : *${formatFCFA(r.depenses.total)}*`,
     `Résultat du jour : *${signe(r.resultat)}*`,
     ...section('VENTES'),
-    `• Production : ${pluriel(r.production.fabrique, 'pain')} · écoulement ${Math.round(r.ecoulement * 100)} %`,
-    `• Boutique : ${pluriel(r.boutique.vendu, 'pain')} · ${formatFCFA(r.boutique.montant)}`,
-    ...(r.livraisons.nombre ? [`• Livraisons : ${r.livraisons.nombre} (${pluriel(r.livraisons.pains, 'pain')}) · ${formatFCFA(r.livraisons.montant)}`] : []),
-    ...(r.revente.pains ? [`• Revente des invendus d’hier : ${pluriel(r.revente.pains, 'pain')} · ${formatFCFA(r.revente.montant)}`] : []),
+    `• Production : ${pluriel(r.production.fabrique, r.mot || 'pain')} · écoulement ${Math.round(r.ecoulement * 100)} %`,
+    `• Boutique : ${pluriel(r.boutique.vendu, r.mot || 'pain')} · ${formatFCFA(r.boutique.montant)}`,
+    ...(r.livraisons.nombre ? [`• Livraisons : ${r.livraisons.nombre} (${pluriel(r.livraisons.pains, r.mot || 'pain')}) · ${formatFCFA(r.livraisons.montant)}`] : []),
+    ...(r.revente.pains ? [`• Revente des invendus d’hier : ${pluriel(r.revente.pains, r.mot || 'pain')} · ${formatFCFA(r.revente.montant)}`] : []),
     ...(r.sacs?.montant ? [`• Sacs de pains invendus : ${pluriel(r.sacs.sacs, 'sac')} · ${formatFCFA(r.sacs.montant)}`] : []),
     ...(r.caisse.wave > 0 ? [`• Dont payé par Wave : ${formatFCFA(r.caisse.wave)}`] : []),
     ...(r.repas?.total ? [`• Repas du personnel : − ${formatFCFA(r.repas.total)}${detailRepas(r.repas)}`] : []),
@@ -101,7 +101,7 @@ export function rapportJour(donnees, date) {
     ...(lignesCaisse(r).length ? lignesCaisse(r).map((l) => `• ${l.replaceAll('*', '')}`) : ['• Wave non saisi (caisses par activité ci-dessus)']),
     ...section('PRODUCTION'),
     `• Farine : ${r.farine.kg == null ? 'utilisée non saisie' : `${texteFarineUtilisee(r.farine)} utilisés`}${r.farine.restant == null ? '' : ` · reste ${formatKg(r.farine.restant)} kg`}`,
-    ...(lignesInvendus(r.invendus).length ? lignesInvendus(r.invendus).map((l) => `• ${l.replaceAll('*', '')}`) : ['• Invendus : aucun']),
+    ...(lignesInvendus(r.invendus, r.mot).length ? lignesInvendus(r.invendus, r.mot).map((l) => `• ${l.replaceAll('*', '')}`) : ['• Invendus : aucun']),
     ...section('DÉPENSES'),
     `• Total payé : ${formatFCFA(r.depenses.total)}${r.depenses.nombre ? ` (${pluriel(r.depenses.nombre, 'achat')})` : ''}`,
     ...(r.depensesLignes.length ? [`• Détail :${detailDepenses(r.depensesLignes).replace(/^ \(|\)$/g, ' ').trimEnd()}`] : []),
@@ -133,9 +133,9 @@ export function rapportMois(donnees, mois) {
     ...(v.moyenne ? [`Moyenne par jour de vente : ${formatFCFA(v.moyenne)}`] : []),
     ...(r.meilleur ? [`Meilleur jour : ${formatDateLongue(r.meilleur.date).toLowerCase()} (${formatFCFA(r.meilleur.ventes)})`] : []),
     ...section('VENTES'),
-    `• Boutique : ${pluriel(r.pains.vendu, 'pain')} · ${formatFCFA(v.boutique)}`,
-    ...(r.pains.livre ? [`• Livraisons : ${pluriel(r.pains.livre, 'pain')} · ${formatFCFA(v.livraisons)}`] : []),
-    ...(r.pains.revendu ? [`• Revente d’invendus : ${pluriel(r.pains.revendu, 'pain')} · ${formatFCFA(v.revente)}`] : []),
+    `• Boutique : ${pluriel(r.pains.vendu, r.mot || 'pain')} · ${formatFCFA(v.boutique)}`,
+    ...(r.pains.livre ? [`• Livraisons : ${pluriel(r.pains.livre, r.mot || 'pain')} · ${formatFCFA(v.livraisons)}`] : []),
+    ...(r.pains.revendu ? [`• Revente d’invendus : ${pluriel(r.pains.revendu, r.mot || 'pain')} · ${formatFCFA(v.revente)}`] : []),
     ...(v.sacs ? [`• Sacs de pains invendus : ${pluriel(r.pains.sacs, 'sac')} · ${formatFCFA(v.sacs)}`] : []),
     ...(v.wave ? [`• Dont payé par Wave : ${formatFCFA(v.wave)}`] : []),
     ...(v.repas ? [`• Repas du personnel : − ${formatFCFA(v.repas)}`] : []),
@@ -151,9 +151,9 @@ export function rapportMois(donnees, mois) {
     ...(r.caisse.fermetures ? [`• Emporté de la caisse : ${formatFCFA(r.caisse.emporte)} (${pluriel(r.caisse.fermetures, 'fermeture')}, laissé ${formatFCFA(r.caisse.laisse)})`] : []),
     ...(r.livraisons.aEncaisser ? [`• Livraisons à encaisser : ${formatFCFA(r.livraisons.aEncaisser)}`] : []),
     ...section('PRODUCTION'),
-    `• Pains mis en vente : ${formatNombre(r.pains.fabrique)} · écoulement ${Math.round(r.pains.ecoulement * 100)} %`,
+    `• ${r.mot === 'produit' ? 'Produits' : 'Pains'} mis en vente : ${formatNombre(r.pains.fabrique)} · écoulement ${Math.round(r.pains.ecoulement * 100)} %`,
     `• Farine : ${r.farine.kg == null ? 'non saisie' : `${texteFarineUtilisee(r.farine)} utilisés (${pluriel(r.farine.jours, 'jour')})`}${r.farine.restant == null ? '' : ` · reste ${formatKg(r.farine.restant)} kg`}`,
-    ...lignesInvendus(r.invendus).map((l) => `• ${l.replaceAll('*', '')}`),
+    ...lignesInvendus(r.invendus, r.mot).map((l) => `• ${l.replaceAll('*', '')}`),
     ...section(`DÉPENSES${r.parActivite ? ' (COMMUNES)' : ''}`),
     `• Total payé : ${formatFCFA(r.depenses.total)} (${pluriel(r.depenses.nombre, 'achat')})`,
     ...r.depenses.postes.slice(0, 5).map((p) => `• ${p.article} : ${formatFCFA(p.montant)}${pct(p.montant, r.depenses.total)}`),

@@ -11,7 +11,7 @@ import { repasPeriode } from './repas'
 import { wavePeriode } from './wave'
 import { versementsPeriode } from './versements'
 import { retraitsPeriode } from './fondCaisse'
-import { ACTIVITES, avecPatisserie, vueActivite } from './activite'
+import { ACTIVITES, avecPatisserie, motArticle, vueActivite } from './activite'
 
 export const referenceRapport = (mois) => `RAP-${mois.slice(0, 7).replace('-', '')}`
 export const nomFichierRapport = (mois) => `rapport_${mois.slice(0, 7)}.pdf`
@@ -87,6 +87,7 @@ export function donneesRapportMois(donnees, mois) {
       total: t.montant,
       moyenne: actifs.length ? Math.round(t.montant / actifs.length) : 0,
     },
+    mot: motArticle(donnees, 'tout'),
     pains: { fabrique: t.fabrique, vendu: t.vendu, livre: t.livre, revendu: t.revendu, sacs: t.sacs, restant: t.restant, ecoulement: t.fabrique ? Math.min(1, (t.vendu + t.livreBoutique) / t.fabrique) : 0 },
     parActivite: avecPatisserie(donnees)
       ? ACTIVITES.map((a) => ({ libelle: a.libelle, montant: calculerInventaire(vueActivite(donnees, a.id), debut, fin).total.montant }))
@@ -150,8 +151,8 @@ function observationsRapport(r) {
   }
   if (r.depenses.resteAAcheter > 0) o.push(`Achats prévus non réglés : ${fmt(r.depenses.resteAAcheter)} FCFA.`)
   if (r.livraisons.aEncaisser > 0) o.push(`Livraisons à encaisser auprès des clients : ${fmt(r.livraisons.aEncaisser)} FCFA.`)
-  if (r.invendus.nonRenseigne > 0) o.push(`${r.invendus.nonRenseigne} pain${r.invendus.nonRenseigne > 1 ? 's' : ''} invendu${r.invendus.nonRenseigne > 1 ? 's' : ''} sans destination renseignée.`)
-  if (r.invendus.valeurPerdue > 0) o.push(`Pertes (pains jetés ou donnés) : ${fmt(r.invendus.valeurPerdue)} FCFA.`)
+  if (r.invendus.nonRenseigne > 0) o.push(`${r.invendus.nonRenseigne} ${r.mot || 'pain'}${r.invendus.nonRenseigne > 1 ? 's' : ''} invendu${r.invendus.nonRenseigne > 1 ? 's' : ''} sans destination renseignée.`)
+  if (r.invendus.valeurPerdue > 0) o.push(`Pertes (${r.mot || 'pain'}s jetés ou donnés) : ${fmt(r.invendus.valeurPerdue)} FCFA.`)
   return o
 }
 

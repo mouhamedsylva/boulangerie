@@ -16,7 +16,7 @@ import TotalCaisse from '../components/TotalCaisse'
 import ClotureJournee from '../components/ClotureJournee'
 import ModaleRapport from '../components/EnvoiRapport'
 import { clotureDu } from '../lib/cloture'
-import { ACTIVITES, avecPatisserie, libelleActivite, vueActivite } from '../lib/activite'
+import { ACTIVITES, Mots, avecPatisserie, libelleActivite, motArticle, vueActivite } from '../lib/activite'
 import { heureTicket } from '../lib/caisse'
 import { moisAEnvoyer } from '../lib/rapport'
 
@@ -50,6 +50,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
   const hier = ajouterJours(jour, -1)
 
   const vueTout = !donnees.activite || donnees.activite === 'tout'
+  const mot = motArticle(donnees)
   const { invJour, totHier, totMois, depMois, serie, parActivite } = useMemo(() => {
     const mois = bornesPeriode('mois', jour)
     const complet = donnees.complet || donnees
@@ -234,7 +235,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
             <p>
               {livAFaire
                 .sort((a, b) => (a.heure || '99').localeCompare(b.heure || '99'))
-                .map((l) => `${l.heure ? l.heure + ' ' : ''}${l.client} : ${formatNombre(quantiteLivraison(l))} pains`)
+                .map((l) => `${l.heure ? l.heure + ' ' : ''}${l.client} : ${formatNombre(quantiteLivraison(l))} ${mot}s`)
                 .join(' · ')}
             </p>
           </div>
@@ -268,7 +269,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
           }
         />
         <Kpi
-          libelle="Pains vendus"
+          libelle={`${Mots(mot)} vendus`}
           valeur={formatNombre(t.vendu)}
           unite={`/ ${formatNombre(t.fabrique)}`}
           icone={ShoppingBasket}
@@ -281,7 +282,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
         <Kpi
           libelle="Stock restant"
           valeur={formatNombre(t.restant)}
-          unite="pains"
+          unite={`${mot}s`}
           icone={Package}
           detail={<span className="discret">Fabriqué − vendu (table de vente)</span>}
         />
@@ -290,7 +291,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
           valeur={formatNombre(totMois.montant)}
           unite="FCFA"
           icone={CalendarDays}
-          detail={<span className="discret">{formatMois(jour)} · {formatNombre(totMois.sortis)} pains vendus{totMois.livre ? ` (dont ${formatNombre(totMois.livre)} livrés)` : ''}</span>}
+          detail={<span className="discret">{formatMois(jour)} · {formatNombre(totMois.sortis)} {mot}s vendus{totMois.livre ? ` (dont ${formatNombre(totMois.livre)} livrés)` : ''}</span>}
         />
       </div>
 
@@ -352,7 +353,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
           titre="Chiffre d’affaires — 7 derniers jours"
           sousTitre={`Total ${formatMois(jour).toLowerCase()} : ${formatFCFA(totMois.montant)}`}
         >
-          <Histogramme serie={serie} dateMiseEnAvant={jour} />
+          <Histogramme serie={serie} dateMiseEnAvant={jour} mot={mot} />
         </Carte>
 
         <Carte

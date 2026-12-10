@@ -72,11 +72,11 @@ const pluriel = (n, mot) => `${formatNombre(n)} ${mot}${n > 1 ? 's' : ''}`
 // Lignes « Composition des ventes » (partagées avec le PDF)
 export function compositionJour(r) {
   return [
-    ['Ventes boutique', `${pluriel(r.boutique.vendu, 'pain')}${r.caisse.wave > 0 ? ' · en espèces' : ''}`, r.boutique.montant - (r.caisse.wave > 0 ? r.caisse.wave : 0)],
-    ...(r.livraisons.nombre || r.livraisons.montant ? [['Livraisons aux clients', `${r.livraisons.nombre} livraison${r.livraisons.nombre > 1 ? 's' : ''} · ${pluriel(r.livraisons.pains, 'pain')}`, r.livraisons.montant]] : []),
-    ...(r.revente.montant ? [['Revente des invendus d’hier', pluriel(r.revente.pains, 'pain'), r.revente.montant]] : []),
+    ['Ventes boutique', `${pluriel(r.boutique.vendu, r.mot || 'pain')}${r.caisse.wave > 0 ? ' · en espèces' : ''}`, r.boutique.montant - (r.caisse.wave > 0 ? r.caisse.wave : 0)],
+    ...(r.livraisons.nombre || r.livraisons.montant ? [['Livraisons aux clients', `${r.livraisons.nombre} livraison${r.livraisons.nombre > 1 ? 's' : ''} · ${pluriel(r.livraisons.pains, r.mot || 'pain')}`, r.livraisons.montant]] : []),
+    ...(r.revente.montant ? [['Revente des invendus d’hier', pluriel(r.revente.pains, r.mot || 'pain'), r.revente.montant]] : []),
     ...(r.sacs?.montant ? [['Sacs de pains invendus', pluriel(r.sacs.sacs, 'sac'), r.sacs.montant]] : []),
-    ...(r.caisse.wave > 0 ? [['Payé par Wave', 'pains vendus payés par Wave', r.caisse.wave]] : []),
+    ...(r.caisse.wave > 0 ? [['Payé par Wave', `${r.mot || 'pain'}s vendus payés par Wave`, r.caisse.wave]] : []),
     ...(r.repas?.total ? [['Repas du personnel', [r.repas.petitDejeuner ? `petit-déj. ${formatNombre(r.repas.petitDejeuner)}` : '', r.repas.dejeuner ? `déjeuner ${formatNombre(r.repas.dejeuner)}` : ''].filter(Boolean).join(' · ') || 'retiré des ventes', -r.repas.total]] : []),
   ]
 }
@@ -97,7 +97,7 @@ export function caisseJour(r, moins = '−') {
     ['Écart de caisse', ecart == null ? '—' : signe(ecart), ecart == null ? null : ecart < 0 ? 'danger' : 'succes'],
     ...(c.laisse != null ? [['Laissé dans la caisse', formatFCFA(c.laisse)], [`Emporté${c.emportePar ? ` par ${c.emportePar}` : ''}`, formatFCFA(c.emporte), 'fort']] : []),
     ['Farine utilisée', `${texteFarineUtilisee(r.farine)}${r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}`],
-    ['Invendus', `${pluriel(r.invendus.restant, 'pain')}${resumeDestinations(r.invendus) ? ` · ${resumeDestinations(r.invendus)}` : ''}`],
+    ['Invendus', `${pluriel(r.invendus.restant, r.mot || 'pain')}${resumeDestinations(r.invendus) ? ` · ${resumeDestinations(r.invendus)}` : ''}`],
     ...(r.invendus.valeurPerdue > 0 ? [['Pertes (jetés + donnés)', formatFCFA(r.invendus.valeurPerdue), 'danger']] : []),
   ]
 }

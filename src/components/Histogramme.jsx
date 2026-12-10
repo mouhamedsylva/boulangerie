@@ -9,7 +9,7 @@ function maxArrondi(v) {
 }
 
 // Histogramme une série : chiffre d'affaires par jour
-export default function Histogramme({ serie, dateMiseEnAvant }) {
+export default function Histogramme({ serie, dateMiseEnAvant, mot = 'pain' }) {
   const [survol, setSurvol] = useState(null)
   const max = maxArrondi(Math.max(...serie.map((p) => p.montant)))
 
@@ -45,7 +45,7 @@ export default function Histogramme({ serie, dateMiseEnAvant }) {
                 <div className="histo-infobulle" style={{ bottom: `calc(${(p.montant / max) * 100}% + 10px)` }}>
                   <span>{formatDateLongue(p.date)}</span>
                   <strong>{formatFCFA(p.montant)}</strong>
-                  <span>{formatNombre(p.vendu)} pains vendus</span>
+                  <span>{formatNombre(p.vendu)} {mot}s vendus</span>
                 </div>
               )}
             </div>

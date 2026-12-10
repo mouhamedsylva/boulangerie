@@ -31,7 +31,7 @@ export default function RapportJourDocument({ r }) {
       <dl className="doc-infos">
         <div><dt>Journée</dt><dd>{r.libelleDate}</dd></div>
         <div><dt>Statut</dt><dd className={r.cloture ? undefined : 'texte-danger'}>{statut}</dd></div>
-        <div><dt>Production</dt><dd>{pluriel(r.production.fabrique, 'pain')}</dd></div>
+        <div><dt>Production</dt><dd>{pluriel(r.production.fabrique, r.mot || 'pain')}</dd></div>
         <div><dt>Établi le</dt><dd>{formatDateFr(aujourdhui())}</dd></div>
       </dl>
 
@@ -108,7 +108,7 @@ export default function RapportJourDocument({ r }) {
           <div className="doc-section doc-section-suite"><span className="doc-etiquette">Livraisons du jour</span><small>Payées en fin de mois, sauf règlement indiqué</small></div>
           <table className="doc-tableau">
             <thead>
-              <tr><th>N°</th><th>Client</th><th>Origine des pains</th><th className="num">Pains</th><th className="num">Montant</th><th>Règlement</th></tr>
+              <tr><th>N°</th><th>Client</th><th>Origine des {r.mot || 'pain'}s</th><th className="num">{r.mot === 'produit' ? 'Produits' : 'Pains'}</th><th className="num">Montant</th><th>Règlement</th></tr>
             </thead>
             <tbody>
               {r.listeLivraisons.map((l) => (

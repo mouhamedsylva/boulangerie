@@ -2,6 +2,7 @@ import { Banknote, PackageX, ShoppingBag } from 'lucide-react'
 import { formatDateFr, formatFCFA, formatNombre } from '../lib/format'
 import { DESTINATIONS, avecInvendu, invendusDuJour, quantiteRenseignee } from '../lib/invendus'
 import { POIDS_SAC, PRIX_SAC, avecSacs, sacsDuJour } from '../lib/sacs'
+import { motArticle } from '../lib/activite'
 
 // Saisie des invendus du jour : ce que deviennent les pains restants (fabriqué − vendu),
 // en pains par produit, et les sacs de pains invendus (50 kg) vendus ce jour-là.
@@ -31,6 +32,9 @@ export default function CarteInvendus({ donnees, setDonnees, date, lignes, verro
   const pertes = rangees.reduce((t, r) => t + r.perte, 0)
   const nbSacs = sac?.sacs || 0
   const prixSac = sac?.prix ?? PRIX_SAC
+  const mot = motArticle(donnees)
+  // Les sacs de pains invendus relèvent de la boulangerie
+  const avecSacsPains = donnees.activite !== 'patisserie'
 
   return (
     <section className="carte carte-invendus">
@@ -39,8 +43,8 @@ export default function CarteInvendus({ donnees, setDonnees, date, lignes, verro
           <h2><PackageX size={17} className="icone-texte" /> Invendus et pertes</h2>
           <p>
             {rangees.length
-              ? `Que deviennent les ${formatNombre(totalRestant)} pains restants ? Notez-les par produit (en pains).`
-              : 'Aucun pain restant ce jour-là.'}
+              ? `Que deviennent les ${formatNombre(totalRestant)} ${mot}s restants ? Notez-les par produit (en nombre).`
+              : `Aucun ${mot} restant ce jour-là.`}
           </p>
         </div>
         {rangees.length > 0 && (
@@ -93,7 +97,7 @@ export default function CarteInvendus({ donnees, setDonnees, date, lignes, verro
         </div>
       )}
 
-      <div className="sacs-invendus">
+      {avecSacsPains && <div className="sacs-invendus">
         <div className="sacs-invendus-tete">
           <h3><ShoppingBag size={16} className="icone-texte" /> Sacs de pains invendus vendus le {formatDateFr(date)}</h3>
           <p className="discret">Sacs de {POIDS_SAC} kg · compté dans le chiffre d’affaires et la caisse de ce jour.</p>
@@ -130,7 +134,7 @@ export default function CarteInvendus({ donnees, setDonnees, date, lignes, verro
             </div>
           </div>
         </div>
-      </div>
+      </div>}
     </section>
   )
 }

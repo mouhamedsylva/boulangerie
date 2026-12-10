@@ -49,14 +49,14 @@ export default function RapportMoisDocument({ r }) {
     ['Ventes du mois', formatNombre(v.total), evo != null ? `${evo > 0 ? '+' : ''}${evo} % vs mois précédent` : 'Chiffre d’affaires total', 'FCFA'],
     ['Dépenses payées', formatNombre(r.depenses.total), `${r.depenses.nombre} achat${r.depenses.nombre > 1 ? 's' : ''}`, 'FCFA'],
     ['Résultat', (r.resultat > 0 ? '+' : r.resultat < 0 ? '−' : '') + formatNombre(Math.abs(r.resultat)), r.resultat >= 0 ? 'Bénéfice' : 'Déficit', 'FCFA', r.resultat < 0 ? 'danger' : 'succes'],
-    ['Pains vendus', formatNombre(r.pains.vendu), `${r.pains.livre ? `+ ${formatNombre(r.pains.livre)} livrés · ` : ''}écoulement ${formatPourcent(r.pains.ecoulement)}`, 'en boutique'],
+    [`${r.mot === 'produit' ? 'Produits' : 'Pains'} vendus`, formatNombre(r.pains.vendu), `${r.pains.livre ? `+ ${formatNombre(r.pains.livre)} livrés · ` : ''}écoulement ${formatPourcent(r.pains.ecoulement)}`, 'en boutique'],
   ]
   const composition = [
-    ['Ventes boutique', `${formatNombre(r.pains.vendu)} pains${v.wave ? ' · en espèces' : ''}`, v.boutique - (v.wave || 0)],
-    ...(v.livraisons || r.pains.livre ? [['Livraisons aux clients', `${formatNombre(r.pains.livre)} pains`, v.livraisons]] : []),
-    ...(v.revente ? [['Revente d’invendus', `${formatNombre(r.pains.revendu)} pains`, v.revente]] : []),
+    ['Ventes boutique', `${formatNombre(r.pains.vendu)} ${r.mot || 'pain'}s${v.wave ? ' · en espèces' : ''}`, v.boutique - (v.wave || 0)],
+    ...(v.livraisons || r.pains.livre ? [['Livraisons aux clients', `${formatNombre(r.pains.livre)} ${r.mot || 'pain'}s`, v.livraisons]] : []),
+    ...(v.revente ? [['Revente d’invendus', `${formatNombre(r.pains.revendu)} ${r.mot || 'pain'}s`, v.revente]] : []),
     ...(v.sacs ? [['Sacs de pains invendus', `${formatNombre(r.pains.sacs)} sac${r.pains.sacs > 1 ? 's' : ''}`, v.sacs]] : []),
-    ...(v.wave ? [['Payé par Wave', 'pains vendus payés par Wave', v.wave]] : []),
+    ...(v.wave ? [['Payé par Wave', `${r.mot || 'pain'}s vendus payés par Wave`, v.wave]] : []),
     ...(v.repas ? [['Repas du personnel', 'retiré des ventes', -v.repas]] : []),
   ]
   const postes = r.depenses.postes.slice(0, 8)
@@ -127,9 +127,9 @@ export default function RapportMoisDocument({ r }) {
             {r.caisse.versements > 0 && <div><dt>Versé par le propriétaire</dt><dd>{formatFCFA(r.caisse.versements)}</dd></div>}
             {r.caisse.fermetures > 0 && <div><dt>Emporté de la caisse</dt><dd>{formatFCFA(r.caisse.emporte)}</dd></div>}
             {r.livraisons.aEncaisser > 0 && <div><dt>Livraisons à encaisser</dt><dd className="texte-danger">{formatFCFA(r.livraisons.aEncaisser)}</dd></div>}
-            <div><dt>Pains mis en vente</dt><dd>{formatNombre(r.pains.fabrique)}</dd></div>
+            <div><dt>{r.mot === 'produit' ? 'Produits' : 'Pains'} mis en vente</dt><dd>{formatNombre(r.pains.fabrique)}</dd></div>
             <div><dt>Farine utilisée</dt><dd>{texteFarineUtilisee(r.farine)}{r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}</dd></div>
-            <div><dt>Invendus</dt><dd>{formatNombre(r.invendus.restant)} pains{r.invendus.valeurPerdue > 0 ? ` · pertes ${formatFCFA(r.invendus.valeurPerdue)}` : ''}</dd></div>
+            <div><dt>Invendus</dt><dd>{formatNombre(r.invendus.restant)} {r.mot || 'pain'}s{r.invendus.valeurPerdue > 0 ? ` · pertes ${formatFCFA(r.invendus.valeurPerdue)}` : ''}</dd></div>
           </dl>
         </div>
       </div>

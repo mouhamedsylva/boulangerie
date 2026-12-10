@@ -5,6 +5,7 @@ import { aujourdhui, formatDateFr, formatNombre, formatPourcent, libellePeriode 
 import { formatKg } from './farine'
 import { ACCENT, BORD, DANGER, ENCRE, FOND, GRIS, M, TEXTE, enTeteDocument, etiquette, piedDePage } from './pdf'
 import { JOURS_SEMAINE, regrouperParts } from './statistiques'
+import { Mots } from './activite'
 
 const VERT = [21, 128, 61]
 const ACCENT_FONCE = [148, 80, 26]
@@ -231,6 +232,9 @@ function camembert(doc, x, y, taille, toutes, { anneau = false, format = fcfa, c
 export const nomFichierStatistiques = (s) => `statistiques${s.activite === 'tout' ? '' : `_${s.activite}`}_${s.debut}_${s.fin}.pdf`
 
 export function construirePDFStatistiques(s, parametres) {
+  // « pain » en Boulangerie, « produit » en Pâtisserie
+  const mot = s.mot || 'pain'
+  const Mot = Mots(mot)
   const doc = new jsPDF({ format: 'a4', unit: 'mm' })
   const L = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
@@ -270,8 +274,8 @@ export function construirePDFStatistiques(s, parametres) {
     s.depenses.visible
       ? ['Résultat', (s.depenses.resultat > 0 ? '+' : s.depenses.resultat < 0 ? '-' : '') + formatNombre(Math.abs(s.depenses.resultat)), 'FCFA', `Dépenses ${fcfa(s.depenses.total)}`, s.depenses.resultat < 0 ? DANGER : VERT]
       : ['Résultat', '-', '', 'Dépenses communes : voir Tout'],
-    ['Pains vendus', formatNombre(s.ventes.vendu), `/ ${formatNombre(s.production.fabrique)}`, `Écoulement ${s.ventes.ecoulement == null ? '-' : pct(s.ventes.ecoulement)}`],
-    ['Pertes', formatNombre(s.invendus.valeurPerdue), 'FCFA', `${pct(s.invendus.tauxPerte)} des pains fabriqués`, DANGER],
+    [`${Mot} vendus`, formatNombre(s.ventes.vendu), `/ ${formatNombre(s.production.fabrique)}`, `Écoulement ${s.ventes.ecoulement == null ? '-' : pct(s.ventes.ecoulement)}`],
+    ['Pertes', formatNombre(s.invendus.valeurPerdue), 'FCFA', `${pct(s.invendus.tauxPerte)} des ${mot}s fabriqués`, DANGER],
   ]
   const lk = (W - 12) / 4
   kpis.forEach(([lib, val, unite, sous, couleur], i) => {
@@ -406,15 +410,15 @@ export function construirePDFStatistiques(s, parametres) {
   }
 
   // ---------- 3. Production et farine ----------
-  section(3, 'Production et farine', `${formatNombre(s.production.fabrique)} pains fabriqués · ${formatNombre(s.production.moyenne)} par jour`, 60)
-  sousTitre('Pains fabriqués par jour', 46)
+  section(3, 'Production et farine', `${formatNombre(s.production.fabrique)} ${mot}s fabriqués · ${formatNombre(s.production.moyenne)} par jour`, 60)
+  sousTitre(`${Mot} fabriqués par jour`, 46)
   graphique(44, (y) => barresCourbe(doc, M, y, W, 44, parJour('fabrique'), { moyenne: s.production.moyenne, format: formatNombre }))
   tableau({
     head: [['Farine', 'Valeur']],
     body: [
       ['Farine utilisée', `${formatKg(s.production.farineKg)} kg`],
       ['Moyenne par jour', s.production.kgParJour ? `${formatKg(Math.round(s.production.kgParJour * 10) / 10)} kg` : '-'],
-      ['Rendement', s.production.rendement ? `${formatKg(Math.round(s.production.rendement * 10) / 10)} pains / kg` : '-'],
+      ['Rendement', s.production.rendement ? `${formatKg(Math.round(s.production.rendement * 10) / 10)} ${mot}s / kg` : '-'],
       ['Farine restante', s.production.restant != null ? `${formatKg(s.production.restant)} kg (au ${formatDateFr(s.production.dateRestant)})` : '-'],
       ['Il reste environ', s.production.joursRestants == null ? '-' : s.production.joursRestants < 1 ? 'Moins d’un jour' : `${s.production.joursRestants} jours`],
     ],
@@ -422,8 +426,8 @@ export function construirePDFStatistiques(s, parametres) {
   })
 
   // ---------- 4. Invendus et pertes ----------
-  section(4, 'Invendus et pertes', `${formatNombre(s.invendus.restant)} pains restants · ${fcfa(s.invendus.valeurPerdue)} perdus`, 50)
-  graphique(40, (y) => camembert(doc, M, y, 38, [...s.invendus.destinations.map((d, i) => ({ libelle: d.libelle, valeur: d.valeur, couleur: PARTS[i] })), { libelle: 'Sans destination', valeur: s.invendus.nonRenseigne, autres: true }], { anneau: true, format: (v) => `${formatNombre(v)} pains`, centre: { valeur: formatNombre(s.invendus.restant), libelle: 'restants' }, largeurLegende: 80 }))
+  section(4, 'Invendus et pertes', `${formatNombre(s.invendus.restant)} ${mot}s restants · ${fcfa(s.invendus.valeurPerdue)} perdus`, 50)
+  graphique(40, (y) => camembert(doc, M, y, 38, [...s.invendus.destinations.map((d, i) => ({ libelle: d.libelle, valeur: d.valeur, couleur: PARTS[i] })), { libelle: 'Sans destination', valeur: s.invendus.nonRenseigne, autres: true }], { anneau: true, format: (v) => `${formatNombre(v)} ${mot}s`, centre: { valeur: formatNombre(s.invendus.restant), libelle: 'restants' }, largeurLegende: 80 }))
   if (s.invendus.parProduit.length) {
     tableau({
       head: [['Produit', 'Jetés', 'Donnés', 'Mis en sac', 'Transformés', 'Valeur perdue']],
@@ -434,9 +438,9 @@ export function construirePDFStatistiques(s, parametres) {
 
   // ---------- 5. Livraisons et clients ----------
   if (s.livraisons.nombre) {
-    section(5, 'Livraisons et clients', `${s.livraisons.nombre} livraisons · ${formatNombre(s.livraisons.pains)} pains · ${fcfa(s.livraisons.montant)}`, 50)
+    section(5, 'Livraisons et clients', `${s.livraisons.nombre} livraisons · ${formatNombre(s.livraisons.pains)} ${mot}s · ${fcfa(s.livraisons.montant)}`, 50)
     tableau({
-      head: [['Client', 'Livraisons', 'Pains', 'Montant', 'À encaisser']],
+      head: [['Client', 'Livraisons', Mot, 'Montant', 'À encaisser']],
       body: s.livraisons.clients.map((x) => [x.client, String(x.livraisons), formatNombre(x.pains), fcfa(x.montant), x.aEncaisser ? fcfa(x.aEncaisser) : '-']),
       foot: [['Total', String(s.livraisons.nombre), formatNombre(s.livraisons.pains), fcfa(s.livraisons.montant), fcfa(s.livraisons.aEncaisser)]],
       columnStyles: { 0: { textColor: ENCRE, fontStyle: 'bold' } },
@@ -444,7 +448,7 @@ export function construirePDFStatistiques(s, parametres) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.4)
     doc.setTextColor(...GRIS)
-    doc.text(`Encaissé : ${fcfa(s.livraisons.encaisse)}  ·  pains pris en boutique : ${formatNombre(s.livraisons.painsBoutique)}  ·  produits à part : ${formatNombre(s.livraisons.painsAPart)}`, M, yc + 5)
+    doc.text(`Encaissé : ${fcfa(s.livraisons.encaisse)}  ·  ${mot}s pris en boutique : ${formatNombre(s.livraisons.painsBoutique)}  ·  produits à part : ${formatNombre(s.livraisons.painsAPart)}`, M, yc + 5)
     yc += 6
   }
 

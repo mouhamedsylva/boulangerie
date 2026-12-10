@@ -3,6 +3,7 @@ import { bornesPeriode, formatMois, formatNombre, formatPourcent, parseISODate }
 import { depensesPayees, depensesPeriode } from './depenses'
 import { estPayee } from './livraisons'
 import { detailRestant, formatKg, libelleSacs } from './farine'
+import { Mots } from './activite'
 
 // Éléments communs au PDF et à son aperçu à l'écran
 
@@ -96,11 +97,12 @@ const heureCourte = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '
 
 // Indicateurs du haut du document : [libellé, valeur, sous-texte, alerte, ton, unité]
 // caisse : résultat de totalEnCaisse (lib/caisse.js), facultatif
-export function indicateurs(total, caisse, unJour, farine, fin) {
+export function indicateurs(total, caisse, unJour, farine, fin, mot = 'pain') {
+  const Mot = Mots(mot)
   const liste = [
-    ['Pains en boutique', formatNombre(total.fabrique), 'Mis en vente'],
-    ['Pains vendus', formatNombre(total.vendu), total.livre > 0 ? `+ ${formatNombre(total.livre)} livrés` : `Sur ${formatNombre(total.fabrique)} en boutique`],
-    ['Stock restant', formatNombre(total.restant), 'Pains invendus', total.restant < 0],
+    [`${Mot} en boutique`, formatNombre(total.fabrique), 'Mis en vente'],
+    [`${Mot} vendus`, formatNombre(total.vendu), total.livre > 0 ? `+ ${formatNombre(total.livre)} livrés` : `Sur ${formatNombre(total.fabrique)} en boutique`],
+    ['Stock restant', formatNombre(total.restant), `${Mot} invendus`, total.restant < 0],
     ['Écoulement', formatPourcent(Math.min(1, taux(total.vendu + (total.livreBoutique || 0), total.fabrique))), 'Vendus + livrés (boutique)'],
   ]
   if (farine) {

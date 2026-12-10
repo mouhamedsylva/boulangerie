@@ -27,7 +27,7 @@ export function construirePDFRapportJour(r) {
   const infos = [
     ['Journée', r.libelleDate],
     ['Statut', r.cloture ? `Clôturée à ${heureTicket(r.cloture.le)}` : 'Non clôturée', r.cloture ? null : DANGER],
-    ['Production', pluriel(r.production.fabrique, 'pain')],
+    ['Production', pluriel(r.production.fabrique, r.mot || 'pain')],
     ['Établi le', formatDateFr(aujourdhui())],
   ]
   doc.setFillColor(...FOND)
@@ -195,7 +195,7 @@ export function construirePDFRapportJour(r) {
     autoTable(doc, {
       ...stylesTableau,
       startY,
-      head: [['N°', 'Client', 'Origine des pains', 'Pains', 'Montant', 'Règlement']],
+      head: [['N°', 'Client', `Origine des ${r.mot || 'pain'}s`, r.mot === 'produit' ? 'Produits' : 'Pains', 'Montant', 'Règlement']],
       body: r.listeLivraisons.map((l) => [l.numero || '-', l.client, l.boutique ? 'Stock de la boutique' : 'Produits à part', formatNombre(l.pains), formatNombre(l.montant), l.paye ? 'Payée' : 'À encaisser']),
       columnStyles: { 0: { cellWidth: 34, fontSize: 7.6, textColor: GRIS }, 1: { textColor: ENCRE, fontStyle: 'bold' }, 3: { halign: 'right', cellWidth: 16 }, 4: { halign: 'right', cellWidth: 24, textColor: ENCRE, fontStyle: 'bold' }, 5: { cellWidth: 26 } },
       didParseCell: (data) => {

@@ -4,7 +4,7 @@ import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, f
 import { ORIGINES_LIVRAISON, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
 import { avecFarine, farineDuJour, formatKg, kgActivite, libelleSacs } from '../lib/farine'
-import { avecPatisserie } from '../lib/activite'
+import { avecPatisserie, motArticle } from '../lib/activite'
 import { calculateurStock, depuisKg, matiereFarine, stockFarineA } from '../lib/stock'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
@@ -380,7 +380,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
             <h2>{formatDateLongue(date)}</h2>
             <p>
               {produits.length} produit{produits.length > 1 ? 's' : ''} en vente
-              {avecLivraisons && <> · <Truck size={13} className="icone-texte" /> {formatNombre(total.livre)} pains livrés aux clients (colonne « Livré »)</>}
+              {avecLivraisons && <> · <Truck size={13} className="icone-texte" /> {formatNombre(total.livre)} {motArticle(donnees)}s livrés aux clients (colonne « Livré »)</>}
             </p>
           </div>
           {peutReprendre && (
@@ -394,7 +394,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
           <Vide
             icone={PackageOpen}
             titre="Aucun produit actif"
-            texte="Ajoutez vos pains dans le catalogue pour commencer la saisie."
+            texte={`Ajoutez vos ${motArticle(donnees)}s dans le catalogue pour commencer la saisie.`}
             action={<button className="btn btn-principal" onClick={() => allerA('produits')}>Gérer les produits</button>}
           />
         ) : (
@@ -492,7 +492,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
           <div className="carte-entete">
             <div>
               <h2><Truck size={18} className="icone-texte" /> Livraisons du jour</h2>
-              <p>Choisissez pour chaque livraison d’où viennent les pains : du stock de la boutique (retirés du restant) ou produits à part.</p>
+              <p>Choisissez pour chaque livraison d’où viennent les {motArticle(donnees)}s : du stock de la boutique (retirés du restant) ou produits à part.</p>
             </div>
           </div>
           <ul className="liste-origines">
@@ -510,7 +510,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                   </div>
                   <div className="origine-choix">
                     {choix === null && <Badge ton="avertissement">À choisir</Badge>}
-                    <div className="segment" role="tablist" aria-label={`Origine des pains — ${l.client}`}>
+                    <div className="segment" role="tablist" aria-label={`Origine des ${motArticle(donnees)}s — ${l.client}`}>
                       {ORIGINES_LIVRAISON.map((o) => (
                         <button type="button" role="tab" key={String(o.id)} title={o.aide} aria-selected={choix === o.id}
                           disabled={verrouille} onClick={() => choisirOrigine(l.id, o.id)}>{o.libelle}</button>
@@ -521,7 +521,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
               )
             })}
           </ul>
-          {verrouille && <p className="aide"><Lock size={13} className="icone-texte" /> Journée clôturée : rouvrez-la pour changer l’origine des pains.</p>}
+          {verrouille && <p className="aide"><Lock size={13} className="icone-texte" /> Journée clôturée : rouvrez-la pour changer l’origine des {motArticle(donnees)}s.</p>}
           {livraisonsVisibles.some((l) => !depuisBoutique(l) && l.depuisBoutique !== false) && (
             <p className="aide">Tant qu’aucun choix n’est fait, la livraison compte comme « Produits à part ».</p>
           )}

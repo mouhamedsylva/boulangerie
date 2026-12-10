@@ -1383,3 +1383,19 @@ a.btn { text-decoration: none; }
 .ligne-farine-stock .libelle-stock strong { color: var(--encre); }
 .ligne-farine-stock .libelle-stock .discret { font-size: .8rem; }
 .ligne-farine-stock .valeur-stock { text-align: right; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+
+/* ---------- Inventaire, vue « Tout » : produits de pâtisserie à leurs couleurs ---------- */
+/* Couleurs fixes de la Pâtisserie (indépendantes du thème actif) */
+.tableau-inventaire tbody tr.ligne-patisserie td,
+.doc-tableau tbody tr.ligne-patisserie td { background: #fbedf2; }
+.tableau-inventaire tbody tr.ligne-patisserie td.nom,
+.doc-tableau tbody tr.ligne-patisserie td.fort:nth-child(2) { color: #852b4c; }
+.tableau-inventaire tbody tr.ligne-patisserie td:first-child,
+.doc-tableau tbody tr.ligne-patisserie td:first-child { box-shadow: inset 3px 0 0 #a3375f; }
+.pastille-patisserie, .pastille-boulangerie {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: .45rem; vertical-align: middle; background: #a3375f;
+}
+.pastille-boulangerie { background: #b46220; }
+.legende-activites { display: flex; gap: 1rem; font-size: .8rem; color: var(--discret); margin: .35rem 0 .5rem; padding: 0 1.25rem; }
+.doc .legende-activites { padding: 0; }

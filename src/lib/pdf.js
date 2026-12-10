@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { formatNombre, formatFCFA, formatDateFr, formatPourcent, libellePeriode, aujourdhui } from './format'
 import { estPayee, montantLivraison, resumeLignes } from './livraisons'
-import { libelleActivite, titreActivite } from './activite'
+import { Mots, libelleActivite, titreActivite } from './activite'
 import { heureTicket as heureCourte } from './caisse'
 import { libelleRestant, texteFarineUtilisee } from './farine'
 import { RAPPEL_CALCUL, calculsLivraisons, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from './document'
@@ -18,6 +18,8 @@ export const DANGER = [180, 35, 24]
 export const BLEU = [37, 99, 235]
 export const BLEU_ENCRE = [30, 58, 138]
 export const BLEU_FOND = [239, 246, 255]
+const PAT_FOND = [251, 237, 242] // Pâtisserie
+const PAT_ENCRE = [133, 43, 76]
 
 export const M = 16 // marge
 
@@ -105,7 +107,8 @@ export function piedDePage(doc, nomBoulangerie, libelle) {
   }
 }
 
-function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements = [], depenses = [], depensesMois, livraisons = [], caisse, retraits, farine, invendus, activite, parActivite }) {
+function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventaire, abonnements = [], depenses = [], depensesMois, livraisons = [], caisse, retraits, farine, invendus, activite, parActivite, mot = 'pain', patisserie = null }) {
+  const Mot = Mots(mot)
   const doc = new jsPDF({ format: 'a4', unit: 'mm' })
   const L = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
@@ -140,7 +143,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
   })
 
   // ---------- Indicateurs ----------
-  const kpis = indicateurs(total, caisse, debut === fin, farine, fin)
+  const kpis = indicateurs(total, caisse, debut === fin, farine, fin, mot)
   // Plus de 6 cartes : deux rangées (production, puis farine et caisse)
   const rangees = kpis.length > 6 ? [kpis.slice(0, 4), kpis.slice(4)] : [kpis]
   const decalage = (rangees.length - 1) * 26
@@ -185,6 +188,17 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7.2)
   doc.text('Quantités en unités · montants en FCFA', L - M, 92 + decalage, { align: 'right' })
+  if (patisserie) {
+    // Légende : lignes roses = Pâtisserie
+    const xl = M + 42
+    doc.setFillColor(...PAT_FOND)
+    doc.setDrawColor(...PAT_ENCRE)
+    doc.setLineWidth(0.2)
+    doc.rect(xl, 92 + decalage - 2.6, 5, 3, 'FD')
+    doc.setTextColor(...PAT_ENCRE)
+    doc.text('Pâtisserie', xl + 6.5, 92 + decalage)
+    doc.setTextColor(...GRIS)
+  }
 
   // Colonne « Livré » seulement s'il y a eu des livraisons sur la période
   const avecLivre = total.livre > 0
@@ -235,6 +249,11 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     didParseCell: (data) => {
       if (data.column.index >= 2) data.cell.styles.halign = 'right'
       if (data.section === 'head' && data.column.index === 0) data.cell.styles.textColor = [200, 195, 190]
+      // Vue « Tout » : produits de pâtisserie aux couleurs de la Pâtisserie
+      if (data.section === 'body' && patisserie?.has(lignes[data.row.index]?.id)) {
+        data.cell.styles.fillColor = PAT_FOND
+        if (data.column.index === 1) data.cell.styles.textColor = PAT_ENCRE
+      }
       // Stock négatif (vente supérieure au stock) en rouge
       if (data.section === 'body' && data.column.index === iRestant && lignes[data.row.index]?.restant < 0) {
         data.cell.styles.textColor = DANGER
@@ -320,7 +339,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     tableauAnnexe(
       'Livraisons de la période',
       'Bons de livraison effectués, en FCFA',
-      ['Bon', ...(avecDate ? ['Date'] : []), 'Client', 'Pains livrés', 'Paiement', 'Montant'],
+      ['Bon', ...(avecDate ? ['Date'] : []), 'Client', `${Mot} livrés`, 'Paiement', 'Montant'],
       sup.livraisons.map(ligne),
       [`Total (${sup.livraisons.length} livraison${sup.livraisons.length > 1 ? 's' : ''})`, ...(avecDate ? [''] : []), '', '', '', formatNombre(sup.totalLivraisons)],
       [iMt],
@@ -332,7 +351,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     const t = invendus.total
     tableauAnnexe(
       'Invendus et pertes',
-      'Pains invendus par produit · pertes = jetés + donnés, en FCFA',
+      `${Mot} invendus par produit · pertes = jetés + donnés, en FCFA`,
       ['Produit', 'Jetés', 'Donnés', 'Mis en sac', 'Transformés', 'Total', 'Pertes'],
       invendus.lignes.map((l) => [l.nom, formatNombre(l.jete), formatNombre(l.donne), formatNombre(l.revendu), formatNombre(l.transforme), formatNombre(l.total), formatNombre(l.pertes)]),
       ['Total', formatNombre(t.jete), formatNombre(t.donne), formatNombre(t.revendu), formatNombre(t.transforme), formatNombre(t.total), formatNombre(t.pertes)],
@@ -409,8 +428,8 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
   const resultat = total.montant - sup.totalDepenses
   const recap = [
     ...(parActivite || []).map((a) => [`Ventes ${a.libelle}`, formatFCFA(a.montant)]),
-    ['Pains vendus', formatNombre(total.vendu)],
-    ...(avecLivre ? [['Pains livrés', formatNombre(total.livre)]] : []),
+    [`${Mot} vendus`, formatNombre(total.vendu)],
+    ...(avecLivre ? [[`${Mot} livrés`, formatNombre(total.livre)]] : []),
     ['Prix moyen', formatFCFA(taux(total.montantBrut, total.sortis))],
     ...(total.repas > 0 ? [['Repas du personnel', `- ${formatFCFA(total.repas)}`, DANGER]] : []),
     ...(total.wave > 0 ? [['Dont payé par Wave', formatFCFA(total.wave)]] : []),

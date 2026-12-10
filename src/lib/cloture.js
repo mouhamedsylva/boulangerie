@@ -10,7 +10,7 @@ import { formatDateFr } from './format'
 import { repasDuJour } from './repas'
 import { waveDuJour } from './wave'
 import { versementDuJour, versementsPeriode } from './versements'
-import { ACTIVITES, activiteComptage, activiteDepense, activiteProduit, avecPatisserie, vueActivite } from './activite'
+import { ACTIVITES, activiteComptage, activiteDepense, activiteProduit, avecPatisserie, motArticle, vueActivite } from './activite'
 import { fondVeille, retraitDuJour } from './fondCaisse'
 import { livraisonsManquantes } from './habitudes'
 import { avecJournal, chiffresRecap, differences, entreeJournal, reouvertureEnCours } from './journal'
@@ -127,6 +127,8 @@ export function recapJournee(donnees, date) {
 
   return {
     date,
+    // « pain », ou « produit » quand la journée compte aussi la pâtisserie
+    mot: motArticle(donnees, 'tout'),
     production: { fabrique: t.fabrique },
     boutique: { vendu: t.vendu, montant: boutique },
     livraisons: {

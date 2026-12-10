@@ -51,7 +51,7 @@ export function construirePDFRapportMois(r) {
     ['Ventes du mois', formatNombre(v.total), 'FCFA', evo != null ? `${evo > 0 ? '+' : ''}${evo} % vs mois précédent` : 'Chiffre d’affaires total'],
     ['Dépenses payées', formatNombre(r.depenses.total), 'FCFA', `${r.depenses.nombre} achat${r.depenses.nombre > 1 ? 's' : ''}`],
     ['Résultat', (r.resultat > 0 ? '+' : r.resultat < 0 ? '-' : '') + formatNombre(Math.abs(r.resultat)), 'FCFA', r.resultat >= 0 ? 'Bénéfice' : 'Déficit', r.resultat < 0 ? DANGER : VERT],
-    ['Pains vendus', formatNombre(r.pains.vendu), 'en boutique', `${r.pains.livre ? `+ ${formatNombre(r.pains.livre)} livrés · ` : ''}écoulement ${pct(r.pains.ecoulement)}`],
+    [`${r.mot === 'produit' ? 'Produits' : 'Pains'} vendus`, formatNombre(r.pains.vendu), 'en boutique', `${r.pains.livre ? `+ ${formatNombre(r.pains.livre)} livrés · ` : ''}écoulement ${pct(r.pains.ecoulement)}`],
   ]
   const lk = (W - 3 * 4) / 4
   kpis.forEach(([lib, val, unite, sous, couleur], i) => {
@@ -131,11 +131,11 @@ export function construirePDFRapportMois(r) {
   etiquette(doc, 'Composition des ventes', M, y)
   etiquette(doc, 'Caisse et production', xD, y)
   const composition = [
-    ['Ventes boutique', `${formatNombre(r.pains.vendu)} pains${v.wave ? ' · en espèces' : ''}`, v.boutique - (v.wave || 0)],
-    ...(v.livraisons || r.pains.livre ? [['Livraisons aux clients', `${formatNombre(r.pains.livre)} pains`, v.livraisons]] : []),
-    ...(v.revente ? [['Revente d’invendus', `${formatNombre(r.pains.revendu)} pains`, v.revente]] : []),
+    ['Ventes boutique', `${formatNombre(r.pains.vendu)} ${r.mot || 'pain'}s${v.wave ? ' · en espèces' : ''}`, v.boutique - (v.wave || 0)],
+    ...(v.livraisons || r.pains.livre ? [['Livraisons aux clients', `${formatNombre(r.pains.livre)} ${r.mot || 'pain'}s`, v.livraisons]] : []),
+    ...(v.revente ? [['Revente d’invendus', `${formatNombre(r.pains.revendu)} ${r.mot || 'pain'}s`, v.revente]] : []),
     ...(v.sacs ? [['Sacs de pains invendus', `${formatNombre(r.pains.sacs)} sac${r.pains.sacs > 1 ? 's' : ''}`, v.sacs]] : []),
-    ...(v.wave ? [['Payé par Wave', 'pains vendus payés par Wave', v.wave]] : []),
+    ...(v.wave ? [['Payé par Wave', `${r.mot || 'pain'}s vendus payés par Wave`, v.wave]] : []),
     ...(v.repas ? [['Repas du personnel', 'retiré des ventes', -v.repas]] : []),
   ]
   autoTable(doc, {
@@ -186,9 +186,9 @@ export function construirePDFRapportMois(r) {
     ...(r.caisse.versements > 0 ? [['Versé par le propriétaire', formatFCFA(r.caisse.versements)]] : []),
     ...(r.caisse.fermetures > 0 ? [['Emporté de la caisse', formatFCFA(r.caisse.emporte)]] : []),
     ...(r.livraisons.aEncaisser > 0 ? [['Livraisons à encaisser', formatFCFA(r.livraisons.aEncaisser), 'danger']] : []),
-    ['Pains mis en vente', formatNombre(r.pains.fabrique)],
+    [`${r.mot === 'produit' ? 'Produits' : 'Pains'} mis en vente`, formatNombre(r.pains.fabrique)],
     ['Farine utilisée', `${texteFarineUtilisee(r.farine)}${r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}`],
-    ['Invendus', `${formatNombre(r.invendus.restant)} pains${r.invendus.valeurPerdue > 0 ? ` · pertes ${formatFCFA(r.invendus.valeurPerdue)}` : ''}`],
+    ['Invendus', `${formatNombre(r.invendus.restant)} ${r.mot || 'pain'}s${r.invendus.valeurPerdue > 0 ? ` · pertes ${formatFCFA(r.invendus.valeurPerdue)}` : ''}`],
   ]
   let yD = y + 3
   caisse.forEach(([lib, val, style]) => {

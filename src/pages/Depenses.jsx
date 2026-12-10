@@ -1,4 +1,4 @@
-import { AFFECTATIONS_DEPENSE, activiteDepense, libelleAffectation } from '../lib/activite'
+import { AFFECTATIONS_DEPENSE, activiteDepense, libelleAffectation, motArticle } from '../lib/activite'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, ChevronLeft, Lock, CircleCheck, CircleDashed, CircleDot, Download, TriangleAlert, ChevronRight, Pencil, Plus, Receipt, Scale, ShoppingCart, Trash2, Wallet,
@@ -231,7 +231,7 @@ export default function Depenses({ donnees, setDonnees }) {
         <Kpi accent libelle="Dépenses du mois" valeur={formatNombre(total)} unite="FCFA" icone={Wallet}
           detail={<Evolution actuel={total} precedent={totalPrecedent} premierMois={mois <= PREMIER_MOIS} />} />
         <Kpi libelle="Ventes du mois" valeur={formatNombre(ventes)} unite="FCFA" icone={Banknote}
-          detail={<span className="discret">Chiffre d’affaires des pains</span>} />
+          detail={<span className="discret">Chiffre d’affaires des {motArticle(donnees)}s</span>} />
         <Kpi libelle="Résultat" valeur={`${resultat > 0 ? '+' : ''}${formatNombre(resultat)}`} unite="FCFA" icone={Scale}
           detail={
             <Badge ton={resultat >= 0 ? 'succes' : 'danger'}>{resultat >= 0 ? 'Bénéfice' : 'Déficit'}</Badge>

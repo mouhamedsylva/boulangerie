@@ -9,7 +9,7 @@ import { depuisBoutique, estPayee, livraisonsPeriode, livresParProduit } from '.
 import { retraitsPeriode } from './fondCaisse'
 import { versementsPeriode } from './versements'
 import { wavePeriode } from './wave'
-import { ACTIVITES, avecPatisserie, vueActivite } from './activite'
+import { ACTIVITES, Mots, avecPatisserie, motArticle, vueActivite } from './activite'
 import { chiffresActivite, recapJournee } from './cloture'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornesPeriode, ecartJours, ajouterMois, formatDateFr, formatNombre, libellePeriode, parseISODate } from './format'
 
@@ -87,6 +87,7 @@ export function regrouperParts(parts, n = 6) {
 export function calculerStatistiques(donnees, debut, fin) {
   const complet = donnees.complet || donnees
   const activite = donnees.activite || 'tout'
+  const mot = motArticle(donnees)
   const jours = joursEntre(debut, fin)
   const { lignes, total: t } = calculerInventaire(donnees, debut, fin)
   const ids = new Set(donnees.produits.map((p) => p.id))
@@ -185,7 +186,7 @@ export function calculerStatistiques(donnees, debut, fin) {
   const conseils = []
   for (const p of produits) {
     if (p.joursProduits >= 2 && p.ruptures / p.joursProduits >= 0.5) conseils.push({ ton: 'succes', produit: p.nom, texte: `tout est vendu ${p.ruptures} jour${p.ruptures > 1 ? 's' : ''} sur ${p.joursProduits} : vous pouvez en fabriquer un peu plus` })
-    else if (p.joursProduits >= 2 && p.surplus / p.joursProduits >= 0.5) conseils.push({ ton: 'avert', produit: p.nom, texte: `il reste au moins 30 % des pains ${p.surplus} jour${p.surplus > 1 ? 's' : ''} sur ${p.joursProduits} : fabriquez-en un peu moins` })
+    else if (p.joursProduits >= 2 && p.surplus / p.joursProduits >= 0.5) conseils.push({ ton: 'avert', produit: p.nom, texte: `il reste au moins 30 % des ${mot}s ${p.surplus} jour${p.surplus > 1 ? 's' : ''} sur ${p.joursProduits} : fabriquez-en un peu moins` })
   }
 
   // ---------- 3. Production et farine ----------
@@ -308,6 +309,7 @@ export function calculerStatistiques(donnees, debut, fin) {
     debut,
     fin,
     activite,
+    mot,
     jours,
     nbActifs,
     parJour,
@@ -358,17 +360,17 @@ export function texteStatistiques(s, nomBoulangerie) {
   for (const p of s.produits.slice(0, 6)) L.push(`• ${p.nom} : ${fcfa(p.montant)} · ${formatNombre(p.vendu)} vendus · écoulement ${p.ecoulement == null ? '-' : pourcent(p.ecoulement)}`)
   for (const c of s.conseils) L.push(`💡 ${c.produit} : ${c.texte}`)
   L.push('', '*3. Production et farine*')
-  L.push(`• Pains fabriqués : ${formatNombre(s.production.fabrique)} (${formatNombre(s.production.moyenne)} / jour)`)
-  if (s.production.farineKg) L.push(`• Farine utilisée : ${formatKg(s.production.farineKg)} kg${s.production.rendement ? ` · ${formatKg(Math.round(s.production.rendement * 10) / 10)} pains / kg` : ''}`)
+  L.push(`• ${Mots(s.mot || 'pain')} fabriqués : ${formatNombre(s.production.fabrique)} (${formatNombre(s.production.moyenne)} / jour)`)
+  if (s.production.farineKg) L.push(`• Farine utilisée : ${formatKg(s.production.farineKg)} kg${s.production.rendement ? ` · ${formatKg(Math.round(s.production.rendement * 10) / 10)} ${s.mot || 'pain'}s / kg` : ''}`)
   if (s.production.restant != null) L.push(`• Farine restante : ${formatKg(s.production.restant)} kg${s.production.joursRestants != null ? ` (${s.production.joursRestants < 1 ? 'moins d’un jour' : `environ ${s.production.joursRestants} jours`})` : ''}`)
   L.push('', '*4. Invendus et pertes*')
-  L.push(`• Pains restants : ${formatNombre(s.invendus.restant)} · ${s.invendus.destinations.filter((d) => d.valeur).map((d) => `${d.libelle.toLowerCase()} ${d.valeur}`).join(' · ') || 'destination non notée'}`)
+  L.push(`• ${Mots(s.mot || 'pain')} restants : ${formatNombre(s.invendus.restant)} · ${s.invendus.destinations.filter((d) => d.valeur).map((d) => `${d.libelle.toLowerCase()} ${d.valeur}`).join(' · ') || 'destination non notée'}`)
   L.push(`• Valeur perdue : ${fcfa(s.invendus.valeurPerdue)}${evolution(s.comparaison?.pertes)}`)
   if (s.livraisons.nombre) {
     L.push('', '*5. Livraisons et clients*')
-    L.push(`• ${s.livraisons.nombre} livraisons · ${formatNombre(s.livraisons.pains)} pains · ${fcfa(s.livraisons.montant)}`)
+    L.push(`• ${s.livraisons.nombre} livraisons · ${formatNombre(s.livraisons.pains)} ${s.mot || 'pain'}s · ${fcfa(s.livraisons.montant)}`)
     L.push(`• Encaissé : ${fcfa(s.livraisons.encaisse)} · à encaisser : ${fcfa(s.livraisons.aEncaisser)}`)
-    for (const c of s.livraisons.clients.slice(0, 3)) L.push(`• ${c.client} : ${formatNombre(c.pains)} pains · ${fcfa(c.montant)}`)
+    for (const c of s.livraisons.clients.slice(0, 3)) L.push(`• ${c.client} : ${formatNombre(c.pains)} ${s.mot || 'pain'}s · ${fcfa(c.montant)}`)
   }
   L.push('', '*6. Caisse*')
   L.push(`• Différence cumulée : ${signeF(s.caisse.ecartTotal)} sur ${s.caisse.joursComptes} jour${s.caisse.joursComptes > 1 ? 's' : ''} compté${s.caisse.joursComptes > 1 ? 's' : ''}`)

@@ -77,3 +77,15 @@ export const titreActivite = (activite) => (activite === 'patisserie' ? 'Pâtiss
 
 // L'application compte-t-elle des produits de pâtisserie ?
 export const avecPatisserie = (donnees) => donnees.produits.some((p) => activiteProduit(p) === 'patisserie')
+
+// Mot pour les articles comptés : « pain » en Boulangerie, « produit » en Pâtisserie,
+// et dans la vue « Tout » « produit » seulement s'il existe des produits de pâtisserie.
+// donnees = vue (vueActivite) ou données complètes ; activite force une activité.
+export function motArticle(donnees, activite = donnees?.activite || 'tout') {
+  if (activite === 'boulangerie') return 'pain'
+  if (activite === 'patisserie') return 'produit'
+  const tout = donnees?.complet || donnees
+  return tout?.produits && avecPatisserie(tout) ? 'produit' : 'pain'
+}
+// « Pains » / « Produits »
+export const Mots = (mot) => mot.charAt(0).toUpperCase() + mot.slice(1) + 's'

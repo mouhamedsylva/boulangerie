@@ -6,6 +6,7 @@ import { resumeDestinations } from '../lib/invendus'
 import { heureTicket } from '../lib/caisse'
 import { avecCloture, clotureDu, recapJournee } from '../lib/cloture'
 import { PanneauRapport } from './EnvoiRapport'
+import { Mots, motArticle } from '../lib/activite'
 import { Modale } from './ui'
 
 const signe = (n) => (n > 0 ? '+' : '') + formatFCFA(n)
@@ -23,12 +24,12 @@ const Ligne = ({ libelle, valeur, ton }) => (
 )
 
 // Récapitulatif de la journée (avant validation, ou tel qu'enregistré à la clôture)
-export function Recapitulatif({ r }) {
+export function Recapitulatif({ r, mot = r.mot || 'pain' }) {
   const inv = r.invendus
   return (
     <div className="recap-grille">
       <Bloc titre="Production et ventes">
-        <Ligne libelle="Pains fabriqués" valeur={formatNombre(r.production.fabrique)} />
+        <Ligne libelle={`${Mots(mot)} fabriqués`} valeur={formatNombre(r.production.fabrique)} />
         <Ligne libelle="Vendus en boutique" valeur={`${formatNombre(r.boutique.vendu)} · ${formatFCFA(r.boutique.montant)}`} />
         {r.revente.pains > 0 && <Ligne libelle="Revente invendus d’hier" valeur={`${formatNombre(r.revente.pains)} · ${formatFCFA(r.revente.montant)}`} />}
         {r.sacs?.sacs > 0 && <Ligne libelle="Sacs d’invendus vendus" valeur={`${formatNombre(r.sacs.sacs)} sac${r.sacs.sacs > 1 ? 's' : ''} · ${formatFCFA(r.sacs.montant)}`} />}
@@ -37,20 +38,20 @@ export function Recapitulatif({ r }) {
         <Ligne libelle={r.repas?.total > 0 ? "Total des ventes (après repas)" : "Total des ventes"} valeur={formatFCFA(r.ventes)} />
       </Bloc>
       <Bloc titre="Livraisons">
-        <Ligne libelle="Effectuées" valeur={`${r.livraisons.nombre} · ${formatNombre(r.livraisons.pains)} pains`} />
+        <Ligne libelle="Effectuées" valeur={`${r.livraisons.nombre} · ${formatNombre(r.livraisons.pains)} ${mot}s`} />
         <Ligne libelle="Montant" valeur={formatFCFA(r.livraisons.montant)} />
         {r.livraisons.nonPayees > 0 && <Ligne libelle="À encaisser" valeur={formatFCFA(r.livraisons.nonPayees)} />}
         {r.livraisons.aLivrer > 0 && <Ligne libelle="Encore à livrer" valeur={r.livraisons.aLivrer} ton="danger" />}
       </Bloc>
       <Bloc titre="Invendus et pertes">
-        <Ligne libelle="Pains restants" valeur={formatNombre(inv.restant)} />
+        <Ligne libelle={`${Mots(mot)} restants`} valeur={formatNombre(inv.restant)} />
         <Ligne libelle="Devenir" valeur={resumeDestinations(inv) || '—'} />
         {inv.nonRenseigne > 0 && <Ligne libelle="Sans destination" valeur={formatNombre(inv.nonRenseigne)} ton="danger" />}
         <Ligne libelle="Pertes (jetés + donnés)" valeur={formatFCFA(inv.valeurPerdue)} ton={inv.valeurPerdue ? 'danger' : undefined} />
       </Bloc>
       <Bloc titre="Farine">
         <Ligne libelle="Utilisée" valeur={texteFarineUtilisee(r.farine)} />
-        <Ligne libelle="Restante" valeur={r.farine.restant == null ? 'Non saisie' : `${formatKg(r.farine.restant)} kg`} />
+        <Ligne libelle="Restante" valeur={r.farine.restant == null ? 'Inconnue' : `${formatKg(r.farine.restant)} kg`} />
       </Bloc>
       {r.activites ? (
         <Bloc titre="Caisses">
@@ -136,7 +137,7 @@ export default function ClotureJournee({ donnees: vue, setDonnees, date, onFerme
         </div>
       )}
 
-      <Recapitulatif r={r} />
+      <Recapitulatif r={r} mot={motArticle(donnees, 'tout')} />
 
       {!cloture ? (
         <div className="recap-validation">

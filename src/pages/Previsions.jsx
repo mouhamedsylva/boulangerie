@@ -3,6 +3,7 @@ import { CalendarRange, ChevronLeft, ChevronRight, Copy, Info, MessageCircle, Pa
 import { ajouterJours, aujourdhui, formatDateFr, formatDateLongue, formatNombre, formatPourcent } from '../lib/format'
 import { prevoir, textePlan } from '../lib/prevision'
 import { formatKg, libelleSacs } from '../lib/farine'
+import { Mots, motArticle } from '../lib/activite'
 import { EnTetePage, Kpi, Vide } from '../components/ui'
 
 const MARGES = [[0, 'Aucune'], [0.05, '+5 %'], [0.1, '+10 %'], [0.15, '+15 %']]
@@ -20,6 +21,7 @@ function explication(l, date) {
 
 // Production conseillée pour un jour (demain par défaut)
 export default function Previsions({ donnees }) {
+  const mot = motArticle(donnees)
   const [date, setDate] = useState(() => ajouterJours(aujourdhui(), 1))
   const [securite, setSecurite] = useState(() => Number(localStorage.getItem('boulangerie-prevision-marge') ?? 0.05))
   const [copie, setCopie] = useState(false)
@@ -57,7 +59,7 @@ export default function Previsions({ donnees }) {
       </EnTetePage>
 
       <div className="grille-kpi">
-        <Kpi accent libelle="Pains à produire" valeur={formatNombre(total)} icone={CalendarRange}
+        <Kpi accent libelle={`${Mots(mot)} à produire`} valeur={formatNombre(total)} icone={CalendarRange}
           detail={<span className="discret">{plan.lignes.filter((l) => l.total).length} produits · marge de sécurité {formatPourcent(securite)}</span>} />
         <Kpi libelle="Dont livraisons « à part »" valeur={formatNombre(totalAPart)} icone={Truck}
           detail={<span className="discret">{plan.livraisons.length ? plan.livraisons.map((x) => x.client + (x.saisie ? '' : ' (habituelle)')).join(', ') : 'Aucune livraison prévue'}</span>} />
@@ -117,7 +119,7 @@ export default function Previsions({ donnees }) {
           </div>
         )}
         <p className="aide carte-corps">
-          « Invendus habituels » : part des pains fabriqués restés sans acheteur ces jours-là (en orange au-dessus de 15 % : produisez un peu moins).
+          « Invendus habituels » : part des {mot}s fabriqués restés sans acheteur ces jours-là (en orange au-dessus de 15 % : produisez un peu moins).
           Les livraisons habituelles sans bon (ex. l’école) sont prévues avec leur quantité habituelle.
         </p>
       </section>

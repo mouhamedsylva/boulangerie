@@ -9,7 +9,7 @@ import { COULEURS, formatCourt } from '../lib/graphiques'
 import { PERIODES_STATS, bornesStats, calculerStatistiques, regrouperParts, texteStatistiques } from '../lib/statistiques'
 import { aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatJourCourt, formatNombre, formatPourcent, libellePeriode } from '../lib/format'
 import { formatKg } from '../lib/farine'
-import { titreActivite } from '../lib/activite'
+import { Mots, motArticle, titreActivite } from '../lib/activite'
 import { lienWhatsApp } from '../lib/rapport'
 
 const SECTIONS = [
@@ -23,7 +23,6 @@ const SECTIONS = [
   { id: 'stats-activites', libelle: 'Boulangerie et Pâtisserie' },
 ]
 
-const pains = (n) => `${formatNombre(n)} pain${Math.abs(n) > 1 ? 's' : ''}`
 const libelleAxe = (date, nbJours) => (nbJours > 10 ? date.slice(8, 10) + '/' + date.slice(5, 7) : formatJourCourt(date))
 
 // « +12 % » par rapport à la période précédente ; bon = la hausse est une bonne nouvelle
@@ -74,6 +73,10 @@ export default function Statistiques({ donnees, allerA }) {
   const [generation, setGeneration] = useState(false)
   const { debut, fin } = bornesStats(type, debutPerso, finPerso, auj)
   const s = useMemo(() => calculerStatistiques(donnees, debut, fin), [donnees, debut, fin])
+  // « pain » en Boulangerie, « produit » en Pâtisserie
+  const mot = motArticle(donnees)
+  const Mot = Mots(mot)
+  const pains = (n, m = mot) => `${formatNombre(n)} ${m}${Math.abs(n) > 1 ? 's' : ''}`
   const complet = donnees.complet || donnees
   const nom = complet.parametres.nomBoulangerie
   const titreAct = titreActivite(s.activite)
@@ -151,10 +154,10 @@ export default function Statistiques({ donnees, allerA }) {
             ) : (
               <Kpi libelle="Résultat" valeur="—" icone={PiggyBank} detail={<span className="discret">Dépenses communes : voir « Tout »</span>} />
             )}
-            <Kpi libelle="Pains vendus" valeur={formatNombre(s.ventes.vendu)} unite={`/ ${formatNombre(s.production.fabrique)}`} icone={ShoppingBasket}
+            <Kpi libelle={`${Mot} vendus`} valeur={formatNombre(s.ventes.vendu)} unite={`/ ${formatNombre(s.production.fabrique)}`} icone={ShoppingBasket}
               detail={<><Variation valeur={c?.vendu} /><span className="discret">Écoulement {s.ventes.ecoulement == null ? '—' : formatPourcent(s.ventes.ecoulement)}</span></>} />
             <Kpi libelle="Pertes (jetés + donnés)" valeur={formatNombre(s.invendus.valeurPerdue)} unite="FCFA" icone={Trash2}
-              detail={<><Variation valeur={c?.pertes} bon={false} /><span className="discret">{formatPourcent(s.invendus.tauxPerte)} des pains fabriqués</span></>} />
+              detail={<><Variation valeur={c?.pertes} bon={false} /><span className="discret">{formatPourcent(s.invendus.tauxPerte)} des {mot}s fabriqués</span></>} />
           </div>
 
           <nav className="stats-sommaire" aria-label="Sections des statistiques">
@@ -201,7 +204,7 @@ export default function Statistiques({ donnees, allerA }) {
                 <BarresHorizontales titre="Classement des produits" lignes={s.produits.map((p) => ({ libelle: p.nom, valeur: p.montant, detail: `${pains(p.vendu)} vendus${p.livre ? ` · ${formatNombre(p.livre)} livrés` : ''} · ${formatNombre(p.fabrique)} fabriqués` }))} />
               </Carte>
             </div>
-            <Carte titre="Écoulement par produit" sousTitre="Part des pains fabriqués qui sont vendus ou livrés depuis la boutique">
+            <Carte titre="Écoulement par produit" sousTitre={`Part des ${mot}s fabriqués qui sont vendus ou livrés depuis la boutique`}>
               <div className="stats-jauges">
                 {s.produits.filter((p) => p.fabrique > 0).map((p) => (
                   <div key={p.id} className="stats-jauge">
@@ -222,16 +225,16 @@ export default function Statistiques({ donnees, allerA }) {
           </Section>
 
           {/* ---------- 3. Production et farine ---------- */}
-          <Section id="stats-production" numero={3} titre="Production et farine" sousTitre="Pains fabriqués, farine utilisée et rendement">
+          <Section id="stats-production" numero={3} titre="Production et farine" sousTitre={`${Mot} fabriqués, farine utilisée et rendement`}>
             <div className="stats-grille stats-grille-2-1">
-              <Carte titre="Pains fabriqués par jour" sousTitre={`Moyenne ${pains(s.production.moyenne)} par jour d’activité`}>
-                <BarresCourbe titre="Pains fabriqués par jour" format={formatNombre} unite=" pains" moyenne={s.production.moyenne}
+              <Carte titre={`${Mot} fabriqués par jour`} sousTitre={`Moyenne ${pains(s.production.moyenne)} par jour d’activité`}>
+                <BarresCourbe titre={`${Mot} fabriqués par jour`} format={formatNombre} unite={` ${mot}s`} moyenne={s.production.moyenne}
                   points={pointsJour('fabrique', (j) => [`${formatNombre(j.vendu)} vendus`], (j) => !j.actif)} />
               </Carte>
               <Carte titre="Farine">
                 <div className="stats-chiffres">
                   <Chiffre libelle="Farine utilisée" valeur={`${formatKg(s.production.farineKg)} kg`} detail={s.production.kgParJour ? `${formatKg(Math.round(s.production.kgParJour * 10) / 10)} kg par jour en moyenne` : 'Non saisie'} />
-                  <Chiffre libelle="Rendement" valeur={s.production.rendement ? `${formatKg(Math.round(s.production.rendement * 10) / 10)} pains / kg` : '—'} detail="pains fabriqués par kg de farine" />
+                  <Chiffre libelle="Rendement" valeur={s.production.rendement ? `${formatKg(Math.round(s.production.rendement * 10) / 10)} ${mot}s / kg` : '—'} detail={`${mot}s fabriqués par kg de farine`} />
                   <Chiffre libelle="Farine restante" valeur={s.production.restant != null ? `${formatKg(s.production.restant)} kg` : '—'} detail={s.production.dateRestant ? `au ${formatDateFr(s.production.dateRestant)}` : 'Non saisie'} />
                   <Chiffre libelle="Il reste environ" valeur={s.production.joursRestants == null ? '—' : s.production.joursRestants < 1 ? 'Moins d’un jour' : `${s.production.joursRestants} jour${s.production.joursRestants > 1 ? 's' : ''}`} detail="au rythme moyen de la période" ton={s.production.joursRestants != null && s.production.joursRestants <= 3 ? 'danger' : undefined} />
                 </div>
@@ -243,12 +246,12 @@ export default function Statistiques({ donnees, allerA }) {
           </Section>
 
           {/* ---------- 4. Invendus et pertes ---------- */}
-          <Section id="stats-invendus" numero={4} titre="Invendus et pertes" sousTitre="Ce que deviennent les pains restants, et ce qu’ils coûtent">
+          <Section id="stats-invendus" numero={4} titre="Invendus et pertes" sousTitre={`Ce que deviennent les ${mot}s restants, et ce qu’ils coûtent`}>
             <div className="stats-grille stats-grille-1-2">
               <Carte titre="Que deviennent les invendus" sousTitre={`${pains(s.invendus.restant)} restants${s.invendus.nonRenseigne ? ` · ${formatNombre(s.invendus.nonRenseigne)} sans destination` : ''}`}>
                 <Camembert anneau titre="Destination des invendus" format={(v) => pains(v)}
                   parts={[...s.invendus.destinations.map((d, i) => ({ libelle: d.libelle, valeur: d.valeur, couleur: COULEURS[i] })), { libelle: 'Sans destination', valeur: s.invendus.nonRenseigne, autres: true }]}
-                  centre={{ valeur: formatNombre(s.invendus.restant), libelle: 'pains restants' }} />
+                  centre={{ valeur: formatNombre(s.invendus.restant), libelle: `${mot}s restants` }} />
               </Carte>
               <Carte titre="Valeur perdue par jour" sousTitre={`${formatFCFA(s.invendus.valeurPerdue)} perdus (jetés + donnés)`}>
                 <BarresCourbe titre="Valeur perdue par jour" points={pointsJour('pertes', null, (j) => !j.actif)} />
@@ -271,11 +274,11 @@ export default function Statistiques({ donnees, allerA }) {
                   <Kpi libelle="Montant des livraisons" valeur={formatNombre(s.livraisons.montant)} unite="FCFA" icone={Truck} />
                   <Kpi libelle="Encaissé" valeur={formatNombre(s.livraisons.encaisse)} unite="FCFA" icone={HandCoins} />
                   <Kpi libelle="À encaisser (fin de mois)" valeur={formatNombre(s.livraisons.aEncaisser)} unite="FCFA" icone={Receipt} ton={s.livraisons.aEncaisser > 0 ? 'avert' : undefined} />
-                  <Kpi libelle="Pains pris en boutique" valeur={formatNombre(s.livraisons.painsBoutique)} unite={`/ ${formatNombre(s.livraisons.pains)}`} icone={Package} detail={<span className="discret">{formatNombre(s.livraisons.painsAPart)} produits à part</span>} />
+                  <Kpi libelle={`${Mot} pris en boutique`} valeur={formatNombre(s.livraisons.painsBoutique)} unite={`/ ${formatNombre(s.livraisons.pains)}`} icone={Package} detail={<span className="discret">{formatNombre(s.livraisons.painsAPart)} produits à part</span>} />
                 </div>
                 <div className="stats-grille stats-grille-1-1">
-                  <Carte titre="Pains livrés par client">
-                    <Camembert titre="Pains livrés par client" format={(v) => pains(v)} parts={regrouperParts(s.livraisons.clients.map((x) => ({ libelle: x.client, valeur: x.pains })))} />
+                  <Carte titre={`${Mot} livrés par client`}>
+                    <Camembert titre={`${Mot} livrés par client`} format={(v) => pains(v)} parts={regrouperParts(s.livraisons.clients.map((x) => ({ libelle: x.client, valeur: x.pains })))} />
                   </Carte>
                   <Carte titre="Meilleurs clients" sousTitre="Montant des livraisons">
                     <BarresHorizontales titre="Meilleurs clients" lignes={s.livraisons.clients.slice(0, 8).map((x) => ({ libelle: x.client, valeur: x.montant, detail: `${pains(x.pains)} · ${x.livraisons} livraison${x.livraisons > 1 ? 's' : ''}${x.aEncaisser ? ` · ${formatFCFA(x.aEncaisser)} à encaisser` : ''}` }))} />
@@ -339,7 +342,7 @@ export default function Statistiques({ donnees, allerA }) {
                   <Camembert anneau titre="Part de chaque activité" parts={s.activites.map((a, i) => ({ libelle: a.libelle, valeur: a.ventes, couleur: COULEURS[i] }))} />
                 </Carte>
                 <Carte titre="Comparaison">
-                  <BarresHorizontales titre="Ventes par activité" lignes={s.activites.map((a) => ({ libelle: a.libelle, valeur: a.ventes, detail: `${pains(a.vendu)} vendus sur ${formatNombre(a.fabrique)}` }))} />
+                  <BarresHorizontales titre="Ventes par activité" lignes={s.activites.map((a) => ({ libelle: a.libelle, valeur: a.ventes, detail: `${pains(a.vendu, motArticle(null, a.id))} vendus sur ${formatNombre(a.fabrique)}` }))} />
                 </Carte>
               </div>
             </Section>
