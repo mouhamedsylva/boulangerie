@@ -3,13 +3,14 @@
 import { calculerInventaire } from './inventaire'
 import { depensesPayees, depensesPeriode, totalDepenses } from './depenses'
 import { estPayee, livraisonsEncaissees, livraisonsPeriode, montantLivraison, quantiteLivraison } from './livraisons'
-import { farineDuJour } from './farine'
+import { farineDuJour, kgActivite } from './farine'
+import { stockFarineA } from './stock'
 import { bilanInvendus } from './invendus'
 import { formatDateFr } from './format'
 import { repasDuJour } from './repas'
 import { waveDuJour } from './wave'
 import { versementDuJour, versementsPeriode } from './versements'
-import { ACTIVITES, activiteComptage, activiteDepense, avecPatisserie, vueActivite } from './activite'
+import { ACTIVITES, activiteComptage, activiteDepense, activiteProduit, avecPatisserie, vueActivite } from './activite'
 import { fondVeille, retraitDuJour } from './fondCaisse'
 import { livraisonsManquantes } from './habitudes'
 import { avecJournal, chiffresRecap, differences, entreeJournal, reouvertureEnCours } from './journal'
@@ -107,8 +108,13 @@ export function recapJournee(donnees, date) {
   if (depassements.length) alertes.push(`Ventes supérieures au stock : ${depassements.map((l) => l.nom).join(', ')}`)
   if (invendus.nonRenseigne > 0) alertes.push(`${invendus.nonRenseigne} pain${invendus.nonRenseigne > 1 ? 's' : ''} restant${invendus.nonRenseigne > 1 ? 's' : ''} sans destination (invendus)`)
   if (invendus.renseigne > invendus.restant) alertes.push(`Invendus déclarés (${invendus.renseigne}) supérieurs au stock restant (${invendus.restant})`)
-  if (farine.kg == null) alertes.push('Farine utilisée non saisie')
-  if (farine.restant == null) alertes.push('Farine restante non saisie')
+  // Farine : une saisie par activité (même stock) ; la pâtisserie seulement si elle a produit ce jour
+  const patisserie = new Set(donnees.produits.filter((p) => activiteProduit(p) === 'patisserie').map((p) => p.id))
+  const prodPatisserie = lignes.some((l) => patisserie.has(l.id) && l.fabrique > 0)
+  if (farine.kg == null) alertes.push(prodPatisserie ? 'Farine utilisée (boulangerie) non saisie' : 'Farine utilisée non saisie')
+  if (prodPatisserie && farine.kgPatisserie == null) alertes.push('Farine utilisée (pâtisserie) non saisie')
+  const farineStock = stockFarineA(donnees.complet || donnees, date) ?? farine.restant ?? null
+  if (farineStock === null) alertes.push('Stock de farine inconnu : entrez le poids en stock (Saisie journalière)')
   const sansComptage = avecPatisserie(donnees) ? ACTIVITES.filter((a) => !derniersComptages(donnees, date).has(a.id)).map((a) => a.libelle) : []
   if (compte === null) alertes.push('Aucun comptage de caisse')
   else if (sansComptage.length) alertes.push(`Caisse non comptée : ${sansComptage.join(', ')}`)
@@ -135,7 +141,7 @@ export function recapJournee(donnees, date) {
     repas: { petitDejeuner: repas.petitDejeuner ?? null, dejeuner: repas.dejeuner ?? null, total: t.repas },
     ventes: t.montant,
     invendus,
-    farine: { kg: farine.kg ?? null, restant: farine.restant ?? null },
+    farine: { kg: kgActivite(farine), boulangerie: farine.kg ?? null, patisserie: farine.kgPatisserie ?? null, restant: farineStock },
     // compte = espèces ; encaisse = espèces + Wave ; écart = encaissé − attendu
     caisse: { compte, wave, versement, fondVeille: fond, livraisonsPayees, laisse, emporte, emportePar, encaisse, le: derniers[0]?.le ?? null, attendu, ecart: encaisse === null ? null : encaisse - attendu },
     // Sommes payées (une dépense « à acheter » ne compte pas)

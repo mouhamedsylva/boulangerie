@@ -8,11 +8,15 @@
 // 3. + pains des livraisons du jour pris dans le stock de la boutique (bons existants,
 //    et livraisons habituelles pas encore saisies).
 // Les livraisons « produits à part » sont fabriquées en plus : elles sont indiquées à part.
-// Les matières nécessaires (recettes) sont comparées au stock estimé.
+// Farine nécessaire (sans recette) : kilos par pain observés ces 4 dernières semaines (boulangerie)
+// × pains prévus, + farine moyenne d'un jour de pâtisserie ; comparée au stock de farine.
 import { ajouterJours, aujourdhui } from './format'
 import { depuisBoutique, sortieStock } from './livraisons'
 import { livraisonsManquantes } from './habitudes'
-import { calculateurStock } from './stock'
+import { calculateurStock, depuisKg } from './stock'
+import { activiteProduit } from './activite'
+
+export const JOURS_FARINE = 28
 
 export const BONUS_RUPTURE = 0.15
 const POIDS = [4, 3, 2, 1]
@@ -105,23 +109,48 @@ export function prevoir(donnees, date, { securite = 0.05 } = {}) {
     }
   })
 
-  // Matières nécessaires pour ce plan (recettes) et stock estimé la veille
-  const besoins = new Map()
-  for (const l of lignes) {
-    const r = l.produit.recette
-    if (!r || !(n(r.rendement) > 0) || !l.total) continue
-    for (const ing of r.ingredients || []) besoins.set(ing.matiereId, (besoins.get(ing.matiereId) || 0) + (l.total * n(ing.quantite)) / n(r.rendement))
-  }
-  const calc = calculateurStock(donnees.complet || donnees)
-  const veille = ajouterJours(date, -1) < aujourdhui() ? ajouterJours(date, -1) : aujourdhui()
-  const matieres = [...besoins].map(([id, besoin]) => {
-    const m = (donnees.matieres || []).find((x) => x.id === id)
-    if (!m) return null
-    const stock = calc.stockA(m, veille).stock
-    return { matiere: m, besoin, stock, manque: stock === null ? null : Math.max(0, besoin - stock) }
-  }).filter(Boolean)
+  const farine = farineNecessaire(donnees, date, lignes)
+  return { date, lignes, farine, livraisons: liv.detail, securite }
+}
 
-  return { date, lignes, matieres, livraisons: liv.detail, securite }
+// Pains de boulangerie produits un jour (boutique + livraisons « à part »)
+function painsBoulangerie(complet, date, ids) {
+  let total = 0
+  for (const [pid, x] of Object.entries(complet.saisies?.[date] || {})) if (ids.has(pid)) total += n(x.fabrique)
+  for (const l of complet.livraisons || []) {
+    if (l.date !== date || l.statut !== 'livree' || depuisBoutique(l)) continue
+    for (const x of l.lignes || []) if (ids.has(x.produitId)) total += n(x.quantite)
+  }
+  return total
+}
+
+// Farine nécessaire pour le plan, d'après l'historique (kg)
+function farineNecessaire(donnees, date, lignes) {
+  const complet = donnees.complet || donnees
+  const vue = donnees.activite || 'tout'
+  const ids = new Set((complet.produits || []).filter((p) => activiteProduit(p) === 'boulangerie').map((p) => p.id))
+  let kg = 0, pains = 0, kgPat = 0, joursPat = 0
+  for (let k = 1; k <= JOURS_FARINE; k++) {
+    const d = ajouterJours(date, -k)
+    const f = (complet.farine || []).find((x) => x.date === d)
+    if (f?.kg != null) {
+      const p = painsBoulangerie(complet, d, ids)
+      if (p > 0) { kg += n(f.kg); pains += p }
+    }
+    if (f?.kgPatisserie != null) { kgPat += n(f.kgPatisserie); joursPat++ }
+  }
+  const parPain = pains > 0 ? kg / pains : null
+  const painsPrevus = lignes.filter((l) => ids.has(l.produit.id)).reduce((t, l) => t + (l.total || 0), 0)
+  const boulangerie = vue !== 'patisserie' && parPain !== null ? painsPrevus * parPain : null
+  const patisserie = vue !== 'boulangerie' && joursPat > 0 ? kgPat / joursPat : null
+  if (boulangerie === null && patisserie === null) return null
+  const besoin = (boulangerie || 0) + (patisserie || 0)
+  // Stock de farine (page Stock matières) la veille
+  const m = (complet.matieres || []).find((x) => x.lieeFarine && depuisKg(1, x.unite) !== null)
+  const veille = ajouterJours(date, -1) < aujourdhui() ? ajouterJours(date, -1) : aujourdhui()
+  const enUnite = m ? calculateurStock(complet).stockA(m, veille).stock : null
+  const stock = enUnite === null || !m ? null : enUnite / depuisKg(1, m.unite)
+  return { besoin, boulangerie, patisserie, parPain, painsPrevus, joursPat, stock, manque: stock === null ? null : Math.max(0, besoin - stock), matiere: m || null }
 }
 
 // Texte du plan de production (WhatsApp au boulanger)

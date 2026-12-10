@@ -107,7 +107,7 @@ export function indicateurs(total, caisse, unJour, farine, fin) {
     liste.push([
       'Farine utilisée',
       farine.jours ? formatKg(farine.kg) : '-',
-      !farine.jours ? 'Non saisie' : unJour ? libelleSacs(farine.kg) : `Sur ${farine.jours} jour${farine.jours > 1 ? 's' : ''}`,
+      !farine.jours ? 'Non saisie' : farine.patisserie > 0 ? `Boul. ${formatKg(farine.boulangerie)} · pât. ${formatKg(farine.patisserie)}` : unJour ? libelleSacs(farine.kg) : `Sur ${farine.jours} jour${farine.jours > 1 ? 's' : ''}`,
       false,
       undefined,
       farine.jours ? 'kg' : '',

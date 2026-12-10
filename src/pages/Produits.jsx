@@ -6,7 +6,6 @@ import { CATEGORIES, IMAGES_CATALOGUE, categorieProduit, historiqueProduit, redi
 import { nouvelId } from '../lib/store'
 import { ACTIVITES, activiteParCategorie, activiteProduit, libelleActivite } from '../lib/activite'
 import { EnTetePage, Modale, Vide } from '../components/ui'
-import { formatCout, margeUnitaire } from '../lib/couts'
 import VisuelProduit from '../components/VisuelProduit'
 
 const FILTRES = [
@@ -141,7 +140,6 @@ export default function Produits({ donnees, setDonnees, activite = 'tout' }) {
         <div className="grille-catalogue">
           {liste.map((p) => {
             const v = ventesMois.get(p.id)
-            const mu = margeUnitaire(p, donnees.matieres || [])
             return (
               <article key={p.id} className={`carte-produit${p.actif ? '' : ' inactive'}`}>
                 <div className="carte-produit-visuel">
@@ -154,9 +152,6 @@ export default function Produits({ donnees, setDonnees, activite = 'tout' }) {
                     <span className="pastille-categorie">{activite === 'tout' ? `${libelleActivite(activiteProduit(p))} · ` : ''}{categorieProduit(p)}</span>
                   </div>
                   <strong className="carte-produit-prix">{formatFCFA(p.prix)}</strong>
-                  {mu && (
-                    <p className="carte-produit-cout">Coût de revient {formatCout(mu.cout)} · marge {formatCout(mu.marge)}{mu.taux !== null && ` (${Math.round(mu.taux * 100)} %)`}</p>
-                  )}
                   <p className="carte-produit-info">
                     <ShoppingBasket size={14} aria-hidden="true" />
                     {formatNombre(v?.sortis || 0)} vendus ce mois · {formatFCFA(v?.montant || 0)}

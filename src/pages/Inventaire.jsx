@@ -619,11 +619,11 @@ export default function Inventaire({ donnees }) {
         <Kpi libelle="Farine utilisée" valeur={farine.jours ? formatKg(farine.kg) : '-'} unite={farine.jours ? 'kg' : undefined} icone={Wheat}
           detail={
             <span className="discret">
-              {!farine.jours ? 'Non saisie (Saisie journalière)' : debut === fin ? libelleSacs(farine.kg) : `Sur ${farine.jours} jour${farine.jours > 1 ? 's' : ''}`}
+              {!farine.jours ? 'Non saisie (Saisie journalière)' : farine.patisserie > 0 ? `Boulangerie ${formatKg(farine.boulangerie)} · pâtisserie ${formatKg(farine.patisserie)}` : debut === fin ? libelleSacs(farine.kg) : `Sur ${farine.jours} jour${farine.jours > 1 ? 's' : ''}`}
             </span>
           } />
         <Kpi libelle="Farine restante" valeur={farine.restant != null ? formatKg(farine.restant) : '-'} unite={farine.restant != null ? 'kg' : undefined} icone={Warehouse}
-          detail={<span className="discret">{farine.restant == null ? 'Non saisie (Saisie journalière)' : `${detailRestant(farine, fin)} · en stock`}</span>} />
+          detail={<span className="discret">{farine.restant == null ? 'Stock inconnu (Saisie journalière)' : `${detailRestant(farine, fin)} · en stock`}</span>} />
         {caisse.waveJours ? (
           <Kpi ton="bleu" libelle="Total encaissé par Wave" valeur={formatNombre(caisse.wave)} unite="FCFA" icone={Wallet}
             detail={<span className="discret">{caisse.jours ? `+ espèces ${formatFCFA(caisse.montant)} · total ${formatFCFA(caisse.montant + caisse.wave)}` : 'Espèces non comptées'}</span>} />

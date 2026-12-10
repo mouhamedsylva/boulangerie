@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleCheck, Lock, TriangleAlert } from 'lucide-react'
 import { bornesPeriode, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
-import { formatKg } from '../lib/farine'
+import { formatKg, texteFarineUtilisee } from '../lib/farine'
 import { resumeDestinations } from '../lib/invendus'
 import { heureTicket } from '../lib/caisse'
 import { avecCloture, clotureDu, recapJournee } from '../lib/cloture'
@@ -49,7 +49,7 @@ export function Recapitulatif({ r }) {
         <Ligne libelle="Pertes (jetés + donnés)" valeur={formatFCFA(inv.valeurPerdue)} ton={inv.valeurPerdue ? 'danger' : undefined} />
       </Bloc>
       <Bloc titre="Farine">
-        <Ligne libelle="Utilisée" valeur={r.farine.kg == null ? 'Non saisie' : `${formatKg(r.farine.kg)} kg`} />
+        <Ligne libelle="Utilisée" valeur={texteFarineUtilisee(r.farine)} />
         <Ligne libelle="Restante" valeur={r.farine.restant == null ? 'Non saisie' : `${formatKg(r.farine.restant)} kg`} />
       </Bloc>
       {r.activites ? (

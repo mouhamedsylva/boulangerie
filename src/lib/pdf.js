@@ -4,7 +4,7 @@ import { formatNombre, formatFCFA, formatDateFr, formatPourcent, libellePeriode,
 import { estPayee, montantLivraison, resumeLignes } from './livraisons'
 import { libelleActivite, titreActivite } from './activite'
 import { heureTicket as heureCourte } from './caisse'
-import { formatKg, libelleRestant } from './farine'
+import { libelleRestant, texteFarineUtilisee } from './farine'
 import { RAPPEL_CALCUL, calculsLivraisons, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from './document'
 
 // Palette du document (partagée avec les autres documents PDF)
@@ -488,7 +488,7 @@ export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnement
     ...(inventaire.total.wave > 0 ? [`Dont payé par Wave : ${formatFCFA(inventaire.total.wave)}`] : []),
     `*Total vendu${inventaire.total.repas > 0 ? ' (après repas)' : ''} : ${formatFCFA(inventaire.total.montant)}*`,
     ...(parActivite || []).map((a) => `• ${a.libelle} : ${formatFCFA(a.montant)}`),
-    ...(farine?.jours ? [`Farine utilisée : ${formatKg(farine.kg)} kg`] : []),
+    ...(farine?.jours ? [`Farine utilisée : ${texteFarineUtilisee(farine)}`] : []),
     ...(farine?.restant != null ? [`Farine ${libelleRestant(farine, fin).replace('Reste', 'restante')}`] : []),
     ...(caisse?.jours ? [`${caisse.waveJours ? 'Espèces en caisse' : 'Total en caisse'} : ${formatFCFA(caisse.montant)}`] : []),
     ...(caisse?.waveJours ? [`*Total encaissé (espèces + Wave) : ${formatFCFA(caisse.montant + caisse.wave)}*`] : []),

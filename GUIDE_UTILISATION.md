@@ -15,7 +15,8 @@ La boulangerie et la pâtisserie sont **deux activités séparées**. En haut du
 - **Caisse** : chaque activité a **sa propre caisse**, avec son **Wave** et son **versement du propriétaire**. Saisissez-les dans la vue de l’activité. En vue Tout, choisissez la caisse avant de saisir ; les montants des deux caisses sont additionnés.
 - **Livraisons** : séparées selon les produits livrés (une livraison avec des produits des deux activités apparaît dans les deux).
 - **Abonnements** et **décharges** : chacun a une **Activité** à choisir dans sa fiche ; les pains pris sur un abonnement sont ceux de son activité.
-- La farine, les repas du personnel et les sacs de pains invendus relèvent de la boulangerie.
+- Les repas du personnel et les sacs de pains invendus relèvent de la boulangerie.
+- La **farine** est un **stock commun** : les sacs achetés servent aux deux activités. Vous entrez une fois le poids total de farine en stock ; ensuite, les kilos utilisés chaque jour par chaque activité sont retirés automatiquement.
 - La **clôture de la journée** et les **rapports WhatsApp** portent sur les deux activités : ventes, caisse et dépenses de chacune, dépenses communes, puis le résultat global.
 
 ## 2. Tableau de bord
@@ -128,9 +129,9 @@ Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une d
 4. Le stock restant et le montant se calculent automatiquement.
 5. Si les ventes dépassent la quantité fabriquée, un **avertissement orange** s'affiche : vérifiez vos chiffres.
 6. Le bouton **Reprendre la production de la veille** pré-remplit les quantités fabriquées.
-7. **Farine** : deux champs, en kilos (virgule acceptée, ex. 37,5), avec l’équivalent en sacs de 50 kg à côté :
-   - **Farine utilisée** : les kilos utilisés dans la journée ;
-   - **Farine restante** : les kilos qui restent en stock. Tant qu’elle n’est pas saisie, le stock restant de la veille est rappelé.
+7. **Farine** : en kilos (virgule acceptée, ex. 37,5), avec l’équivalent en sacs de 50 kg à côté :
+   - **Farine utilisée — boulangerie** et **Farine utilisée — pâtisserie** : les kilos pris par chaque activité dans le même stock de farine (en vue Boulangerie ou Pâtisserie, seul le champ de l’activité apparaît ; sans produit de pâtisserie, un seul champ « Farine utilisée ») ;
+   - **Farine en stock** : calculée automatiquement = poids entré + sacs achetés (page Stock matières) − farine utilisée chaque jour. Le détail est affiché (ex. « 1 000 kg + 100 kg achetés − 45 kg utilisés »). La première fois, cliquez sur **Entrer le stock** et indiquez le **poids total de farine** que vous avez (sacs entamés compris), pesé **avant la production du jour** ou **en fin de journée**. Si le calcul s’éloigne de la réalité (farine renversée, oubli…), pesez à nouveau et cliquez sur **Corriger le stock** : le nouveau poids remplace le calcul.
 
    Chaque champ peut être rempli seul. Videz un champ pour retirer sa saisie.
 8. **Repas du personnel** (facultatif) : notez la somme prise pour le **petit-déjeuner** et pour le **déjeuner** du personnel, en FCFA. Laissez vide s’il n’y a rien. Le total est **retiré de la vente totale de pain** du jour : chiffre d’affaires, « Total vendu » de l’inventaire et du PDF, bilan du mois, rapports WhatsApp et argent attendu en caisse. Le détail par produit reste le montant vendu avant déduction ; la ligne « Repas du personnel » apparaît dans la synthèse.
@@ -175,7 +176,7 @@ Une journée clôturée est **verrouillée** : la production, les ventes (et la 
 ## 8. Inventaire et export PDF
 La section **Dépenses du mois** (page, aperçu et PDF) liste **toujours** toutes les dépenses payées du mois de la période choisie, avec leur date et le **total des dépenses du mois**, même en vue Jour ou Semaine. Son en-tête précise la part dépensée sur la période choisie et le **résultat de la période** (ventes de la période − dépenses de la période). Pour une période personnalisée sur plusieurs mois, tous les mois concernés sont listés.
 
-La carte **Farine utilisée** donne les kilos de farine de la période (somme des jours saisis), avec l’équivalent en sacs de 50 kg pour une journée. La carte **Farine restante**, à côté, donne les kilos qui restent en stock au dernier jour saisi de la période (la date est précisée si ce n’est pas le dernier jour). Les deux cartes figurent aussi dans l’aperçu et le PDF (deuxième rangée d’indicateurs, avec le Total en caisse) et dans le message WhatsApp.
+La carte **Farine utilisée** donne les kilos de farine de la période (somme des jours saisis) de l’activité affichée ; en vue « Tout », le total avec le détail boulangerie / pâtisserie, avec l’équivalent en sacs de 50 kg pour une journée. La carte **Farine restante**, à côté, donne le stock de farine calculé en fin de période (poids entré + achats − farine utilisée). Les deux cartes figurent aussi dans l’aperçu et le PDF (deuxième rangée d’indicateurs, avec le Total en caisse) et dans le message WhatsApp.
 
 En haut, à côté des indicateurs, la carte bleue **Total en caisse** reprend le dernier comptage de caisse du jour (saisi sur le tableau de bord). Sur une semaine ou un mois, elle additionne le dernier comptage de chaque jour. Elle figure aussi dans l’aperçu, le PDF et le message WhatsApp.
 1. Choisissez la période : **Jour**, **Semaine** (lundi à dimanche), **Mois** ou **Dates personnalisées**.
@@ -213,28 +214,19 @@ Menu **Statistiques** (sur téléphone : **Plus → Statistiques**). Tout est ca
 - La page **Prévision de production** conseille, produit par produit, combien fabriquer **demain** (ou un autre jour à choisir).
 - Calcul : moyenne des ventes en boutique des **mêmes jours de la semaine** (4 dernières semaines, les plus récentes comptent plus ; s’il y a peu d’historique, les 7 derniers jours de vente). Un jour où tout a été vendu (rupture) compte pour **+15 %** : la demande réelle était sans doute plus forte. On ajoute ensuite la **marge de sécurité** (aucune, +5 %, +10 % ou +15 %, mémorisée) et les **livraisons** du jour : bons déjà saisis, et livraisons habituelles pas encore saisies (ex. l’école, avec sa quantité habituelle).
 - Colonnes : ventes attendues, **invendus habituels** (en orange au-dessus de 15 % : produisez un peu moins), livraisons prises dans le stock, quantité **pour la boutique**, livraisons **à part**, **total à produire**. Sous chaque produit, l’explication du calcul.
-- **Matières premières nécessaires** : farine, levure… calculées avec les recettes, comparées au stock estimé (« à acheter » en rouge).
+- **Farine nécessaire** : estimée d’après la farine notée ces 4 dernières semaines (kilos par pain observés × pains prévus, + la farine moyenne d’un jour de pâtisserie), comparée au stock de farine (« à acheter » en rouge, en kilos et en sacs).
 - **Envoyer au boulanger** ouvre WhatsApp avec le plan de production ; **Copier** copie le texte.
 
 ## Stock des matières premières
 - Page **Stock matières**. Commencez par un **inventaire** de chaque matière (ce que vous avez réellement) : c’est le point de départ.
-- **Achat** : quantité et prix d’une unité. La case **Ajouter aussi aux dépenses** crée la dépense correspondante (décochez-la si la dépense est déjà notée). Si le prix a changé, l’application propose de **mettre à jour le prix** de la matière (coûts de revient recalculés).
+- **Achat** : quantité et prix d’une unité. Pour la farine (et toute matière en kg), choisissez **En sacs** : nombre de sacs, poids d’un sac (50 kg par défaut) et prix d’un sac ; l’application entre les kilos en stock et calcule le prix du kg. La dépense créée est « commune » par défaut. La case **Ajouter aussi aux dépenses** crée la dépense correspondante (décochez-la si la dépense est déjà notée). Si le prix a changé, l’application propose de **mettre à jour le prix** de la matière (valeur du stock recalculée).
 - **Perte** : casse, sac mouillé, produit périmé…
-- La **consommation** est calculée chaque jour : pains produits (fabriqués + livraisons « à part ») × quantités des recettes. Pour la matière cochée **« C’est la farine saisie chaque jour »**, les kilos notés dans la Saisie journalière servent de consommation réelle.
+- **Farine** (matière cochée **« C’est la farine saisie chaque jour »**) : un **seul stock pour la boulangerie et la pâtisserie**. Chaque jour, on retire les kilos notés par la boulangerie et par la pâtisserie dans la Saisie journalière. Le **poids de farine** entré depuis la Saisie journalière (« Entrer / Corriger le stock ») compte comme un inventaire, avec l’écart par rapport au calcul.
+- **Autres matières** (levure, sel, sucre…) : stock = dernier inventaire + achats − pertes. Faites un inventaire de temps en temps pour le recaler.
+- **Matières premières** : bouton **Nouvelle matière** (nom, unité, prix d’une unité, seuil d’alerte) ; crayon pour modifier, corbeille pour supprimer (impossible si la matière a des mouvements).
 - **Stock estimé** = dernier inventaire + achats − pertes − consommation. Le tableau montre aussi le **seuil d’alerte**, la consommation moyenne par jour (14 derniers jours), les **jours restants** et la valeur du stock. En dessous du seuil : « Stock bas » ; à zéro : « Rupture ». Le **tableau de bord** l’annonce (« Matières premières à racheter »).
-- **Inventaire régulier** (par exemple chaque semaine) : l’application affiche l’**écart** entre la quantité comptée et le stock estimé, en kilos et en FCFA. Un écart négatif = matière manquante (gaspillage, recette mal réglée, perte non notée…). Le total des écarts du mois est en haut de la page.
+- **Inventaire régulier** (par exemple chaque semaine) : l’application affiche l’**écart** entre la quantité comptée et le stock estimé, en kilos et en FCFA. Un écart négatif = matière manquante (gaspillage, perte non notée…). Le total des écarts du mois est en haut de la page.
 - Une matière qui a des mouvements ne peut pas être supprimée (historique conservé). Supprimer un achat supprime aussi la dépense créée avec lui.
-
-## Coûts et marges
-- **Matières premières** (bas de la page) : nom, unité (kg, g, L, unité, sachet, sac…) et **prix d’une unité**. Exemple : sac de farine de 50 kg à 18 000 FCFA → Farine, kg, 360. Quand un prix change, modifiez-le : tous les coûts sont recalculés.
-- **Recette** d’un produit (bouton **Ajouter la recette**) : les quantités de chaque matière pour une fournée, les **autres frais** de la fournée (gaz, électricité, main-d’œuvre…) et le nombre de **pièces obtenues**. L’aperçu montre aussitôt le coût de la fournée, le **coût d’une pièce** et la **marge** au prix de vente.
-  - Coût d’une pièce = (somme des quantités × prix + autres frais) ÷ pièces obtenues.
-- **Marge par produit** (mois choisi) : prix, coût et marge d’une pièce, pièces produites, ventes, coût de production et **marge brute** (en vert au-dessus de 20 %, en orange en dessous, en rouge si négative). En haut : marge brute, taux de marge, ventes et coût de production du mois.
-  - Marge brute = ventes − coût des pains **produits** (fabriqués pour la boutique + livraisons « produits à part »). Les invendus coûtent sans rapporter : ils sont compris dans le coût.
-  - Le calcul utilise les **prix actuels** des matières. Les dépenses générales (loyer, salaires fixes…) restent dans **Dépenses** et dans le résultat du tableau de bord.
-  - Une livraison à **0 FCFA** ne rapporte rien dans ce calcul : indiquez le vrai prix sur les bons pour une marge juste.
-- La carte de chaque produit (page Produits) affiche son coût de revient et sa marge.
-- La page suit le sélecteur **Boulangerie | Pâtisserie | Tout**.
 
 ## 9. Règles de calcul
 - Stock restant = boutique − vendu − pains livrés **pris dans le stock de la boutique**

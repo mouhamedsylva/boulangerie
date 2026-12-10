@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { CalendarRange, ChevronLeft, ChevronRight, Copy, Info, MessageCircle, PackageCheck, Truck, Wheat } from 'lucide-react'
 import { ajouterJours, aujourdhui, formatDateFr, formatDateLongue, formatNombre, formatPourcent } from '../lib/format'
 import { prevoir, textePlan } from '../lib/prevision'
-import { formatQuantite } from '../lib/stock'
+import { formatKg, libelleSacs } from '../lib/farine'
 import { EnTetePage, Kpi, Vide } from '../components/ui'
 
 const MARGES = [[0, 'Aucune'], [0.05, '+5 %'], [0.1, '+10 %'], [0.15, '+15 %']]
@@ -26,7 +26,7 @@ export default function Previsions({ donnees }) {
   const plan = useMemo(() => prevoir(donnees, date, { securite }), [donnees, date, securite])
   const total = plan.lignes.reduce((t, l) => t + (l.total || 0), 0)
   const totalAPart = plan.lignes.reduce((t, l) => t + l.aPart, 0)
-  const manques = plan.matieres.filter((m) => m.manque > 0)
+  const f = plan.farine
   const nom = donnees.parametres?.nomBoulangerie || 'Boulangerie'
 
   function changerMarge(v) {
@@ -61,8 +61,8 @@ export default function Previsions({ donnees }) {
           detail={<span className="discret">{plan.lignes.filter((l) => l.total).length} produits · marge de sécurité {formatPourcent(securite)}</span>} />
         <Kpi libelle="Dont livraisons « à part »" valeur={formatNombre(totalAPart)} icone={Truck}
           detail={<span className="discret">{plan.livraisons.length ? plan.livraisons.map((x) => x.client + (x.saisie ? '' : ' (habituelle)')).join(', ') : 'Aucune livraison prévue'}</span>} />
-        <Kpi libelle="Matières à acheter" valeur={formatNombre(manques.length)} icone={Wheat} ton={manques.length ? 'danger' : undefined}
-          detail={<span className="discret">{manques.length ? manques.map((m) => m.matiere.nom).join(', ') : plan.matieres.length ? 'Le stock suffit' : 'Recettes non définies'}</span>} />
+        <Kpi libelle="Farine nécessaire" valeur={f ? formatKg(Math.round(f.besoin)) : '-'} unite={f ? 'kg' : undefined} icone={Wheat} ton={f?.manque > 0 ? 'danger' : undefined}
+          detail={<span className="discret">{!f ? 'Pas encore assez de farine saisie' : f.manque > 0 ? `Manque ${formatKg(Math.ceil(f.manque))} kg dans le stock` : f.stock !== null ? 'Le stock de farine suffit' : libelleSacs(f.besoin)}</span>} />
       </div>
 
       <section className="carte">
@@ -125,25 +125,42 @@ export default function Previsions({ donnees }) {
       <section className="carte">
         <div className="carte-entete">
           <div>
-            <h2>Matières premières nécessaires</h2>
-            <p>D’après les recettes, comparées au stock estimé.</p>
+            <h2>Farine nécessaire</h2>
+            <p>Estimée d’après la farine notée ces 4 dernières semaines, comparée au stock de farine.</p>
           </div>
         </div>
-        {plan.matieres.length === 0 ? (
-          <p className="aide carte-corps">Définissez les recettes dans « Coûts et marges » pour connaître les quantités de farine, levure… nécessaires.</p>
+        {!f ? (
+          <p className="aide carte-corps">Notez chaque jour la farine utilisée (Saisie journalière) : l’estimation apparaîtra après quelques jours.</p>
         ) : (
           <div className="tableau-conteneur">
             <table className="tableau">
-              <thead><tr><th>Matière</th><th className="num">Nécessaire</th><th className="num">Stock estimé</th><th className="num">À acheter</th></tr></thead>
               <tbody>
-                {plan.matieres.map((m) => (
-                  <tr key={m.matiere.id}>
-                    <td><strong>{m.matiere.nom}</strong></td>
-                    <td className="num">{formatQuantite(m.besoin)} {m.matiere.unite}</td>
-                    <td className="num">{m.stock === null ? <span className="discret">inventaire à faire</span> : `${formatQuantite(m.stock)} ${m.matiere.unite}`}</td>
-                    <td className={`num fort ${m.manque > 0 ? 'texte-danger' : 'texte-succes'}`}>{m.manque === null ? '—' : m.manque > 0 ? `${formatQuantite(m.manque)} ${m.matiere.unite}` : 'suffisant'}</td>
+                {f.boulangerie !== null && (
+                  <tr>
+                    <td><strong>Boulangerie</strong><div className="discret petit">{formatNombre(f.painsPrevus)} pains × {formatKg(Math.round(f.parPain * 1000) / 1000)} kg par pain (moyenne observée)</div></td>
+                    <td className="num">{formatKg(Math.round(f.boulangerie))} kg</td>
                   </tr>
-                ))}
+                )}
+                {f.patisserie !== null && (
+                  <tr>
+                    <td><strong>Pâtisserie</strong><div className="discret petit">Moyenne d’un jour ({f.joursPat} jour{f.joursPat > 1 ? 's' : ''} noté{f.joursPat > 1 ? 's' : ''})</div></td>
+                    <td className="num">{formatKg(Math.round(f.patisserie))} kg</td>
+                  </tr>
+                )}
+                <tr>
+                  <td><strong>Total</strong><div className="discret petit">{libelleSacs(f.besoin)}</div></td>
+                  <td className="num fort">{formatKg(Math.round(f.besoin))} kg</td>
+                </tr>
+                <tr>
+                  <td><strong>Stock de farine</strong>{!f.matiere && <div className="discret petit">Créez la matière Farine (Stock matières) pour comparer</div>}</td>
+                  <td className="num">{f.stock === null ? <span className="discret">{f.matiere ? 'inventaire à faire' : '—'}</span> : `${formatKg(Math.round(f.stock))} kg`}</td>
+                </tr>
+                {f.manque !== null && (
+                  <tr>
+                    <td><strong>À acheter</strong></td>
+                    <td className={`num fort ${f.manque > 0 ? 'texte-danger' : 'texte-succes'}`}>{f.manque > 0 ? `${formatKg(Math.ceil(f.manque))} kg (${libelleSacs(Math.ceil(f.manque))})` : 'suffisant'}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

@@ -1,5 +1,5 @@
 import { aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatNombre, formatPourcent } from '../lib/format'
-import { formatKg } from '../lib/farine'
+import { formatKg, texteFarineUtilisee } from '../lib/farine'
 import { coordonnees, initiales } from '../lib/document'
 import { evolution } from '../lib/rapportMois'
 
@@ -128,7 +128,7 @@ export default function RapportMoisDocument({ r }) {
             {r.caisse.fermetures > 0 && <div><dt>Emporté de la caisse</dt><dd>{formatFCFA(r.caisse.emporte)}</dd></div>}
             {r.livraisons.aEncaisser > 0 && <div><dt>Livraisons à encaisser</dt><dd className="texte-danger">{formatFCFA(r.livraisons.aEncaisser)}</dd></div>}
             <div><dt>Pains mis en vente</dt><dd>{formatNombre(r.pains.fabrique)}</dd></div>
-            <div><dt>Farine utilisée</dt><dd>{r.farine.kg == null ? 'Non saisie' : `${formatKg(r.farine.kg)} kg`}{r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}</dd></div>
+            <div><dt>Farine utilisée</dt><dd>{texteFarineUtilisee(r.farine)}{r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}</dd></div>
             <div><dt>Invendus</dt><dd>{formatNombre(r.invendus.restant)} pains{r.invendus.valeurPerdue > 0 ? ` · pertes ${formatFCFA(r.invendus.valeurPerdue)}` : ''}</dd></div>
           </dl>
         </div>

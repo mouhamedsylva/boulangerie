@@ -1,36 +1,62 @@
 // Farine du jour, en kilos.
-// donnees.farine = [{ id: 'AAAA-MM-JJ', date: 'AAAA-MM-JJ', kg?, restant? }] : une ligne par jour.
-//   kg      = farine utilisée dans la journée
-//   restant = farine restant en stock (fin de journée)
+// donnees.farine = [{ id: 'AAAA-MM-JJ', date: 'AAAA-MM-JJ', kg?, kgPatisserie?, restant? }] : une ligne par jour.
+//   kg           = farine utilisée par la boulangerie dans la journée
+//   kgPatisserie = farine utilisée par la pâtisserie (même stock de farine)
+//   restant      = farine restant en stock (fin de journée), commune aux deux activités
 
-export const KG_PAR_SAC = 50
+import { KG_PAR_SAC, stockFarineA } from './stock'
+import { aujourdhui } from './format'
+export { KG_PAR_SAC }
+
+// Kilos utilisés un jour pour une activité ('boulangerie', 'patisserie' ou 'tout' = les deux) ; null = non saisi
+export function kgActivite(f, activite = 'tout') {
+  if (!f) return null
+  if (activite === 'boulangerie') return f.kg ?? null
+  if (activite === 'patisserie') return f.kgPatisserie ?? null
+  if (f.kg == null && f.kgPatisserie == null) return null
+  return Math.round(((Number(f.kg) || 0) + (Number(f.kgPatisserie) || 0)) * 100) / 100
+}
 
 export function farineDuJour(donnees, date) {
   return (donnees.farine || []).find((f) => f.date === date) || {}
 }
 
-// champ : 'kg' ou 'restant' ; valeur undefined = champ effacé.
+// champ : 'kg', 'kgPatisserie' ou 'restant' ; valeur undefined = champ effacé.
 // La ligne du jour disparaît quand les deux champs sont vides.
 export function avecFarine(d, date, champ, valeur) {
   const actuel = (d.farine || []).find((f) => f.date === date) || { id: date, date }
   const suivant = { ...actuel, [champ]: valeur }
   if (valeur === undefined) delete suivant[champ]
   const autres = (d.farine || []).filter((f) => f.date !== date)
-  if (suivant.kg === undefined && suivant.restant === undefined) return { ...d, farine: autres }
+  if (suivant.kg === undefined && suivant.kgPatisserie === undefined && suivant.restant === undefined) return { ...d, farine: autres }
   return { ...d, farine: [...autres, suivant].sort((a, b) => a.date.localeCompare(b.date)) }
 }
 
-// Utilisée : somme de la période ; restante : stock au dernier jour renseigné
-export function farinePeriode(donnees, debut, fin) {
+// Utilisée : somme de la période (pour l'activité de la vue, ou les deux).
+// Restante : stock calculé (poids entré − farine utilisée) en fin de période ; sinon, ancienne saisie manuelle.
+export function farinePeriode(donnees, debut, fin, activite = donnees.activite || 'tout') {
   const jours = (donnees.farine || []).filter((f) => f.date >= debut && f.date <= fin).sort((a, b) => a.date.localeCompare(b.date))
-  const utilises = jours.filter((f) => f.kg != null)
-  const stock = [...jours].reverse().find((f) => f.restant != null)
+  const somme = (act) => Math.round(jours.reduce((t, f) => t + (Number(kgActivite(f, act)) || 0), 0) * 100) / 100
+  const utilises = jours.filter((f) => kgActivite(f, activite) != null)
+  const jusqua = fin < aujourdhui() ? fin : aujourdhui()
+  const calcule = stockFarineA(donnees.complet || donnees, jusqua)
+  const stock = calcule !== null ? { restant: calcule, date: jusqua } : [...jours].reverse().find((f) => f.restant != null)
   return {
-    kg: Math.round(utilises.reduce((t, f) => t + (Number(f.kg) || 0), 0) * 100) / 100,
+    kg: somme(activite),
+    // détail par activité : seulement pour les deux activités ensemble
+    ...(activite === 'tout' ? { boulangerie: somme('boulangerie'), patisserie: somme('patisserie') } : {}),
     jours: utilises.length,
     restant: stock?.restant ?? null,
     dateRestant: stock?.date ?? null,
   }
+}
+
+// « 52 kg » ou, si la pâtisserie a utilisé de la farine, « 52 kg (boulangerie 50 · pâtisserie 2) »
+// f = { kg, boulangerie, patisserie } (kg = total)
+export function texteFarineUtilisee(f, vide = 'Non saisie') {
+  if (f?.kg == null) return vide
+  const total = `${formatKg(f.kg)} kg`
+  return Number(f.patisserie) > 0 ? `${total} (boulangerie ${formatKg(f.boulangerie || 0)} · pâtisserie ${formatKg(f.patisserie)})` : total
 }
 
 // 12.5 -> « 12,5 » ; 1250 -> « 1 250 »

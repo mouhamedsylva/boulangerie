@@ -3,8 +3,11 @@ import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Truck, TriangleAler
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
 import { ORIGINES_LIVRAISON, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
-import { avecFarine, farineDuJour, formatKg, libelleSacs } from '../lib/farine'
-import { Badge, EnTetePage, Kpi, Vide } from '../components/ui'
+import { avecFarine, farineDuJour, formatKg, kgActivite, libelleSacs } from '../lib/farine'
+import { avecPatisserie } from '../lib/activite'
+import { calculateurStock, depuisKg, matiereFarine, stockFarineA } from '../lib/stock'
+import { nouvelId } from '../lib/store'
+import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { estCloture } from '../lib/cloture'
 import { reventeParProduit } from '../lib/invendus'
 import CarteInvendus from '../components/Invendus'
@@ -64,41 +67,139 @@ function LigneKg({ id, titre, description, valeur, aide, onValeur, verrouille })
   )
 }
 
-// Farine du jour : utilisée et restante en stock
+// Farine du jour. Un seul stock de farine pour les deux activités :
+// chacune note les kilos qu'elle a utilisés ; le stock (poids entré une fois + achats − farine utilisée)
+// est calculé automatiquement.
 function ChampFarine({ donnees, setDonnees, date, verrouille }) {
-  const jour = farineDuJour(donnees, date)
-  const veille = farineDuJour(donnees, ajouterJours(date, -1))
+  const complet = donnees.complet || donnees
+  const jour = farineDuJour(complet, date)
   const enregistrer = (champ) => (v) => setDonnees((d) => avecFarine(d, date, champ, v))
+  const [saisieStock, setSaisieStock] = useState(false)
+  const deux = avecPatisserie(complet)
+  const vue = donnees.activite || 'tout'
+  const lignes = [
+    vue !== 'patisserie' && { champ: 'kg', id: 'farine-jour', titre: deux ? 'Farine utilisée — boulangerie' : 'Farine utilisée', description: deux ? 'Kilos pris dans le stock de farine pour le pain' : 'Kilos de farine utilisés dans la journée' },
+    deux && vue !== 'boulangerie' && { champ: 'kgPatisserie', id: 'farine-patisserie', titre: 'Farine utilisée — pâtisserie', description: 'Kilos pris dans le même stock de farine' },
+  ].filter(Boolean)
+  // Stock calculé : la veille au soir, puis après la farine utilisée ce jour
+  const calc = calculateurStock(complet)
+  const avant = stockFarineA(complet, ajouterJours(date, -1), calc)
+  const apres = stockFarineA(complet, date, calc)
+  const utilise = kgActivite(jour) || 0
+  // Détail du calcul : stock d'hier soir + achats du jour − farine utilisée (ou pesée du jour)
+  const mf = matiereFarine(complet)
+  const duJour = mf ? calc.mouvements.filter((m) => m.matiereId === mf.id && m.date === date) : []
+  const enKg = (q) => q / depuisKg(1, mf.unite)
+  const pese = duJour.some((m) => m.type === 'inventaire')
+  const achats = duJour.filter((m) => m.type === 'achat').reduce((t, m) => t + enKg(m.quantite), 0)
+  const pertes = duJour.filter((m) => m.type === 'perte').reduce((t, m) => t + enKg(m.quantite), 0)
+  const detail = pese
+    ? 'Pesée du jour'
+    : avant !== null && (utilise > 0 || achats > 0 || pertes > 0)
+      ? `${formatKg(avant)} kg${achats > 0 ? ` + ${formatKg(achats)} kg achetés` : ''}${pertes > 0 ? ` − ${formatKg(pertes)} kg perdus` : ''}${utilise > 0 ? ` − ${formatKg(utilise)} kg utilisés` : ''}`
+      : ''
   return (
     <section className="carte champ-farine">
       <span className="kpi-icone"><Wheat size={18} /></span>
       <div className="champ-farine-lignes">
-        <LigneKg
-          id="farine-jour"
-          titre="Farine utilisée"
-          description="Kilos de farine utilisés dans la journée"
-          valeur={jour.kg}
-          aide={jour.kg != null ? libelleSacs(jour.kg) : 'Non saisie'}
-          onValeur={enregistrer('kg')}
-          verrouille={verrouille}
-        />
-        <LigneKg
-          id="farine-restante"
-          titre="Farine restante"
-          description="Kilos de farine qui restent en stock"
-          valeur={jour.restant}
-          aide={
-            jour.restant != null
-              ? libelleSacs(jour.restant)
-              : veille.restant != null
-                ? `Hier : ${formatKg(veille.restant)} kg restants`
-                : 'Non saisie'
-          }
-          onValeur={enregistrer('restant')}
-          verrouille={verrouille}
-        />
+        {lignes.map((l) => (
+          <LigneKg
+            key={l.champ}
+            id={l.id}
+            titre={l.titre}
+            description={l.description}
+            valeur={jour[l.champ]}
+            aide={jour[l.champ] != null ? libelleSacs(jour[l.champ]) : 'Non saisie'}
+            onValeur={enregistrer(l.champ)}
+            verrouille={verrouille}
+          />
+        ))}
+        <div className="ligne-farine ligne-farine-stock">
+          <span className="libelle-stock">
+            <strong>Farine en stock</strong>
+            <span className="discret">{deux ? 'Stock commun (boulangerie et pâtisserie), calculé automatiquement' : 'Calculée automatiquement : stock − farine utilisée'}</span>
+          </span>
+          <strong className={`valeur-stock ${apres !== null && apres <= 0 ? 'texte-danger' : ''}`} id="farine-stock">
+            {apres === null ? '—' : `${formatKg(apres)} kg`}
+          </strong>
+          <span className="discret champ-farine-aide">
+            {apres === null
+              ? 'Entrez le poids de farine que vous avez en stock'
+              : <>{detail ? `${detail} · ` : ''}{libelleSacs(Math.max(0, apres))}</>}
+            {' '}<button type="button" className="btn-lien" onClick={() => setSaisieStock(true)}>{apres === null ? 'Entrer le stock' : 'Corriger le stock'}</button>
+          </span>
+        </div>
       </div>
+      {saisieStock && <FormStockFarine complet={complet} setDonnees={setDonnees} date={date} apres={apres} utilise={utilise} onFermer={() => setSaisieStock(false)} />}
     </section>
+  )
+}
+
+// Poids total de farine en stock : devient le point de départ (inventaire) du stock de farine
+const NOTE_POIDS = 'Poids de farine en stock'
+function FormStockFarine({ complet, setDonnees, date, apres, utilise, onFermer }) {
+  const [texte, setTexte] = useState('')
+  const [moment, setMoment] = useState(utilise > 0 ? 'apres' : 'avant')
+  const [erreur, setErreur] = useState('')
+  const kg = Number(texte.replace(/\s/g, '').replace(',', '.'))
+  function enregistrer(e) {
+    e.preventDefault()
+    if (texte.trim() === '' || !Number.isFinite(kg) || kg < 0) return setErreur('Indiquez un poids valable en kg (ex. 1250 ou 37,5).')
+    // « Avant la production » : stock de la veille au soir ; « Après » : stock de ce soir
+    const jourInventaire = moment === 'avant' ? ajouterJours(date, -1) : date
+    setDonnees((d) => {
+      let suite = d
+      let m = matiereFarine(suite)
+      if (!m) {
+        m = { id: nouvelId(), nom: 'Farine', unite: 'kg', prix: 0, lieeFarine: true, majLe: new Date().toISOString() }
+        suite = { ...suite, matieres: [...(suite.matieres || []), m] }
+      }
+      // Les anciennes « farines restantes » saisies à la main ce jour-là ou après prendraient le dessus : on les retire
+      for (const x of (suite.farine || []).filter((y) => y.date >= jourInventaire && y.restant != null)) suite = avecFarine(suite, x.date, 'restant', undefined)
+      const mouvement = { id: nouvelId(), date: jourInventaire, matiereId: m.id, type: 'inventaire', quantite: Math.round(depuisKg(kg, m.unite) * 1000) / 1000, le: new Date().toISOString(), note: NOTE_POIDS }
+      // Une correction remplace les poids entrés ici auparavant pour ce jour-là ou après
+      const remplaces = (x) => x.matiereId === m.id && x.type === 'inventaire' && x.note === NOTE_POIDS && x.date >= jourInventaire
+      return { ...suite, mouvements: [...(suite.mouvements || []).filter((x) => !remplaces(x)), mouvement] }
+    })
+    onFermer()
+  }
+  const matiere = matiereFarine(complet)
+  return (
+    <Modale
+      ouverte
+      titre="Farine en stock"
+      onFermer={onFermer}
+      pied={
+        <>
+          <button className="btn btn-secondaire" onClick={onFermer}>Annuler</button>
+          <button className="btn btn-principal" type="submit" form="form-stock-farine">Enregistrer</button>
+        </>
+      }
+    >
+      <form id="form-stock-farine" className="formulaire" onSubmit={enregistrer}>
+        <p className="aide">Pesez ou comptez toute la farine que vous avez (sacs entamés compris). L’application retirera ensuite automatiquement la farine utilisée chaque jour, et ajoutera les sacs achetés (page Stock matières).</p>
+        <label className="champ">
+          <span>Poids total de farine en stock</span>
+          <div className="champ-suffixe">
+            <input autoFocus type="text" inputMode="decimal" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="ex. 1250" aria-label="Poids total de farine en stock" />
+            <span>kg</span>
+          </div>
+        </label>
+        {Number.isFinite(kg) && kg > 0 && <p className="aide">Soit {libelleSacs(kg)}.</p>}
+        <div className="segment" role="tablist" aria-label="Moment de la pesée">
+          <button type="button" role="tab" aria-selected={moment === 'avant'} onClick={() => setMoment('avant')}>Avant la production du jour</button>
+          <button type="button" role="tab" aria-selected={moment === 'apres'} onClick={() => setMoment('apres')}>En fin de journée</button>
+        </div>
+        <p className="aide">
+          {moment === 'avant'
+            ? `La farine utilisée ce jour (${formatKg(utilise)} kg) sera retirée de ce poids.`
+            : 'La farine utilisée ce jour est déjà sortie : ce poids est le stock de ce soir.'}
+          {apres !== null && ` Stock calculé actuellement : ${formatKg(apres)} kg.`}
+          {!matiere && ' La matière « Farine » sera créée dans Stock matières (vous pourrez y indiquer son prix).'}
+        </p>
+        {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
+      </form>
+    </Modale>
   )
 }
 
@@ -259,7 +360,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
 
       <JournalJour donnees={donnees} date={date} />
 
-      {donnees.activite !== 'patisserie' && <ChampFarine key={date} donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />}
+      <ChampFarine key={date} donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />
 
       {donnees.activite !== 'patisserie' && <ChampRepas donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />}
 

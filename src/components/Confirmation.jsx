@@ -33,7 +33,7 @@ export function Confirmations() {
       onFermer={() => repondre(false)}
       pied={
         <>
-          <button className="btn btn-secondaire" onClick={() => repondre(false)}>{demande?.annuler}</button>
+          {demande?.annuler && <button className="btn btn-secondaire" onClick={() => repondre(false)}>{demande.annuler}</button>}
           <button ref={bouton} className={`btn ${demande?.danger ? 'btn-danger' : 'btn-primaire'}`} onClick={() => repondre(true)}>{demande?.confirmer}</button>
         </>
       }

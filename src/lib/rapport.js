@@ -2,7 +2,7 @@
 // Mise en forme WhatsApp : *gras*. Envoi en un clic via un lien wa.me.
 import { aujourdhui, bornesPeriode, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from './format'
 import { donneesRapportMois, evolution } from './rapportMois'
-import { formatKg } from './farine'
+import { formatKg, texteFarineUtilisee } from './farine'
 import { resumeDestinations } from './invendus'
 import { heureTicket } from './caisse'
 import { donneesRapportJour } from './rapportJour'
@@ -100,7 +100,7 @@ export function rapportJour(donnees, date) {
     ...section('CAISSE'),
     ...(lignesCaisse(r).length ? lignesCaisse(r).map((l) => `• ${l.replaceAll('*', '')}`) : ['• Wave non saisi (caisses par activité ci-dessus)']),
     ...section('PRODUCTION'),
-    `• Farine : ${r.farine.kg == null ? 'utilisée non saisie' : `${formatKg(r.farine.kg)} kg utilisés`}${r.farine.restant == null ? '' : ` · reste ${formatKg(r.farine.restant)} kg`}`,
+    `• Farine : ${r.farine.kg == null ? 'utilisée non saisie' : `${texteFarineUtilisee(r.farine)} utilisés`}${r.farine.restant == null ? '' : ` · reste ${formatKg(r.farine.restant)} kg`}`,
     ...(lignesInvendus(r.invendus).length ? lignesInvendus(r.invendus).map((l) => `• ${l.replaceAll('*', '')}`) : ['• Invendus : aucun']),
     ...section('DÉPENSES'),
     `• Total payé : ${formatFCFA(r.depenses.total)}${r.depenses.nombre ? ` (${pluriel(r.depenses.nombre, 'achat')})` : ''}`,
@@ -152,7 +152,7 @@ export function rapportMois(donnees, mois) {
     ...(r.livraisons.aEncaisser ? [`• Livraisons à encaisser : ${formatFCFA(r.livraisons.aEncaisser)}`] : []),
     ...section('PRODUCTION'),
     `• Pains mis en vente : ${formatNombre(r.pains.fabrique)} · écoulement ${Math.round(r.pains.ecoulement * 100)} %`,
-    `• Farine : ${r.farine.kg == null ? 'non saisie' : `${formatKg(r.farine.kg)} kg utilisés (${pluriel(r.farine.jours, 'jour')})`}${r.farine.restant == null ? '' : ` · reste ${formatKg(r.farine.restant)} kg`}`,
+    `• Farine : ${r.farine.kg == null ? 'non saisie' : `${texteFarineUtilisee(r.farine)} utilisés (${pluriel(r.farine.jours, 'jour')})`}${r.farine.restant == null ? '' : ` · reste ${formatKg(r.farine.restant)} kg`}`,
     ...lignesInvendus(r.invendus).map((l) => `• ${l.replaceAll('*', '')}`),
     ...section(`DÉPENSES${r.parActivite ? ' (COMMUNES)' : ''}`),
     `• Total payé : ${formatFCFA(r.depenses.total)} (${pluriel(r.depenses.nombre, 'achat')})`,

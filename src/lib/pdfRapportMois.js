@@ -2,7 +2,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { aujourdhui, formatDateFr, formatFCFA, formatNombre, formatPourcent } from './format'
-import { formatKg } from './farine'
+import { formatKg, texteFarineUtilisee } from './farine'
 import { ACCENT, BORD, DANGER, ENCRE, FOND, GRIS, M, TEXTE, enTeteDocument, etiquette, piedDePage } from './pdf'
 import { evolution, nomFichierRapport } from './rapportMois'
 import { rapportMois } from './rapport'
@@ -187,7 +187,7 @@ export function construirePDFRapportMois(r) {
     ...(r.caisse.fermetures > 0 ? [['Emporté de la caisse', formatFCFA(r.caisse.emporte)]] : []),
     ...(r.livraisons.aEncaisser > 0 ? [['Livraisons à encaisser', formatFCFA(r.livraisons.aEncaisser), 'danger']] : []),
     ['Pains mis en vente', formatNombre(r.pains.fabrique)],
-    ['Farine utilisée', `${r.farine.kg == null ? 'Non saisie' : `${formatKg(r.farine.kg)} kg`}${r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}`],
+    ['Farine utilisée', `${texteFarineUtilisee(r.farine)}${r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}`],
     ['Invendus', `${formatNombre(r.invendus.restant)} pains${r.invendus.valeurPerdue > 0 ? ` · pertes ${formatFCFA(r.invendus.valeurPerdue)}` : ''}`],
   ]
   let yD = y + 3

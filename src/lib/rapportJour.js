@@ -2,7 +2,7 @@
 // en document (aperçu à l'écran), en PDF et en message WhatsApp.
 // Journée clôturée : on part du récapitulatif figé à la clôture.
 import { PREMIER_JOUR, ajouterJours, formatDateLongue, formatFCFA, formatNombre } from './format'
-import { formatKg } from './farine'
+import { formatKg, texteFarineUtilisee } from './farine'
 import { resumeDestinations } from './invendus'
 import { evolution } from './rapportMois'
 import { calculerInventaire } from './inventaire'
@@ -96,7 +96,7 @@ export function caisseJour(r, moins = '−') {
     ['Attendu', formatFCFA(c.attendu)],
     ['Écart de caisse', ecart == null ? '—' : signe(ecart), ecart == null ? null : ecart < 0 ? 'danger' : 'succes'],
     ...(c.laisse != null ? [['Laissé dans la caisse', formatFCFA(c.laisse)], [`Emporté${c.emportePar ? ` par ${c.emportePar}` : ''}`, formatFCFA(c.emporte), 'fort']] : []),
-    ['Farine utilisée', `${r.farine.kg == null ? 'Non saisie' : `${formatKg(r.farine.kg)} kg`}${r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}`],
+    ['Farine utilisée', `${texteFarineUtilisee(r.farine)}${r.farine.restant != null ? ` · reste ${formatKg(r.farine.restant)} kg` : ''}`],
     ['Invendus', `${pluriel(r.invendus.restant, 'pain')}${resumeDestinations(r.invendus) ? ` · ${resumeDestinations(r.invendus)}` : ''}`],
     ...(r.invendus.valeurPerdue > 0 ? [['Pertes (jetés + donnés)', formatFCFA(r.invendus.valeurPerdue), 'danger']] : []),
   ]

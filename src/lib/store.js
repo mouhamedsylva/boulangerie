@@ -40,7 +40,7 @@ const DONNEES_INITIALES = {
   decharges: [],
   // sacs de pains invendus (50 kg) vendus, un total par jour (suivi à part) : voir lib/sacs.js
   sacs: [],
-  // matières premières (prix d'achat par unité) pour le coût de revient : voir lib/couts.js
+  // matières premières (prix d'achat par unité) : voir lib/matieres.js et lib/stock.js
   matieres: [],
   // journal des modifications (clôtures, réouvertures, absences de livraison) : voir lib/journal.js
   journal: [],

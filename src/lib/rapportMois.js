@@ -115,7 +115,7 @@ export function donneesRapportMois(donnees, mois) {
       laisse: retraits.laisse,
       emporte: retraits.emporte,
     },
-    farine: { kg: farine.jours ? farine.kg : null, jours: farine.jours, restant: farine.restant ?? null },
+    farine: { kg: farine.jours ? farine.kg : null, boulangerie: farine.boulangerie, patisserie: farine.patisserie, jours: farine.jours, restant: farine.restant ?? null },
     invendus,
     livraisons: { nombre: livrees.length, aEncaisser },
     resultat,

@@ -3,7 +3,7 @@
 // Tout est recalculé à partir des saisies : rien de nouveau à noter.
 import { calculerInventaire } from './inventaire'
 import { depensesPayees, depensesPeriode, repartitionParArticle, totalDepenses } from './depenses'
-import { farinePeriode, formatKg } from './farine'
+import { farinePeriode, formatKg, kgActivite } from './farine'
 import { DESTINATIONS, bilanInvendus, invendusParProduit } from './invendus'
 import { depuisBoutique, estPayee, livraisonsPeriode, livresParProduit } from './livraisons'
 import { retraitsPeriode } from './fondCaisse'
@@ -105,7 +105,7 @@ export function calculerStatistiques(donnees, debut, fin) {
       vendu: tj.vendu,
       fabrique: tj.fabrique,
       livre: tj.livre,
-      farine: f?.kg != null ? Number(f.kg) || 0 : null,
+      farine: kgActivite(f, donnees.activite || 'tout'),
       pertes: inv.valeurPerdue,
       depenses: depensesJour.get(date) || 0,
       caisse: ecartCaisse(complet, date, activite),

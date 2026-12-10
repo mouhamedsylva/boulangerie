@@ -44,7 +44,7 @@ export const activiteParCategorie = (categorie) => (categorie === 'Pâtisserie' 
 
 // Vue des données limitée à une activité. LECTURE SEULE : les écritures passent
 // toujours par setDonnees((d) => …) sur les données complètes.
-// Les repas du personnel et la farine relèvent de la boulangerie.
+// Les repas du personnel relèvent de la boulangerie ; la farine est un stock commun (kilos utilisés par activité).
 export function vueActivite(donnees, activite) {
   if (!activite || activite === 'tout') return { ...donnees, activite: 'tout', complet: donnees }
   const vue = {
@@ -65,10 +65,9 @@ export function vueActivite(donnees, activite) {
   vue.decharges = (donnees.decharges || []).filter((d) => activiteDecharge(d) === activite)
   vue.abonnements = (donnees.abonnements || []).filter((a) => activiteAbonnement(a) === activite)
   if (activite === 'patisserie') {
-    // Sacs de pains invendus, repas du personnel et farine : boulangerie
+    // Sacs de pains invendus et repas du personnel : boulangerie
     vue.sacs = []
     vue.repas = []
-    vue.farine = []
   }
   return vue
 }

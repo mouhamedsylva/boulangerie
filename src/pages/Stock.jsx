@@ -2,12 +2,13 @@ import { useCallback, useMemo, useState } from 'react'
 import { Boxes, ClipboardCheck, PackageMinus, PackagePlus, Pencil, Plus, Scale, Trash2, TriangleAlert, Wallet, Wheat } from 'lucide-react'
 import { aujourdhui, formatDateFr, formatFCFA, formatNombre } from '../lib/format'
 import { STATUTS_STOCK, TYPES_MOUVEMENT, calculateurStock, formatQuantite } from '../lib/stock'
-import { formatCout } from '../lib/couts'
+import { formatCout } from '../lib/matieres'
 import { AFFECTATIONS_DEPENSE } from '../lib/activite'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import FormMatiere from '../components/FormMatiere'
 import { demander } from '../lib/confirmation'
+import { KG_PAR_SAC } from '../lib/stock'
 
 const nombre = (v) => {
   const x = Number(String(v ?? '').replace(',', '.'))
@@ -38,33 +39,51 @@ export default function Stock({ donnees, setDonnees, allerA }) {
   const nomMatiere = (id) => matieres.find((x) => x.id === id)
 
   // ---------- Formulaire d'un mouvement ----------
+  // Achat en sacs : possible pour une matière comptée en kg (la farine par défaut)
+  const prixSac = (y, kg = KG_PAR_SAC) => (y?.prix ? String(Math.round(y.prix * kg)) : '')
   function ouvrir(type, m) {
     setErreur('')
-    setMouvement({ type, matiereId: m?.id || matieres[0]?.id || '', date: jour, quantite: '', prix: m ? String(m.prix ?? '') : String(matieres[0]?.prix ?? ''), note: '', depense: type === 'achat', activite: 'boulangerie', majPrix: true })
+    const y = m || matieres.find((x) => x.lieeFarine) || matieres[0]
+    setMouvement({
+      type, matiereId: y?.id || '', date: jour, quantite: '', prix: String(y?.prix ?? ''), note: '', depense: type === 'achat', activite: y?.lieeFarine ? 'commune' : 'boulangerie', majPrix: true,
+      enSacs: y?.unite === 'kg' && !!y?.lieeFarine, sacs: '', kgParSac: String(KG_PAR_SAC), prixSac: prixSac(y),
+    })
   }
   const fermer = useCallback(() => setMouvement(null), [])
   const mat = mouvement && nomMatiere(mouvement.matiereId)
   const estimeAvant = mouvement?.type === 'inventaire' && mat ? calc.stockA(mat, mouvement.date).stock : null
+  // Achat en sacs : quantité = sacs × kg par sac ; prix du kg = prix du sac ÷ kg par sac
+  const enSacs = mouvement?.type === 'achat' && mat?.unite === 'kg' && mouvement.enSacs
+  const sacs = enSacs ? nombre(mouvement.sacs) : NaN
+  const kgParSac = enSacs ? nombre(mouvement.kgParSac) : NaN
+  const prixDuSac = enSacs ? nombre(mouvement.prixSac) : NaN
 
   function enregistrer(e) {
     e.preventDefault()
-    const x = mouvement
+    if (enSacs) {
+      if (!(sacs > 0)) return setErreur('Indiquez le nombre de sacs achetés.')
+      if (!(kgParSac > 0)) return setErreur('Indiquez le poids d’un sac (kg).')
+      if (!(prixDuSac >= 0) || String(mouvement.prixSac).trim() === '') return setErreur('Indiquez le prix d’un sac.')
+    }
+    const x = enSacs ? { ...mouvement, quantite: String(sacs * kgParSac), prix: String(prixDuSac / kgParSac) } : mouvement
     const q = nombre(x.quantite)
     if (!mat) return setErreur('Choisissez une matière première.')
     if (!x.date) return setErreur('Indiquez la date.')
     if (!(q >= 0) || x.quantite.trim() === '' || (x.type !== 'inventaire' && q === 0)) return setErreur('Indiquez une quantité valable.')
     const prix = x.type === 'achat' ? nombre(x.prix) : null
     if (x.type === 'achat' && !(prix >= 0)) return setErreur('Indiquez le prix payé pour une unité.')
+    const libelleSacs = enSacs ? `${formatQuantite(sacs)} sac${sacs > 1 ? 's' : ''} de ${formatQuantite(kgParSac)} kg` : null
     const id = nouvelId()
     const depenseId = x.type === 'achat' && x.depense ? nouvelId() : undefined
     const m = { id, date: x.date, matiereId: mat.id, type: x.type, quantite: Math.round(q * 1000) / 1000, le: new Date().toISOString() }
     if (prix !== null) m.prix = Math.round(prix * 100) / 100
     if (x.note.trim()) m.note = x.note.trim()
     if (depenseId) m.depenseId = depenseId
+    if (enSacs) Object.assign(m, { sacs, kgParSac, prixSac: prixDuSac })
     setDonnees((d) => {
       let suite = { ...d, mouvements: [...(d.mouvements || []), m] }
       if (depenseId) {
-        const dep = { id: depenseId, date: x.date, article: mat.nom, quantite: `${formatQuantite(q)} ${mat.unite}`, montant: Math.round(q * prix), statut: 'achete', activite: x.activite, mouvementId: id }
+        const dep = { id: depenseId, date: x.date, article: mat.nom, quantite: libelleSacs || `${formatQuantite(q)} ${mat.unite}`, montant: Math.round(enSacs ? sacs * prixDuSac : q * prix), statut: 'achete', activite: x.activite, mouvementId: id }
         suite = { ...suite, depenses: [...(suite.depenses || []), dep] }
       }
       if (x.type === 'achat' && x.majPrix && prix !== mat.prix) {
@@ -83,6 +102,17 @@ export default function Stock({ donnees, setDonnees, allerA }) {
       mouvements: (d.mouvements || []).filter((x) => x.id !== m.id),
       ...(lie ? { depenses: (d.depenses || []).filter((x) => x.id !== m.depenseId) } : {}),
     }))
+  }
+
+  // Supprimer une matière : seulement sans mouvement (l'historique du stock est conservé)
+  async function supprimerMatiere(m) {
+    const n = (donnees.mouvements || []).filter((x) => x.matiereId === m.id).length
+    if (n > 0) {
+      await demander({ titre: 'Suppression impossible', message: `${m.nom} a ${n} mouvement${n > 1 ? 's' : ''} de stock (achats, inventaires, pertes).`, details: 'Supprimez d’abord ces mouvements, ou gardez la matière.', confirmer: 'Compris', annuler: null })
+      return
+    }
+    if (!(await demander({ titre: 'Supprimer la matière', message: `Supprimer « ${m.nom} » des matières premières ?`, confirmer: 'Supprimer', danger: true }))) return
+    setDonnees((d) => ({ ...d, matieres: (d.matieres || []).filter((x) => x.id !== m.id) }))
   }
 
   return (
@@ -117,12 +147,12 @@ export default function Stock({ donnees, setDonnees, allerA }) {
         <div className="carte-entete">
           <div>
             <h2>Stock estimé aujourd’hui</h2>
-            <p>Dernier inventaire + achats − pertes − consommation de la production (recettes, ou farine saisie).</p>
+            <p>Dernier inventaire + achats − pertes. Farine : moins les kilos notés chaque jour par la boulangerie et la pâtisserie.</p>
           </div>
           <button className="btn btn-secondaire" onClick={() => setMatiere({})}><Plus size={15} /> Nouvelle matière</button>
         </div>
         {matieres.length === 0 ? (
-          <Vide icone={Wheat} titre="Aucune matière première" texte="Ajoutez vos matières (farine, levure, sel…), puis faites un inventaire de départ. Les recettes se définissent dans « Coûts et marges »." />
+          <Vide icone={Wheat} titre="Aucune matière première" texte="Ajoutez vos matières (farine, levure, sel…), puis faites un inventaire de départ." />
         ) : (
           <div className="tableau-conteneur">
             <table className="tableau tableau-stock">
@@ -146,7 +176,7 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                     <tr key={m.id}>
                       <td>
                         <strong>{m.nom}</strong>
-                        <div className="discret petit">{formatCout(m.prix)} / {m.unite}{m.lieeFarine ? ' · farine saisie chaque jour' : ''}</div>
+                        <div className="discret petit">{formatCout(m.prix)} / {m.unite}{m.lieeFarine ? ' · stock commun boulangerie + pâtisserie' : ''}</div>
                       </td>
                       <td className={`num fort ${e.statut === 'rupture' ? 'texte-danger' : ''}`}>{e.stock === null ? '—' : `${formatQuantite(e.stock)} ${m.unite}`}</td>
                       <td className="num">{e.seuil === null ? <span className="discret">—</span> : `${formatQuantite(e.seuil)} ${m.unite}`}</td>
@@ -162,6 +192,7 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                         <button className="btn-icone" title="Inventaire" aria-label={`Inventaire de ${m.nom}`} onClick={() => ouvrir('inventaire', m)}><ClipboardCheck size={16} /></button>
                         <button className="btn-icone" title="Perte" aria-label={`Perte de ${m.nom}`} onClick={() => ouvrir('perte', m)}><PackageMinus size={16} /></button>
                         <button className="btn-icone" title="Modifier" aria-label={`Modifier ${m.nom}`} onClick={() => setMatiere(m)}><Pencil size={16} /></button>
+                        <button className="btn-icone btn-icone-danger" title="Supprimer" aria-label={`Supprimer ${m.nom}`} onClick={() => supprimerMatiere(m)}><Trash2 size={16} /></button>
                       </td>
                     </tr>
                   )
@@ -169,12 +200,6 @@ export default function Stock({ donnees, setDonnees, allerA }) {
               </tbody>
             </table>
           </div>
-        )}
-        {matieres.length > 0 && !(donnees.produits || []).some((p) => p.recette) && (
-          <p className="aide carte-corps">
-            Aucune recette n’est encore définie : la consommation ne peut pas être calculée.{' '}
-            <button className="btn-lien" onClick={() => allerA('couts')}>Définir les recettes (Coûts et marges)</button>
-          </p>
         )}
       </section>
 
@@ -203,9 +228,9 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                   return (
                     <tr key={m.id}>
                       <td>{formatDateFr(m.date)}</td>
-                      <td><Badge ton={t.ton}>{t.libelle}</Badge></td>
+                      <td><Badge ton={t.ton}>{m.auto ? 'Farine restante' : t.libelle}</Badge></td>
                       <td>{x?.nom || <span className="discret">matière supprimée</span>}</td>
-                      <td className="num">{m.type === 'perte' ? '− ' : m.type === 'achat' ? '+ ' : ''}{formatQuantite(m.quantite)} {x?.unite}</td>
+                      <td className="num">{m.type === 'perte' ? '− ' : m.type === 'achat' ? '+ ' : ''}{formatQuantite(m.quantite)} {x?.unite}{m.sacs ? <div className="discret petit">{formatQuantite(m.sacs)} sac{m.sacs > 1 ? 's' : ''} × {formatQuantite(m.kgParSac)} kg</div> : null}</td>
                       <td className="num">
                         {m.type === 'achat' && m.prix != null && formatFCFA(m.quantite * m.prix)}
                         {ec && (
@@ -217,7 +242,9 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                       </td>
                       <td className="discret">{m.note || (m.depenseId ? 'ajouté aux dépenses' : '')}</td>
                       <td className="col-actions">
-                        <button className="btn-icone btn-icone-danger" aria-label="Supprimer le mouvement" onClick={() => supprimer(m)}><Trash2 size={15} /></button>
+                        {m.auto
+                          ? <button className="btn-icone" title="Modifier dans la Saisie journalière" aria-label="Modifier dans la Saisie journalière" onClick={() => allerA('saisie')}><Pencil size={15} /></button>
+                          : <button className="btn-icone btn-icone-danger" aria-label="Supprimer le mouvement" onClick={() => supprimer(m)}><Trash2 size={15} /></button>}
                       </td>
                     </tr>
                   )
@@ -251,7 +278,7 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                 <span>Matière première</span>
                 <select value={mouvement.matiereId} onChange={(e) => {
                   const y = nomMatiere(e.target.value)
-                  setMouvement({ ...mouvement, matiereId: e.target.value, prix: String(y?.prix ?? '') })
+                  setMouvement({ ...mouvement, matiereId: e.target.value, prix: String(y?.prix ?? ''), enSacs: y?.unite === 'kg' && !!y?.lieeFarine, prixSac: prixSac(y, nombre(mouvement.kgParSac) || KG_PAR_SAC) })
                 }}>
                   {matieres.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}
                 </select>
@@ -261,7 +288,45 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                 <input type="date" value={mouvement.date} max={jour} onChange={(e) => setMouvement({ ...mouvement, date: e.target.value })} />
               </label>
             </div>
-            <div className="champs-2">
+            {mouvement.type === 'achat' && mat?.unite === 'kg' && (
+              <div className="segment" role="tablist" aria-label="Acheté en">
+                <button type="button" role="tab" aria-selected={!!mouvement.enSacs} onClick={() => setMouvement({ ...mouvement, enSacs: true })}>En sacs</button>
+                <button type="button" role="tab" aria-selected={!mouvement.enSacs} onClick={() => setMouvement({ ...mouvement, enSacs: false })}>En kg</button>
+              </div>
+            )}
+            {enSacs && (
+              <>
+                <div className="champs-3">
+                  <label className="champ">
+                    <span>Nombre de sacs</span>
+                    <input autoFocus type="text" inputMode="decimal" value={mouvement.sacs} onChange={(e) => setMouvement({ ...mouvement, sacs: e.target.value })} placeholder="0" />
+                  </label>
+                  <label className="champ">
+                    <span>Poids d’un sac</span>
+                    <div className="champ-suffixe">
+                      <input type="text" inputMode="decimal" value={mouvement.kgParSac} aria-label="Poids d’un sac"
+                        onChange={(e) => setMouvement({ ...mouvement, kgParSac: e.target.value })} />
+                      <span>kg</span>
+                    </div>
+                  </label>
+                  <label className="champ">
+                    <span>Prix d’un sac</span>
+                    <div className="champ-suffixe">
+                      <input type="text" inputMode="decimal" value={mouvement.prixSac} aria-label="Prix d’un sac"
+                        onChange={(e) => setMouvement({ ...mouvement, prixSac: e.target.value })} />
+                      <span>FCFA</span>
+                    </div>
+                  </label>
+                </div>
+                <p className="aide">
+                  Entrée en stock : <strong>{sacs > 0 && kgParSac > 0 ? `${formatQuantite(sacs * kgParSac)} kg` : '—'}</strong>
+                  {' '}· total <strong>{formatFCFA((sacs > 0 ? sacs : 0) * (prixDuSac >= 0 ? prixDuSac : 0))}</strong>
+                  {kgParSac > 0 && prixDuSac >= 0 && <> · soit {formatCout(prixDuSac / kgParSac)} le kg</>}
+                  {mat.lieeFarine && <>. Ce stock sert à la boulangerie et à la pâtisserie.</>}
+                </p>
+              </>
+            )}
+            {!enSacs && <div className="champs-2">
               <label className="champ">
                 <span>{mouvement.type === 'inventaire' ? 'Quantité comptée' : mouvement.type === 'achat' ? 'Quantité achetée' : 'Quantité perdue'}</span>
                 <div className="champ-suffixe">
@@ -280,10 +345,10 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                   </div>
                 </label>
               )}
-            </div>
+            </div>}
             {mouvement.type === 'achat' && (
               <>
-                <p className="aide">Total : <strong>{formatFCFA((nombre(mouvement.quantite) || 0) * (nombre(mouvement.prix) || 0))}</strong></p>
+                {!enSacs && <p className="aide">Total : <strong>{formatFCFA((nombre(mouvement.quantite) || 0) * (nombre(mouvement.prix) || 0))}</strong></p>}
                 <label className="case-a-cocher">
                   <input type="checkbox" checked={mouvement.depense} onChange={(e) => setMouvement({ ...mouvement, depense: e.target.checked })} />
                   <span>Ajouter aussi aux dépenses <span className="discret">(décochez si la dépense est déjà notée)</span></span>
@@ -295,10 +360,10 @@ export default function Stock({ donnees, setDonnees, allerA }) {
                     ))}
                   </div>
                 )}
-                {mat && nombre(mouvement.prix) !== mat.prix && mouvement.prix.trim() !== '' && (
+                {mat && (() => { const nv = enSacs ? Math.round((prixDuSac / kgParSac) * 100) / 100 : nombre(mouvement.prix); return Number.isFinite(nv) && nv !== mat.prix && (enSacs ? String(mouvement.prixSac).trim() !== '' : mouvement.prix.trim() !== '') })() && (
                   <label className="case-a-cocher">
                     <input type="checkbox" checked={mouvement.majPrix} onChange={(e) => setMouvement({ ...mouvement, majPrix: e.target.checked })} />
-                    <span>Mettre à jour le prix de {mat.nom} ({formatCout(mat.prix)} → {formatCout(nombre(mouvement.prix))}) <span className="discret">pour les coûts de revient</span></span>
+                    <span>Mettre à jour le prix de {mat.nom} ({formatCout(mat.prix)} → {formatCout(enSacs ? prixDuSac / kgParSac : nombre(mouvement.prix))} / {mat.unite}) <span className="discret">pour la valeur du stock</span></span>
                   </label>
                 )}
               </>
@@ -306,6 +371,7 @@ export default function Stock({ donnees, setDonnees, allerA }) {
             {mouvement.type === 'inventaire' && mat && (
               <p className="aide">
                 Comptez ce qui reste réellement en fin de journée.
+                {mat.lieeFarine && ' Vous pouvez aussi entrer le poids de farine en stock depuis la Saisie journalière.'}
                 {estimeAvant !== null && mouvement.quantite.trim() !== '' && nombre(mouvement.quantite) >= 0
                   ? <> Stock estimé : <strong>{formatQuantite(estimeAvant)} {mat.unite}</strong> · écart <strong className={nombre(mouvement.quantite) - estimeAvant < 0 ? 'texte-danger' : 'texte-succes'}>{nombre(mouvement.quantite) - estimeAvant > 0 ? '+' : ''}{formatQuantite(nombre(mouvement.quantite) - estimeAvant)} {mat.unite}</strong> ({formatFCFA((nombre(mouvement.quantite) - estimeAvant) * mat.prix)}).</>
                   : estimeAvant !== null ? <> Stock estimé : <strong>{formatQuantite(estimeAvant)} {mat.unite}</strong>.</> : ' Premier inventaire : il sert de point de départ.'}

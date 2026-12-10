@@ -4,15 +4,17 @@
 //   achat      : entrée en stock (prix = prix d'une unité payé)
 //   inventaire : quantité COMPTÉE en fin de journée (point de départ du stock)
 //   perte      : sortie hors production (casse, périmé, vol…)
-// La consommation de la production est calculée chaque jour avec les recettes :
-//   pièces produites (fabriqué boutique + livraisons « produits à part ») × quantité par pièce.
-// Une matière « liée à la farine » utilise plutôt les kilos de farine saisis dans la journée (réel).
+// La matière « liée à la farine » est UN SEUL stock pour la boulangerie et la pâtisserie :
+//   on achète des sacs (entrée en kg), puis chaque jour on retire les kilos utilisés par la
+//   boulangerie ET par la pâtisserie (Saisie journalière). Le stock de départ est le poids total
+//   entré une fois (inventaire) ; les anciennes « farines restantes » notées à la main valent inventaire. Les autres matières (levure, sel…) : achats − pertes, recalés par inventaire.
 //
 // Stock estimé à une date = dernier inventaire + achats − pertes − consommation depuis.
 // Sans inventaire : on part de 0 au premier mouvement (faites un inventaire de départ).
 import { ajouterJours, aujourdhui } from './format'
-import { KG_PAR_SAC } from './farine'
-import { depuisBoutique } from './livraisons'
+
+// Poids d'un sac de farine (kg)
+export const KG_PAR_SAC = 50
 
 export const TYPES_MOUVEMENT = {
   achat: { libelle: 'Achat', ton: 'succes' },
@@ -34,57 +36,29 @@ export function depuisKg(kg, unite) {
   return null
 }
 
-// Pièces produites par jour et par produit
-function productionParJour(donnees) {
-  const parJour = new Map()
-  const ajouter = (date, pid, q) => {
-    if (!q) return
-    const j = parJour.get(date) || new Map()
-    j.set(pid, (j.get(pid) || 0) + q)
-    parJour.set(date, j)
-  }
-  for (const [date, parProduit] of Object.entries(donnees.saisies || {})) {
-    for (const [pid, s] of Object.entries(parProduit)) ajouter(date, pid, n(s.fabrique))
-  }
-  for (const l of donnees.livraisons || []) {
-    if (l.statut !== 'livree' || depuisBoutique(l)) continue
-    for (const x of l.lignes || []) ajouter(l.date, x.produitId, n(x.quantite))
-  }
-  return parJour
-}
-
-// Consommation théorique (recettes) : Map date -> Map matiereId -> quantité
-export function consommationsTheoriques(donnees) {
-  const recettes = new Map()
-  for (const p of donnees.produits || []) {
-    const r = p.recette
-    if (!r || !(n(r.rendement) > 0)) continue
-    recettes.set(p.id, (r.ingredients || []).map((x) => ({ matiereId: x.matiereId, parPiece: n(x.quantite) / n(r.rendement) })))
-  }
-  const resultat = new Map()
-  for (const [date, parProduit] of productionParJour(donnees)) {
-    const j = new Map()
-    for (const [pid, q] of parProduit) {
-      for (const ing of recettes.get(pid) || []) j.set(ing.matiereId, (j.get(ing.matiereId) || 0) + q * ing.parPiece)
-    }
-    if (j.size) resultat.set(date, j)
-  }
-  return resultat
-}
-
 // Outil de calcul réutilisable (une seule passe sur les données)
 export function calculateurStock(donnees) {
-  const theorique = consommationsTheoriques(donnees)
-  const farineReelle = new Map((donnees.farine || []).filter((f) => f.kg != null).map((f) => [f.date, n(f.kg)]))
-  const mouvements = [...(donnees.mouvements || [])].sort((a, b) => a.date.localeCompare(b.date) || (a.le || '').localeCompare(b.le || ''))
+  const farineJour = new Map((donnees.farine || []).map((f) => [f.date, f]))
+  const matiereFarine = (donnees.matieres || []).find((m) => m.lieeFarine && depuisKg(1, m.unite) !== null)
+  // « Farine restante » notée le soir = inventaire de la farine (mouvement calculé, non modifiable ici)
+  const inventairesFarine = matiereFarine
+    ? (donnees.farine || []).filter((f) => f.restant != null).map((f) => ({
+        id: `farine-${f.date}`, date: f.date, matiereId: matiereFarine.id, type: 'inventaire',
+        quantite: depuisKg(n(f.restant), matiereFarine.unite), le: `${f.date}T23:59:59.999Z`, auto: true, note: 'Farine restante (Saisie journalière)',
+      }))
+    : []
+  const mouvements = [...(donnees.mouvements || []), ...inventairesFarine].sort((a, b) => a.date.localeCompare(b.date) || (a.le || '').localeCompare(b.le || ''))
 
-  // Consommation d'une matière un jour : farine réelle si la matière y est liée et la farine saisie, sinon recettes
+  // Consommation d'une matière un jour : pour la farine, kilos notés par la boulangerie + par la pâtisserie.
+  // Les autres matières n'ont pas de consommation calculée (l'inventaire recale le stock).
   function consommation(matiere, date) {
-    if (matiere.lieeFarine && farineReelle.has(date)) {
-      const v = depuisKg(farineReelle.get(date), matiere.unite)
-      if (v !== null) return { quantite: v, reel: true }
+    const f = farineJour.get(date)
+    if (matiere.lieeFarine && f && depuisKg(1, matiere.unite) !== null) {
+      const boulangerie = depuisKg(n(f.kg), matiere.unite)
+      const patisserie = depuisKg(n(f.kgPatisserie), matiere.unite)
+      return { quantite: boulangerie + patisserie, boulangerie, patisserie }
     }
-    return { quantite: theorique.get(date)?.get(matiere.id) || 0, reel: false }
+    return { quantite: 0 }
   }
   function consommationPeriode(matiere, debut, fin) {
     let total = 0
@@ -137,6 +111,17 @@ export function calculateurStock(donnees) {
   }
 
   return { consommation, consommationPeriode, stockA, etat, ecartInventaire, mouvements }
+}
+
+// La matière « farine » (stock commun), si elle existe
+export const matiereFarine = (donnees) => (donnees.matieres || []).find((m) => m.lieeFarine && depuisKg(1, m.unite) !== null) || null
+
+// Farine en stock (kg) en fin de journée `date` ; null = stock inconnu (poids jamais entré)
+export function stockFarineA(donnees, date, calc = null) {
+  const m = matiereFarine(donnees)
+  if (!m) return null
+  const s = (calc || calculateurStock(donnees)).stockA(m, date).stock
+  return s === null ? null : Math.round((s / depuisKg(1, m.unite)) * 100) / 100
 }
 
 export const STATUTS_STOCK = {

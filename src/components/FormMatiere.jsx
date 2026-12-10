@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Modale } from './ui'
-import { UNITES_MATIERE } from '../lib/couts'
+import { UNITES_MATIERE } from '../lib/matieres'
 import { nouvelId } from '../lib/store'
 
 const nombre = (v) => {
@@ -8,7 +8,7 @@ const nombre = (v) => {
   return Number.isFinite(x) ? x : NaN
 }
 
-// Ajout / modification d'une matière première (pages Coûts et Stock)
+// Ajout / modification d'une matière première (page Stock matières)
 // matiere : objet existant, ou {} pour une nouvelle matière
 export default function FormMatiere({ matiere, donnees, setDonnees, onFermer }) {
   const [f, setF] = useState(() => ({
