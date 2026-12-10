@@ -16,7 +16,7 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, 
   if (!cloture) return null
   async function rouvrir(e) {
     e?.preventDefault()
-    if (!/^d{4,6}$/.test(pin)) return setErreur('Code incorrect')
+    if (!/^\d{4,6}$/.test(pin)) return setErreur('Code incorrect')
     try {
       await auth.verifier(pin)
     } catch (err) {
