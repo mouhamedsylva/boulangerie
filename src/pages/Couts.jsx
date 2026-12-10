@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Calculator, ChevronLeft, ChevronRight, Coins, PackageOpen, Pencil, Percent, Plus, Trash2, TrendingUp, Wheat } from 'lucide-react'
 import { PREMIER_MOIS, ajouterMois, aujourdhui, bornesPeriode, formatFCFA, formatMois, formatNombre, formatPourcent } from '../lib/format'
-import { UNITES_MATIERE, coutRecette, formatCout, margeUnitaire, margesPeriode, produitsUtilisant } from '../lib/couts'
-import { nouvelId } from '../lib/store'
+import { coutRecette, formatCout, margeUnitaire, margesPeriode, produitsUtilisant } from '../lib/couts'
+import FormMatiere from '../components/FormMatiere'
 import { EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { demander } from '../lib/confirmation'
 
@@ -16,7 +16,7 @@ const tonTaux = (t) => (t === null ? '' : t < 0 ? 'texte-danger' : t < 0.2 ? 'te
 export default function Couts({ donnees, setDonnees }) {
   const [mois, setMois] = useState(() => aujourdhui().slice(0, 8) + '01')
   const [recette, setRecette] = useState(null) // { produitId, rendement, autresFrais, ingredients: [{ matiereId, quantite }] }
-  const [matiere, setMatiere] = useState(null) // { id?, nom, unite, prix }
+  const [matiere, setMatiere] = useState(null) // matière modifiée, ou {} pour une nouvelle
   const [erreur, setErreur] = useState('')
   const matieres = useMemo(() => [...(donnees.matieres || [])].sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), [donnees.matieres])
 
@@ -82,31 +82,16 @@ export default function Couts({ donnees, setDonnees }) {
   }
 
   // ---------- Matières premières ----------
-  function ouvrirMatiere(x) {
-    setErreur('')
-    setMatiere(x ? { id: x.id, nom: x.nom, unite: x.unite, prix: String(x.prix) } : { nom: '', unite: 'kg', prix: '' })
-  }
+  const ouvrirMatiere = (x) => setMatiere(x || {})
   const fermerMatiere = useCallback(() => setMatiere(null), [])
 
-  function enregistrerMatiere(e) {
-    e.preventDefault()
-    const nom = matiere.nom.trim().replace(/\s+/g, ' ')
-    const prix = nombre(matiere.prix)
-    if (!nom) return setErreur('Indiquez le nom de la matière première.')
-    if (!(prix >= 0) || matiere.prix.trim() === '') return setErreur('Indiquez le prix d’achat pour une unité (nombre positif).')
-    if (matieres.some((x) => x.id !== matiere.id && x.nom.toLowerCase() === nom.toLowerCase())) return setErreur('Cette matière première existe déjà.')
-    const valeurs = { nom, unite: matiere.unite, prix: Math.round(prix * 100) / 100, majLe: new Date().toISOString() }
-    setDonnees((d) => ({
-      ...d,
-      matieres: matiere.id
-        ? (d.matieres || []).map((x) => (x.id === matiere.id ? { ...x, ...valeurs } : x))
-        : [...(d.matieres || []), { id: nouvelId(), ...valeurs }],
-    }))
-    fermerMatiere()
-  }
-
   async function supprimerMatiere(x) {
-    const utilise = produitsUtilisant(donnees.complet || donnees, x.id)
+    const complet = donnees.complet || donnees
+    if ((complet.mouvements || []).some((m) => m.matiereId === x.id)) {
+      window.alert(`${x.nom} a des mouvements de stock (achats, inventaires) : elle ne peut pas être supprimée, pour garder l’historique.`)
+      return
+    }
+    const utilise = produitsUtilisant(complet, x.id)
     if (utilise.length) {
       window.alert(`${x.nom} est utilisé dans la recette de : ${utilise.map((p) => p.nom).join(', ')}.\n\nRetirez-le de ces recettes avant de le supprimer.`)
       return
@@ -332,44 +317,7 @@ export default function Couts({ donnees, setDonnees }) {
         )}
       </Modale>
 
-      {/* ---------- Matière première ---------- */}
-      <Modale
-        ouverte={!!matiere}
-        titre={matiere?.id ? 'Modifier la matière première' : 'Nouvelle matière première'}
-        onFermer={fermerMatiere}
-        pied={
-          <>
-            <button className="btn btn-secondaire" onClick={fermerMatiere}>Annuler</button>
-            <button className="btn btn-principal" type="submit" form="form-matiere">Enregistrer</button>
-          </>
-        }
-      >
-        {matiere && (
-          <form id="form-matiere" className="formulaire" onSubmit={enregistrerMatiere}>
-            <label className="champ">
-              <span>Nom</span>
-              <input autoFocus value={matiere.nom} onChange={(e) => setMatiere({ ...matiere, nom: e.target.value })} placeholder="ex. Farine de blé" />
-            </label>
-            <div className="champs-2">
-              <label className="champ">
-                <span>Unité</span>
-                <select value={matiere.unite} onChange={(e) => setMatiere({ ...matiere, unite: e.target.value })}>
-                  {UNITES_MATIERE.map((u) => <option key={u}>{u}</option>)}
-                </select>
-              </label>
-              <label className="champ">
-                <span>Prix d’une unité</span>
-                <div className="champ-suffixe">
-                  <input type="text" inputMode="decimal" value={matiere.prix} onChange={(e) => setMatiere({ ...matiere, prix: e.target.value })} placeholder="ex. 360" />
-                  <span>FCFA / {matiere.unite}</span>
-                </div>
-              </label>
-            </div>
-            <p className="aide">Astuce : achetée en sac de 50 kg à 18 000 FCFA, la farine coûte 18 000 ÷ 50 = 360 FCFA le kg.</p>
-            {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
-          </form>
-        )}
-      </Modale>
+      {matiere && <FormMatiere matiere={matiere} donnees={donnees.complet || donnees} setDonnees={setDonnees} onFermer={fermerMatiere} />}
     </>
   )
 }

@@ -209,6 +209,22 @@ Menu **Statistiques** (sur téléphone : **Plus → Statistiques**). Tout est ca
   Passez la souris (ou le doigt) sur une barre ou une part pour voir le détail. Un jour sans activité n'a pas de barre et la courbe s'interrompt.
 - **PDF** et **WhatsApp** : boutons en haut de la page.
 
+## Prévision de production
+- La page **Prévision de production** conseille, produit par produit, combien fabriquer **demain** (ou un autre jour à choisir).
+- Calcul : moyenne des ventes en boutique des **mêmes jours de la semaine** (4 dernières semaines, les plus récentes comptent plus ; s’il y a peu d’historique, les 7 derniers jours de vente). Un jour où tout a été vendu (rupture) compte pour **+15 %** : la demande réelle était sans doute plus forte. On ajoute ensuite la **marge de sécurité** (aucune, +5 %, +10 % ou +15 %, mémorisée) et les **livraisons** du jour : bons déjà saisis, et livraisons habituelles pas encore saisies (ex. l’école, avec sa quantité habituelle).
+- Colonnes : ventes attendues, **invendus habituels** (en orange au-dessus de 15 % : produisez un peu moins), livraisons prises dans le stock, quantité **pour la boutique**, livraisons **à part**, **total à produire**. Sous chaque produit, l’explication du calcul.
+- **Matières premières nécessaires** : farine, levure… calculées avec les recettes, comparées au stock estimé (« à acheter » en rouge).
+- **Envoyer au boulanger** ouvre WhatsApp avec le plan de production ; **Copier** copie le texte.
+
+## Stock des matières premières
+- Page **Stock matières**. Commencez par un **inventaire** de chaque matière (ce que vous avez réellement) : c’est le point de départ.
+- **Achat** : quantité et prix d’une unité. La case **Ajouter aussi aux dépenses** crée la dépense correspondante (décochez-la si la dépense est déjà notée). Si le prix a changé, l’application propose de **mettre à jour le prix** de la matière (coûts de revient recalculés).
+- **Perte** : casse, sac mouillé, produit périmé…
+- La **consommation** est calculée chaque jour : pains produits (fabriqués + livraisons « à part ») × quantités des recettes. Pour la matière cochée **« C’est la farine saisie chaque jour »**, les kilos notés dans la Saisie journalière servent de consommation réelle.
+- **Stock estimé** = dernier inventaire + achats − pertes − consommation. Le tableau montre aussi le **seuil d’alerte**, la consommation moyenne par jour (14 derniers jours), les **jours restants** et la valeur du stock. En dessous du seuil : « Stock bas » ; à zéro : « Rupture ». Le **tableau de bord** l’annonce (« Matières premières à racheter »).
+- **Inventaire régulier** (par exemple chaque semaine) : l’application affiche l’**écart** entre la quantité comptée et le stock estimé, en kilos et en FCFA. Un écart négatif = matière manquante (gaspillage, recette mal réglée, perte non notée…). Le total des écarts du mois est en haut de la page.
+- Une matière qui a des mouvements ne peut pas être supprimée (historique conservé). Supprimer un achat supprime aussi la dépense créée avec lui.
+
 ## Coûts et marges
 - **Matières premières** (bas de la page) : nom, unité (kg, g, L, unité, sachet, sac…) et **prix d’une unité**. Exemple : sac de farine de 50 kg à 18 000 FCFA → Farine, kg, 360. Quand un prix change, modifiez-le : tous les coûts sont recalculés.
 - **Recette** d’un produit (bouton **Ajouter la recette**) : les quantités de chaque matière pour une fournée, les **autres frais** de la fournée (gaz, électricité, main-d’œuvre…) et le nombre de **pièces obtenues**. L’aperçu montre aussitôt le coût de la fournée, le **coût d’une pièce** et la **marge** au prix de vente.
@@ -227,6 +243,13 @@ Menu **Statistiques** (sur téléphone : **Plus → Statistiques**). Tout est ca
 - Montant livré = quantité livrée × prix indiqué sur le bon
 - Total vendu = ventes au comptoir + livraisons effectuées, pour tous les produits
 - Reste à encaisser = montant des livraisons livrées mais pas encore réglées (paiement en fin de mois)
+
+## Sauvegardes automatiques
+- Chaque jour, à la première ouverture après la synchronisation avec le serveur, une **copie complète** des données est gardée **sur l’appareil** (en dehors du serveur en ligne). Les 30 dernières copies quotidiennes sont conservées.
+- **Paramètres › Sauvegardes automatiques** : liste des copies (date, contenu, taille), **Télécharger** (fichier JSON) et **Restaurer** en un clic. Avant chaque restauration, une copie « avant restauration » des données actuelles est faite : on peut revenir en arrière.
+- **Faire une copie maintenant** : copie immédiate (avant une grosse correction, par exemple).
+- **Sur ordinateur (Chrome ou Edge)** : **Choisir un dossier**. Un fichier `sauvegarde_boulangerie_AAAA-MM-JJ.json` y est écrit automatiquement chaque jour. Choisissez un dossier **OneDrive** ou **Google Drive** : la sauvegarde part aussi dans le cloud. Le navigateur peut redemander l’autorisation à l’ouverture : cliquez alors sur **Autoriser**.
+- Les copies sont propres à chaque appareil : ouvrez l’application au moins une fois par jour sur l’ordinateur qui garde les sauvegardes.
 
 ## 10. Serveur, base de données et sauvegarde
 Les données sont enregistrées dans la **base MySQL** (Laragon) par l'API du dossier `api/`. Une copie complète reste aussi dans le navigateur.

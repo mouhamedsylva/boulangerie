@@ -44,6 +44,8 @@ const DONNEES_INITIALES = {
   matieres: [],
   // journal des modifications (clôtures, réouvertures, absences de livraison) : voir lib/journal.js
   journal: [],
+  // stock des matières premières (achats, inventaires, pertes) : voir lib/stock.js
+  mouvements: [],
 }
 
 // Des données existaient-elles déjà dans ce navigateur ? (lu une fois, avant toute écriture)

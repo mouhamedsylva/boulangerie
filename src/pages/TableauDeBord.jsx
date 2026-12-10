@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
-  ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, ClipboardPen, Package, ShoppingBasket, TriangleAlert, CalendarDays, CalendarClock, ChevronLeft, ChevronRight, CircleX, Wallet, Truck, HandCoins, Store, Lock, Send,
+  Boxes, ArrowDownRight, ArrowRight, ArrowUpRight, Banknote, ClipboardPen, Package, ShoppingBasket, TriangleAlert, CalendarDays, CalendarClock, ChevronLeft, ChevronRight, CircleX, Wallet, Truck, HandCoins, Store, Lock, Send,
 } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, bornesPeriode, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre, formatPourcent } from '../lib/format'
 import { calculerInventaire } from '../lib/inventaire'
@@ -8,6 +8,7 @@ import { etatAbonnement } from '../lib/abonnements'
 import { depensesPeriode, totalDepenses } from '../lib/depenses'
 import { enRetard, quantiteLivraison, relevesEnAttente } from '../lib/livraisons'
 import { livraisonsManquantes } from '../lib/habitudes'
+import { alertesStock, formatQuantite } from '../lib/stock'
 import { Badge, Carte, EnTetePage, Kpi, Vide } from '../components/ui'
 import Histogramme from '../components/Histogramme'
 import Caisse from '../components/Caisse'
@@ -87,6 +88,8 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
   const livAFaire = livraisons.filter((l) => l.statut === 'a-livrer' && l.date === auj)
   // Clients habituels sans bon (oubli de saisie ?) — aujourd'hui exclu : la livraison peut encore être saisie
   const manquantes = livraisonsManquantes(donnees, auj).filter((m) => !m.aujourdhui)
+  // Matières premières en rupture ou sous le seuil (stock commun aux deux activités)
+  const stockBas = useMemo(() => alertesStock(donnees.complet || donnees, auj), [donnees, auj])
 
   const abonnements = (donnees.abonnements || []).map((a) => ({ a, etat: etatAbonnement(a, auj) }))
   const abosTermines = abonnements.filter(({ etat }) => etat.statut === 'termine')
@@ -187,6 +190,17 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
             </p>
           </div>
           <button className="btn btn-secondaire" onClick={voirReleves}>Relevés</button>
+        </div>
+      )}
+
+      {stockBas.length > 0 && (
+        <div className="alerte alerte-danger alerte-action" role="alert">
+          <Boxes size={18} />
+          <div>
+            <strong>Matières premières à racheter</strong>
+            <p>{stockBas.map((e) => `${e.matiere.nom} : ${formatQuantite(e.stock)} ${e.matiere.unite}${e.statut === 'rupture' ? ' (rupture)' : ''}`).join(' · ')}</p>
+          </div>
+          <button className="btn btn-secondaire" onClick={() => allerA('stock')}>Stock</button>
         </div>
       )}
 

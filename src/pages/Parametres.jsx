@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { CircleCheck, Database, Download, History, KeyRound, Lock, MessageCircle, Plus, Store, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArchiveRestore, CircleCheck, Database, Download, FolderSync, HardDrive, History, KeyRound, Lock, MessageCircle, Plus, Store, Trash2, TriangleAlert, Upload } from 'lucide-react'
 import { aujourdhui, formatDateFr } from '../lib/format'
 import { nouvelId, useStatutSynchro } from '../lib/store'
 import { numeroWhatsApp } from '../lib/livraisons'
@@ -111,6 +111,7 @@ function SectionServeur({ donnees, afficher }) {
 }
 import { EnTetePage } from '../components/ui'
 import { JournalComplet } from '../components/Journal'
+import { NB_COPIES_GARDEES, autoriserDossier, choisirDossier, dossierPossible, ecrireDansDossier, enregistrerCopie, etatDossier, lireCopie, listerCopies, oublierDossier, telecharger } from '../lib/sauvegardes'
 import { demander } from '../lib/confirmation'
 
 function Section({ icone: Icone, titre, description, children }) {
@@ -125,6 +126,122 @@ function Section({ icone: Icone, titre, description, children }) {
       </div>
       <div className="reglage-contenu">{children}</div>
     </section>
+  )
+}
+
+const dateHeure = (iso) => `${new Date(iso).toLocaleDateString('fr-FR')} à ${new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+const TYPES_COPIE = { auto: 'Copie du jour', manuelle: 'Copie manuelle', 'avant-restauration': 'Avant restauration' }
+
+// Sauvegardes automatiques hors du serveur : copies sur l'appareil + dossier de l'ordinateur
+function SectionSauvegardes({ donnees, restaurer, afficher }) {
+  const [copies, setCopies] = useState(null)
+  const [dossier, setDossier] = useState(null)
+  const actualiser = useCallback(async () => {
+    try {
+      setCopies(await listerCopies())
+      setDossier(await etatDossier())
+    } catch {
+      setCopies([])
+    }
+  }, [])
+  useEffect(() => {
+    let actif = true
+    Promise.all([listerCopies().catch(() => []), etatDossier().catch(() => null)]).then(([c, d]) => {
+      if (actif) { setCopies(c); setDossier(d) }
+    })
+    return () => { actif = false }
+  }, [])
+
+  async function copieMaintenant() {
+    await enregistrerCopie(donnees, 'manuelle')
+    await ecrireDansDossier(donnees, { forcer: true }).catch(() => false)
+    await actualiser()
+    afficher('Copie enregistrée sur cet appareil.')
+  }
+  async function restaurerCopie(c) {
+    const copie = await lireCopie(c.id)
+    if (!copie) return afficher('Copie introuvable.', true)
+    if (!(await demander({ titre: 'Restaurer cette copie', message: `Remplacer toutes les données par la copie du ${dateHeure(c.le)} ?`, details: `${c.resume.jours} jours de saisie, ${c.resume.livraisons} livraisons, ${c.resume.depenses} dépenses. Une copie des données actuelles est faite juste avant : vous pourrez revenir en arrière.`, confirmer: 'Restaurer', danger: true }))) return
+    await enregistrerCopie(donnees, 'avant-restauration')
+    restaurer(copie.donnees, `Copie du ${dateHeure(c.le)} restaurée. Une copie « avant restauration » a été gardée.`)
+    await actualiser()
+  }
+  async function brancherDossier() {
+    try {
+      await choisirDossier()
+      await ecrireDansDossier(donnees, { forcer: true })
+      await actualiser()
+      afficher('Dossier choisi : une sauvegarde y sera écrite chaque jour.')
+    } catch (e) {
+      if (e?.name !== 'AbortError') afficher(`Dossier impossible à utiliser : ${e.message}`, true)
+    }
+  }
+  async function autoriser() {
+    if (await autoriserDossier()) {
+      await ecrireDansDossier(donnees).catch(() => false)
+      await actualiser()
+    }
+  }
+
+  return (
+    <Section
+      icone={HardDrive}
+      titre="Sauvegardes automatiques"
+      description={`Chaque jour, une copie complète est gardée sur cet appareil, en dehors du serveur en ligne (${NB_COPIES_GARDEES} derniers jours). Restauration en un clic.`}
+    >
+      {dossierPossible() && (
+        <div className="bloc-dossier">
+          <FolderSync size={18} aria-hidden="true" />
+          <div>
+            {dossier?.dossier ? (
+              <>
+                <strong>Dossier : {dossier.dossier.name}</strong>
+                <p className="discret">
+                  {dossier.derniere ? `Dernier fichier : ${dossier.derniere.nom} (${dateHeure(dossier.derniere.le)})` : 'Aucun fichier écrit pour l’instant.'}
+                  {dossier.permission !== 'granted' && ' · Le navigateur demande votre accord pour écrire dans ce dossier.'}
+                </p>
+              </>
+            ) : (
+              <>
+                <strong>Copie dans un dossier de l’ordinateur</strong>
+                <p className="discret">Choisissez un dossier (idéalement synchronisé avec OneDrive ou Google Drive) : un fichier de sauvegarde y sera écrit automatiquement chaque jour.</p>
+              </>
+            )}
+          </div>
+          <div className="actions">
+            {dossier?.dossier && dossier.permission !== 'granted' && <button className="btn btn-principal" onClick={autoriser}>Autoriser</button>}
+            <button className="btn btn-secondaire" onClick={brancherDossier}>{dossier?.dossier ? 'Changer' : 'Choisir un dossier'}</button>
+            {dossier?.dossier && <button className="btn btn-secondaire" onClick={async () => { await oublierDossier(); await actualiser() }}>Arrêter</button>}
+          </div>
+        </div>
+      )}
+      {copies === null ? (
+        <p className="discret">Chargement…</p>
+      ) : copies.length === 0 ? (
+        <p className="discret">Aucune copie pour l’instant : la première est faite automatiquement après la synchronisation avec le serveur.</p>
+      ) : (
+        <ul className="liste-copies">
+          {copies.map((c) => (
+            <li key={c.id}>
+              <div>
+                <strong>{dateHeure(c.le)}</strong> <span className="badge badge-neutre">{TYPES_COPIE[c.type] || c.type}</span>
+                <div className="discret petit">
+                  {c.resume.jours} jours de saisie · {c.resume.livraisons} livraisons · {c.resume.depenses} dépenses{c.resume.derniereSaisie ? ` · jusqu’au ${formatDateFr(c.resume.derniereSaisie)}` : ''} · {Math.max(1, Math.round(c.taille / 1024))} Ko
+                </div>
+              </div>
+              <div className="actions">
+                <button className="btn-icone" title="Télécharger" aria-label={`Télécharger la copie du ${dateHeure(c.le)}`}
+                  onClick={async () => { const x = await lireCopie(c.id); if (x) telecharger(x.donnees, `sauvegarde_boulangerie_${c.le.slice(0, 10)}.json`) }}><Download size={15} /></button>
+                <button className="btn btn-secondaire btn-compact" onClick={() => restaurerCopie(c)}><ArchiveRestore size={14} /> Restaurer</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="actions">
+        <button className="btn btn-secondaire" onClick={copieMaintenant}><HardDrive size={15} /> Faire une copie maintenant</button>
+      </div>
+    </Section>
   )
 }
 
@@ -178,6 +295,18 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
     afficher('Sauvegarde exportée.')
   }
 
+  // Remplace toutes les données (fichier ou copie automatique)
+  function restaurer(d, message) {
+    // Le code PIN n'est pas dans la sauvegarde (il reste sur le serveur) : un ancien hachage est ignoré
+    const parametres = { ...(d.parametres || {}) }
+    delete parametres.pinHash
+    setDonnees({ ...d, parametres }, { forcer: true })
+    setNom(d.parametres?.nomBoulangerie || nom)
+    setAdresse(d.parametres?.adresse || '')
+    setTelephone(d.parametres?.telephone || '')
+    afficher(message)
+  }
+
   async function importer(e) {
     const f = e.target.files?.[0]
     e.target.value = ''
@@ -186,14 +315,7 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
       const d = JSON.parse(await f.text())
       if (!Array.isArray(d.produits) || typeof d.saisies !== 'object') throw new Error()
       if (!(await demander({ titre: 'Restaurer une sauvegarde', message: 'Remplacer toutes les données actuelles par celles du fichier ?', details: 'Les données actuelles seront perdues : faites d’abord une sauvegarde si besoin. Le code PIN est conservé.', confirmer: 'Remplacer les données', danger: true }))) return
-      // Le code PIN n'est pas dans le fichier (il reste sur le serveur) : un ancien hachage est ignoré
-      const parametres = { ...(d.parametres || {}) }
-      delete parametres.pinHash
-      setDonnees({ ...d, parametres }, { forcer: true })
-      setNom(d.parametres?.nomBoulangerie || nom)
-      setAdresse(d.parametres?.adresse || '')
-      setTelephone(d.parametres?.telephone || '')
-      afficher('Données restaurées.')
+      restaurer(d, 'Données restaurées.')
     } catch {
       afficher('Fichier de sauvegarde invalide.', true)
     }
@@ -263,6 +385,8 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
       <SectionRapports donnees={donnees} setDonnees={setDonnees} />
 
       <SectionServeur donnees={donnees} afficher={afficher} />
+
+      <SectionSauvegardes donnees={donnees} restaurer={restaurer} afficher={afficher} />
 
       <Section icone={History} titre="Journal des modifications" description="Trace de chaque clôture, de chaque réouverture (avec son motif et les chiffres modifiés) et des absences de livraison déclarées. Ce journal ne peut être ni modifié ni effacé.">
         <JournalComplet donnees={donnees} />

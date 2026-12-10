@@ -14,7 +14,7 @@ const CLE_REJETS = 'boulangerie-sync-rejets'
 export const CLE_COPIE_AVANT_SERVEUR = 'boulangerie-donnees-v1-avant-serveur'
 const DELAI_REPRISE = 15000
 
-const COLLECTIONS = ['produits', 'abonnements', 'depenses', 'livraisons', 'ventes', 'comptages', 'farine', 'invendus', 'clotures', 'repas', 'wave', 'versements', 'decharges', 'sacs', 'matieres', 'journal']
+const COLLECTIONS = ['produits', 'abonnements', 'depenses', 'livraisons', 'ventes', 'comptages', 'farine', 'invendus', 'clotures', 'repas', 'wave', 'versements', 'decharges', 'sacs', 'matieres', 'journal', 'mouvements']
 
 class ErreurReseau extends Error {}
 // Le serveur demande une (nouvelle) connexion : rien n'est perdu, les envois attendent
@@ -72,7 +72,8 @@ export const api = {
 
 // ---------- État de la synchronisation (lu par l'interface) ----------
 // etat : 'connexion' | 'synchro' | 'envoi' | 'hors-ligne' | 'erreur'
-let statut = { etat: 'connexion', derniereSynchro: null, enAttente: 0, message: '' }
+// charge : les données du serveur ont été chargées dans l'application (démarrage terminé)
+let statut = { etat: 'connexion', derniereSynchro: null, enAttente: 0, message: '', charge: false }
 const abonnes = new Set()
 function majStatut(maj) {
   statut = { ...statut, ...maj }
@@ -251,7 +252,7 @@ async function demarrerUneFois({ obtenirLocal, appliquer, localExiste }) {
       }
       pret = true
       await envoyer()
-      majStatut({ etat: 'synchro', derniereSynchro: new Date() })
+      majStatut({ etat: 'synchro', derniereSynchro: new Date(), charge: true })
       return
     }
 
@@ -278,6 +279,7 @@ async function demarrerUneFois({ obtenirLocal, appliquer, localExiste }) {
     // (elle est en file d'attente vers le serveur)
     if (obtenirLocal() !== avant) {
       await envoyer()
+      majStatut({ charge: true })
       return
     }
     // Copie de secours si le navigateur contenait des jours absents du serveur
@@ -290,7 +292,7 @@ async function demarrerUneFois({ obtenirLocal, appliquer, localExiste }) {
       }
     }
     appliquer(serveur)
-    majStatut({ etat: 'synchro', derniereSynchro: new Date() })
+    majStatut({ etat: 'synchro', derniereSynchro: new Date(), charge: true })
   } catch (e) {
     // Pas de nouvel essai automatique : reprise après la saisie du code PIN
     if (e instanceof ErreurConnexion) {
