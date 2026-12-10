@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Lock, LockOpen } from 'lucide-react'
 import { formatDateFr } from '../lib/format'
 import { heureTicket } from '../lib/caisse'
-import { clotureDu, sansCloture } from '../lib/cloture'
+import { clotureDu, rouvrirJournee } from '../lib/cloture'
+import { journalDuJour } from '../lib/journal'
 import { ErreurReseau, auth } from '../lib/api'
 import { verifierPinLocal } from '../lib/auth'
 
@@ -12,10 +13,13 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, 
   const cloture = clotureDu(donnees, date)
   const [demande, setDemande] = useState(false)
   const [pin, setPin] = useState('')
+  const [motif, setMotif] = useState('')
   const [erreur, setErreur] = useState('')
   if (!cloture) return null
+  const reouvertures = journalDuJour(donnees, date).filter((e) => e.action === 'reouverture')
   async function rouvrir(e) {
     e?.preventDefault()
+    if (motif.trim().length < 3) return setErreur('Indiquez le motif de la réouverture')
     if (!/^\d{4,6}$/.test(pin)) return setErreur('Code incorrect')
     try {
       await auth.verifier(pin)
@@ -24,7 +28,7 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, 
       // Hors ligne : vérification sur cet appareil
       if (!(await verifierPinLocal(pin))) return setErreur('Code incorrect')
     }
-    setDonnees((d) => sansCloture(d, date), { forcer: true })
+    setDonnees((d) => rouvrirJournee(d, date, motif), { forcer: true })
   }
 
   return (
@@ -33,6 +37,9 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, 
       <div>
         <strong>{avecDate ? `Journée du ${formatDateFr(date)} clôturée` : 'Journée clôturée'} le {new Date(cloture.le).toLocaleDateString('fr-FR')} à {heureTicket(cloture.le)}</strong>
         <p>{texte || 'Les chiffres de ce jour sont verrouillés.'}{cloture.note ? ` Note : ${cloture.note}` : ''}</p>
+        {reouvertures.length > 0 && (
+          <p className="discret">Déjà rouverte {reouvertures.length} fois · dernier motif : « {reouvertures[reouvertures.length - 1].details?.motif} » (voir le journal ci-dessous)</p>
+        )}
       </div>
       <div className="actions">
         {onVoir && <button className="btn btn-secondaire" onClick={onVoir}>Récapitulatif et rapport</button>}
@@ -43,10 +50,18 @@ export default function EtatCloture({ donnees, setDonnees, date, onVoir, texte, 
         ) : (
           <form className="rouvrir-pin" onSubmit={rouvrir}>
             <input
+              className="rouvrir-motif"
+              autoFocus
+              placeholder="Motif (ex. livraison oubliée)"
+              aria-label="Motif de la réouverture"
+              maxLength={200}
+              value={motif}
+              onChange={(e) => { setMotif(e.target.value); setErreur('') }}
+            />
+            <input
               type="password"
               inputMode="numeric"
               maxLength={6}
-              autoFocus
               placeholder="Code PIN"
               aria-label="Code PIN pour rouvrir la journée"
               value={pin}

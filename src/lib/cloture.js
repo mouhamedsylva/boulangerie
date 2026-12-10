@@ -11,6 +11,8 @@ import { waveDuJour } from './wave'
 import { versementDuJour, versementsPeriode } from './versements'
 import { ACTIVITES, activiteComptage, activiteDepense, avecPatisserie, vueActivite } from './activite'
 import { fondVeille, retraitDuJour } from './fondCaisse'
+import { livraisonsManquantes } from './habitudes'
+import { avecJournal, chiffresRecap, differences, entreeJournal, reouvertureEnCours } from './journal'
 
 export const clotureDu = (donnees, date) => (donnees.clotures || []).find((c) => c.date === date) || null
 export const estCloture = (donnees, date) => clotureDu(donnees, date) !== null
@@ -111,6 +113,8 @@ export function recapJournee(donnees, date) {
   if (compte === null) alertes.push('Aucun comptage de caisse')
   else if (sansComptage.length) alertes.push(`Caisse non comptée : ${sansComptage.join(', ')}`)
   if (wave === null) alertes.push('Paiements Wave non saisis (mettez 0 s’il n’y en a pas)')
+  const oubliees = livraisonsManquantes(donnees, date, { jours: 1 })
+  if (oubliees.length) alertes.push(`Livraison habituelle non saisie : ${oubliees.map((m) => m.client).join(', ')}`)
   if (aLivrer.length) alertes.push(`${aLivrer.length} livraison${aLivrer.length > 1 ? 's' : ''} encore « à livrer »`)
   const sansPrix = livrees.filter((l) => montantLivraison(l) === 0)
   if (sansPrix.length) alertes.push(`${sansPrix.length} livraison${sansPrix.length > 1 ? 's' : ''} à 0 FCFA (prix manquant)`)
@@ -192,9 +196,21 @@ export const messageVerrouillage = (dates) =>
   `${dates.length > 1 ? 'Les journées' : 'La journée'} du ${dates.map(formatDateFr).join(', ')} ${dates.length > 1 ? 'sont clôturées' : 'est clôturée'} : modification refusée.\n\nPour corriger, rouvrez la journée dans « Saisie journalière ».`
 
 // Clôturer / rouvrir
+// Chaque clôture est inscrite au journal. Après une réouverture, le journal garde
+// les chiffres modifiés (avant → après).
 export function avecCloture(d, date, note) {
   const c = { id: date, date, le: new Date().toISOString(), recap: recapJournee(d, date), note: note?.trim() || undefined }
   if (!c.note) delete c.note
-  return { ...d, clotures: [...(d.clotures || []).filter((x) => x.date !== date), c].sort((a, b) => a.date.localeCompare(b.date)) }
+  const chiffres = chiffresRecap(c.recap)
+  const reouverture = reouvertureEnCours(d, date)
+  const details = { chiffres, ...(c.note ? { note: c.note } : {}), ...(reouverture ? { modifications: differences(reouverture.details?.avant, chiffres) } : {}) }
+  const suite = { ...d, clotures: [...(d.clotures || []).filter((x) => x.date !== date), c].sort((a, b) => a.date.localeCompare(b.date)) }
+  return avecJournal(suite, entreeJournal('cloture', date, details))
 }
 export const sansCloture = (d, date) => ({ ...d, clotures: (d.clotures || []).filter((x) => x.date !== date) })
+// Réouverture : motif obligatoire, chiffres de la clôture gardés pour la comparaison
+export function rouvrirJournee(d, date, motif) {
+  const c = (d.clotures || []).find((x) => x.date === date)
+  if (!c) return d
+  return avecJournal(sansCloture(d, date), entreeJournal('reouverture', date, { motif: motif.trim(), avant: chiffresRecap(c.recap), clotureLe: c.le }))
+}

@@ -64,6 +64,12 @@ Une livraison à 0 FCFA (réglée en fin de mois) n’est pas attendue dans la c
 - **Pris dans le stock de** (quand les pains viennent de la boutique) : sous chaque ligne, choisissez le produit dont les pains ont réellement été pris, et combien. Exemple : 5 Pains Longs vendus à 130, faits avec 15 Petits Pains → ligne « Pains Longs × 5 à 130 », pris dans le stock de **Petits Pains**, nombre **15**. Le prix et le chiffre d’affaires restent sur les Pains Longs ; les 15 pains sont retirés du restant des Petits Pains. Le calcul s’affiche dans la Saisie journalière (« − 15 pour 5 Pains Longs (Mame Berthé) »).
 - Seules les livraisons **livrées** comptent dans le chiffre d’affaires.
 
+### Livraisons habituelles à vérifier (oublis de saisie)
+- L’application repère les **clients réguliers** (livrés au moins 4 jours sur les 4 dernières semaines) et les jours où ils sont livrés d’habitude (même jour de la semaine, ou plusieurs jours de suite pour un client récent).
+- Si un de ces jours n’a **aucun bon** pour ce client (sur les 14 derniers jours), la carte orange **Livraisons habituelles à vérifier** apparaît en haut de la page Livraisons, avec la quantité habituelle. Le **tableau de bord** la rappelle (sauf pour aujourd’hui), et le récapitulatif de **clôture** la signale.
+- **Saisir la livraison** : le formulaire s’ouvre pré-rempli (client, date, pains et prix du dernier bon). Pour un jour passé, la case **Déjà livrée** est cochée : le bon est enregistré directement « Livrée », et son historique indique « saisie après coup ». Si la journée est clôturée, rouvrez-la d’abord.
+- **Pas de livraison ce jour** (jour férié, école fermée…) : l’alerte disparaît, et l’absence est inscrite au **journal des modifications** avec son motif.
+
 ## 4. Dépenses
 - Choisissez le mois avec les flèches (mois en cours par défaut).
 - **Nouvelle dépense** : article (farine, améliorant, sel, sucre, levure, gaz…), somme en FCFA, date et quantité facultative (ex. « 2 sacs de 50 kg »). Cliquez sur une pastille pour choisir un article courant ; les articles déjà saisis sont proposés automatiquement.
@@ -139,7 +145,12 @@ En fin de journée, après avoir noté les invendus, la farine et compté la cai
 3. Ajoutez une note si besoin, puis **Valider et verrouiller la journée**.
 4. Envoyez le **rapport WhatsApp** en un clic (voir ci-dessous).
 
-Une journée clôturée est **verrouillée** : la production, les ventes (et la caisse « Vendre »), les invendus, la farine, les comptages de caisse, les dépenses et les livraisons de ce jour ne peuvent plus être modifiés. Seul le **règlement** d’une livraison (relevé encaissé) reste possible. Pour corriger une erreur, cliquez sur **Rouvrir** dans le bandeau bleu de la Saisie journalière (le **code PIN** est demandé), corrigez, puis clôturez à nouveau.
+Une journée clôturée est **verrouillée** : la production, les ventes (et la caisse « Vendre »), les invendus, la farine, les comptages de caisse, les dépenses et les livraisons de ce jour ne peuvent plus être modifiés. Seul le **règlement** d’une livraison (relevé encaissé) reste possible. Pour corriger une erreur, cliquez sur **Rouvrir** dans le bandeau bleu de la Saisie journalière : le **motif** (ex. « livraison oubliée ») et le **code PIN** sont demandés. Corrigez, puis clôturez à nouveau.
+
+### Journal des modifications
+- Chaque **clôture**, chaque **réouverture** (avec son motif et l’heure) et chaque **absence de livraison** déclarée sont inscrites au journal. Lors d’une nouvelle clôture après réouverture, le journal garde **les chiffres modifiés**, avant → après (ex. « Pains livrés : 0 → 130 », « Espèces comptées : 2 100 → 1 475 FCFA »).
+- Le journal d’un jour s’affiche dans la Saisie journalière (**Journal de la journée**). Le bandeau d’une journée clôturée indique combien de fois elle a été rouverte. Le journal complet est dans **Paramètres › Journal des modifications**, avec un filtre par type.
+- Le journal ne peut être **ni modifié ni effacé**, même par le serveur.
 
 ### Rapports WhatsApp
 - **Destinataires** : dans **Paramètres → Rapports WhatsApp**, ajoutez le gérant, le propriétaire… (nom, rôle, numéro ; un numéro sénégalais à 9 chiffres reçoit l’indicatif 221).
@@ -197,6 +208,17 @@ Menu **Statistiques** (sur téléphone : **Plus → Statistiques**). Tout est ca
 
   Passez la souris (ou le doigt) sur une barre ou une part pour voir le détail. Un jour sans activité n'a pas de barre et la courbe s'interrompt.
 - **PDF** et **WhatsApp** : boutons en haut de la page.
+
+## Coûts et marges
+- **Matières premières** (bas de la page) : nom, unité (kg, g, L, unité, sachet, sac…) et **prix d’une unité**. Exemple : sac de farine de 50 kg à 18 000 FCFA → Farine, kg, 360. Quand un prix change, modifiez-le : tous les coûts sont recalculés.
+- **Recette** d’un produit (bouton **Ajouter la recette**) : les quantités de chaque matière pour une fournée, les **autres frais** de la fournée (gaz, électricité, main-d’œuvre…) et le nombre de **pièces obtenues**. L’aperçu montre aussitôt le coût de la fournée, le **coût d’une pièce** et la **marge** au prix de vente.
+  - Coût d’une pièce = (somme des quantités × prix + autres frais) ÷ pièces obtenues.
+- **Marge par produit** (mois choisi) : prix, coût et marge d’une pièce, pièces produites, ventes, coût de production et **marge brute** (en vert au-dessus de 20 %, en orange en dessous, en rouge si négative). En haut : marge brute, taux de marge, ventes et coût de production du mois.
+  - Marge brute = ventes − coût des pains **produits** (fabriqués pour la boutique + livraisons « produits à part »). Les invendus coûtent sans rapporter : ils sont compris dans le coût.
+  - Le calcul utilise les **prix actuels** des matières. Les dépenses générales (loyer, salaires fixes…) restent dans **Dépenses** et dans le résultat du tableau de bord.
+  - Une livraison à **0 FCFA** ne rapporte rien dans ce calcul : indiquez le vrai prix sur les bons pour une marge juste.
+- La carte de chaque produit (page Produits) affiche son coût de revient et sa marge.
+- La page suit le sélecteur **Boulangerie | Pâtisserie | Tout**.
 
 ## 9. Règles de calcul
 - Stock restant = boutique − vendu − pains livrés **pris dans le stock de la boutique**

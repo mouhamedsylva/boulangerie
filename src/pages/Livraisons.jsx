@@ -1,12 +1,14 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Ban, Banknote, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, School, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
+  Ban, Banknote, CalendarX, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, School, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
 } from 'lucide-react'
 import { PREMIER_JOUR, PREMIER_MOIS, ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
 import {
   ORIGINES_LIVRAISON, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, livraisonsEcoles, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes, resumeSorties,
 } from '../lib/livraisons'
 import { nouvelId } from '../lib/store'
+import { livraisonsManquantes } from '../lib/habitudes'
+import { avecJournal, entreeJournal } from '../lib/journal'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { demander } from '../lib/confirmation'
 
@@ -72,6 +74,9 @@ export default function Livraisons({ donnees, setDonnees }) {
   const resteAEncaisser = impayees.reduce((t, l) => t + montantLivraison(l), 0)
   const clientsAEncaisser = new Set(impayees.map((l) => l.client.trim().toLowerCase())).size
 
+  // Clients habituels sans bon un jour où ils sont d'habitude livrés (oubli de saisie ?)
+  const manquantes = useMemo(() => livraisonsManquantes(donnees, jour), [donnees, jour])
+
   // Pains livrés aux écoles (mois du jour sélectionné)
   const ecoles = useMemo(() => livraisonsEcoles(donnees, date), [donnees, date])
 
@@ -123,13 +128,30 @@ export default function Livraisons({ donnees, setDonnees }) {
             lignes: l.lignes.map((x) => ({ ...x, quantite: String(x.quantite), prix: String(x.prix), stockProduitId: x.stockProduitId || '', stockQuantite: x.stockQuantite != null ? String(x.stockQuantite) : '' })),
           }
         : {
-            client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '', depuisBoutique: null,
+            client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '', depuisBoutique: null, dejaLivree: false,
             lignes: produitsActifs[0]
               ? [{ produitId: produitsActifs[0].id, nom: produitsActifs[0].nom, quantite: '', prix: String(produitsActifs[0].prix), stockProduitId: '', stockQuantite: '' }]
               : [],
           },
     )
   }
+  // Livraison habituelle oubliée : formulaire pré-rempli avec le dernier bon du client
+  function saisirManquante(m) {
+    const l = m.modele
+    setErreur('')
+    setEdition({
+      client: m.client, telephone: l?.telephone || '', lieu: l?.lieu || '', date: m.date, heure: '', livreur: l?.livreur || '', note: '',
+      depuisBoutique: typeof l?.depuisBoutique === 'boolean' ? l.depuisBoutique : null,
+      dejaLivree: !m.aujourdhui,
+      lignes: (l?.lignes || []).map((x) => ({ produitId: x.produitId, nom: x.nom, quantite: String(x.quantite), prix: String(x.prix), stockProduitId: x.stockProduitId || '', stockQuantite: x.stockQuantite != null ? String(x.stockQuantite) : '' })),
+    })
+  }
+  function declarerAbsence(m) {
+    const motif = prompt(`Pas de livraison pour ${m.client} le ${formatDateFr(m.date)} ?\nMotif (facultatif, ex. école fermée) :`, '')
+    if (motif === null) return
+    setDonnees((d) => avecJournal(d, entreeJournal('livraison-absente', m.date, { client: m.client, cle: m.cle, ...(motif.trim() ? { motif: motif.trim() } : {}) })))
+  }
+
   const fermer = useCallback(() => setEdition(null), [setEdition])
 
   function changerClient(nom) {
@@ -200,7 +222,8 @@ export default function Livraisons({ donnees, setDonnees }) {
           ...(d.livraisons || []),
           {
             id: nouvelId(), numero: numeroLivraison(d, valeurs.date), ...valeurs,
-            statut: 'a-livrer', paye: false, historique: [evenement('Livraison créée')],
+            statut: edition.dejaLivree ? 'livree' : 'a-livrer', paye: false,
+            historique: [evenement('Livraison créée'), ...(edition.dejaLivree ? [evenement('Saisie après coup : déjà livrée')] : [])],
           },
         ],
       }))
@@ -257,6 +280,32 @@ export default function Livraisons({ donnees, setDonnees }) {
         <Kpi libelle="Reste à encaisser" valeur={formatNombre(resteAEncaisser)} unite="FCFA" icone={HandCoins}
           detail={<span className="discret">Paiement en fin de mois · {clientsAEncaisser} client{clientsAEncaisser > 1 ? 's' : ''}</span>} />
       </div>
+
+      {manquantes.length > 0 && (
+        <section className="carte carte-manquantes" aria-label="Livraisons habituelles à vérifier">
+          <div className="carte-manquantes-tete">
+            <span className="kpi-icone"><CalendarX size={18} /></span>
+            <div>
+              <h2>Livraisons habituelles à vérifier</h2>
+              <p className="discret">Ces clients sont livrés d’habitude ces jours-là, mais aucun bon n’est enregistré ({manquantes.length}). Saisissez la livraison oubliée, ou indiquez qu’il n’y en a pas eu.</p>
+            </div>
+          </div>
+          <ul className="liste-manquantes">
+            {manquantes.map((m) => (
+              <li key={`${m.date}|${m.cle}`}>
+                <div>
+                  <strong>{m.aujourdhui ? 'Aujourd’hui' : formatDateLongue(m.date)}</strong> · {m.client}
+                  {m.resume && <span className="discret"> · d’habitude : {m.resume}</span>}
+                </div>
+                <div className="actions">
+                  <button className="btn btn-principal btn-compact" onClick={() => saisirManquante(m)}><Plus size={14} /> Saisir la livraison</button>
+                  <button className="btn btn-secondaire btn-compact" onClick={() => declarerAbsence(m)}>Pas de livraison ce jour</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {ecoles.map((e) => (
         <section key={e.cle} className="carte carte-ecole" aria-label={`Livré à ${e.client}`}>
@@ -565,6 +614,13 @@ export default function Livraisons({ donnees, setDonnees }) {
                   : 'À choisir : les pains sont-ils pris dans le stock de la boutique ou fabriqués à part ?'}
               </span>
             </div>
+
+            {!edition.id && (
+              <label className="case-a-cocher">
+                <input type="checkbox" checked={!!edition.dejaLivree} onChange={(e) => setEdition({ ...edition, dejaLivree: e.target.checked })} />
+                <span>Déjà livrée <span className="discret">(saisie après coup : le bon est enregistré directement « Livrée »)</span></span>
+              </label>
+            )}
 
             <label className="champ">
               <span>Note <em className="facultatif">facultatif</em></span>

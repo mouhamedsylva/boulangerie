@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChartColumn, FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
+import { Calculator, ChartColumn, FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
 import { useDonnees, useStatutSynchro } from './lib/store'
 import Verrou from './components/Verrou'
 import { connexionRequise, enregistrerJeton } from './lib/auth'
@@ -16,6 +16,7 @@ import Livraisons from './pages/Livraisons'
 import Inventaire from './pages/Inventaire'
 import Parametres from './pages/Parametres'
 import Statistiques from './pages/Statistiques'
+import Couts from './pages/Couts'
 import './App.css'
 import { Confirmations } from './components/Confirmation'
 
@@ -26,6 +27,7 @@ const PAGES = [
   { id: 'inventaire', libelle: 'Inventaire', court: 'Inventaire', icone: FileText },
   { id: 'depenses', libelle: 'Dépenses', court: 'Dépenses', icone: Wallet },
   { id: 'statistiques', libelle: 'Statistiques', court: 'Stats', icone: ChartColumn },
+  { id: 'couts', libelle: 'Coûts et marges', court: 'Coûts', icone: Calculator },
   { id: 'decharges', libelle: 'Décharges', court: 'Décharges', icone: FileSignature },
   { id: 'abonnements', libelle: 'Abonnements', court: 'Abonnés', icone: CalendarClock },
   { id: 'produits', libelle: 'Produits', court: 'Produits', icone: Package },
@@ -38,7 +40,7 @@ const PAGES_MOBILE = ['tableau', 'saisie', 'livraisons', 'inventaire', 'depenses
 const CLE_SESSION = 'boulangerie-deverrouille'
 const CLE_ACTIVITE = 'boulangerie-activite'
 // Pages dont les chiffres se séparent par activité (Boulangerie | Pâtisserie | Tout)
-const PAGES_ACTIVITE = ['tableau', 'saisie', 'inventaire', 'statistiques', 'depenses', 'livraisons', 'abonnements', 'decharges', 'produits']
+const PAGES_ACTIVITE = ['tableau', 'saisie', 'inventaire', 'statistiques', 'depenses', 'livraisons', 'abonnements', 'decharges', 'produits', 'couts']
 
 // Enregistrement local + synchronisation avec le serveur (MySQL)
 function EtatSauvegarde({ heure }) {
@@ -176,6 +178,7 @@ export default function App() {
           {page === 'abonnements' && <Abonnements {...propsActivite} />}
           {page === 'produits' && <Produits {...props} activite={activite} />}
           {page === 'decharges' && <Decharges {...propsActivite} />}
+          {page === 'couts' && <Couts {...propsActivite} />}
           {page === 'parametres' && <Parametres {...props} onVerrouiller={verrouiller} />}
         </main>
       </div>

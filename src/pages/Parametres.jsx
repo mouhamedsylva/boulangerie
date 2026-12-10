@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CircleCheck, Database, Download, KeyRound, Lock, MessageCircle, Plus, Store, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import { CircleCheck, Database, Download, History, KeyRound, Lock, MessageCircle, Plus, Store, Trash2, TriangleAlert, Upload } from 'lucide-react'
 import { aujourdhui, formatDateFr } from '../lib/format'
 import { nouvelId, useStatutSynchro } from '../lib/store'
 import { numeroWhatsApp } from '../lib/livraisons'
@@ -110,6 +110,7 @@ function SectionServeur({ donnees, afficher }) {
   )
 }
 import { EnTetePage } from '../components/ui'
+import { JournalComplet } from '../components/Journal'
 import { demander } from '../lib/confirmation'
 
 function Section({ icone: Icone, titre, description, children }) {
@@ -262,6 +263,10 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
       <SectionRapports donnees={donnees} setDonnees={setDonnees} />
 
       <SectionServeur donnees={donnees} afficher={afficher} />
+
+      <Section icone={History} titre="Journal des modifications" description="Trace de chaque clôture, de chaque réouverture (avec son motif et les chiffres modifiés) et des absences de livraison déclarées. Ce journal ne peut être ni modifié ni effacé.">
+        <JournalComplet donnees={donnees} />
+      </Section>
     </>
   )
 }

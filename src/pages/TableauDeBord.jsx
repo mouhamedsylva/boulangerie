@@ -7,6 +7,7 @@ import { calculerInventaire } from '../lib/inventaire'
 import { etatAbonnement } from '../lib/abonnements'
 import { depensesPeriode, totalDepenses } from '../lib/depenses'
 import { enRetard, quantiteLivraison, relevesEnAttente } from '../lib/livraisons'
+import { livraisonsManquantes } from '../lib/habitudes'
 import { Badge, Carte, EnTetePage, Kpi, Vide } from '../components/ui'
 import Histogramme from '../components/Histogramme'
 import Caisse from '../components/Caisse'
@@ -84,6 +85,8 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
     allerA('livraisons')
   }
   const livAFaire = livraisons.filter((l) => l.statut === 'a-livrer' && l.date === auj)
+  // Clients habituels sans bon (oubli de saisie ?) — aujourd'hui exclu : la livraison peut encore être saisie
+  const manquantes = livraisonsManquantes(donnees, auj).filter((m) => !m.aujourdhui)
 
   const abonnements = (donnees.abonnements || []).map((a) => ({ a, etat: etatAbonnement(a, auj) }))
   const abosTermines = abonnements.filter(({ etat }) => etat.statut === 'termine')
@@ -184,6 +187,17 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
             </p>
           </div>
           <button className="btn btn-secondaire" onClick={voirReleves}>Relevés</button>
+        </div>
+      )}
+
+      {manquantes.length > 0 && (
+        <div className="alerte alerte-avertissement alerte-action" role="status">
+          <Truck size={18} />
+          <div>
+            <strong>{manquantes.length} livraison{manquantes.length > 1 ? 's' : ''} habituelle{manquantes.length > 1 ? 's' : ''} non saisie{manquantes.length > 1 ? 's' : ''}</strong>
+            <p>{manquantes.slice(0, 4).map((m) => `${m.client} le ${formatDateFr(m.date)}`).join(' · ')}{manquantes.length > 4 ? ' …' : ''}. Vérifiez s’il s’agit d’un oubli.</p>
+          </div>
+          <button className="btn btn-secondaire" onClick={() => allerA('livraisons')}>Vérifier</button>
         </div>
       )}
 

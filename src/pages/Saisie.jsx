@@ -14,6 +14,7 @@ import { waveDuJour } from '../lib/wave'
 import { sacsPeriode } from '../lib/sacs'
 import ClotureJournee from '../components/ClotureJournee'
 import EtatCloture from '../components/EtatCloture'
+import { JournalJour } from '../components/Journal'
 
 const CHAMPS = [
   ['fabrique', 'Boutique'],
@@ -255,6 +256,8 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
       {recap && <ClotureJournee donnees={donnees} setDonnees={setDonnees} date={date} onFermer={() => setRecap(false)} allerA={allerA} />}
 
       <EtatCloture key={`c-${date}`} donnees={donnees} setDonnees={setDonnees} date={date} onVoir={() => setRecap(true)} />
+
+      <JournalJour donnees={donnees} date={date} />
 
       {donnees.activite !== 'patisserie' && <ChampFarine key={date} donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />}
 

@@ -1321,3 +1321,46 @@ small .puce-laisse { padding: 0 .45rem; }
 .sacs-inventaire-cartes strong small { font-size: .8rem; font-weight: 500; }
 .doc-sacs .sacs-inventaire-cartes > div { background: #fff; }
 @media (max-width: 760px) { .sacs-invendus-grille { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- Journal des modifications ---------- */
+.rouvrir-pin { flex-wrap: wrap; }
+.rouvrir-pin .rouvrir-motif { width: 240px; }
+.journal-jour { padding: .9rem 1.25rem; margin-bottom: 1.25rem; }
+.journal-jour summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: .4rem; }
+.journal-jour[open] summary { margin-bottom: .75rem; }
+.liste-journal { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .6rem; }
+.liste-journal > li { border-left: 3px solid var(--bordure, #e7dccf); padding: .35rem 0 .35rem .8rem; }
+.liste-journal > li p { margin: .25rem 0 0; }
+.liste-journal-tete { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.liste-journal-tete time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.liste-journal-modifs { margin: .4rem 0 0; padding: 0; list-style: none; display: grid; gap: .2rem; font-size: .92em; }
+.liste-journal-modifs li { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed var(--bordure, #e7dccf); padding: .15rem 0; }
+
+/* ---------- Livraisons habituelles manquantes ---------- */
+.carte-manquantes { border-left: 4px solid var(--avert); background: var(--avert-fond); padding: 1.1rem 1.25rem; margin-bottom: 1.25rem; }
+.carte-manquantes-tete { display: flex; align-items: flex-start; gap: .75rem; }
+.carte-manquantes-tete h2 { font-size: 1.1rem; margin: 0; }
+.carte-manquantes-tete p { margin: .2rem 0 0; }
+.liste-manquantes { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.liste-manquantes li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; background: var(--surface); border: 1px solid var(--avert-bord); border-radius: var(--rayon-sm); padding: .55rem .75rem; }
+.liste-manquantes .actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.case-a-cocher { display: flex; align-items: flex-start; gap: .5rem; cursor: pointer; }
+.case-a-cocher input { margin-top: .2rem; width: auto; height: auto; }
+
+/* ---------- Coûts et marges ---------- */
+.carte-entete-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.mois-affiche { min-width: 9rem; text-align: center; font-weight: 600; text-transform: capitalize; }
+.texte-avertissement { color: var(--avert); }
+.tableau-couts small { color: var(--discret); font-weight: 400; }
+.tableau-couts tfoot td { border-top: 2px solid var(--bordure-forte); }
+.lignes-recette { display: grid; gap: .5rem; }
+.ligne-recette { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) minmax(5.5rem, auto) auto; gap: .5rem; align-items: center; }
+.apercu-cout { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; background: var(--accent-doux); border-radius: var(--rayon-sm); padding: .8rem 1rem; }
+.apercu-cout > div { display: grid; gap: .15rem; }
+.apercu-cout strong { font-size: 1.1rem; }
+.carte-produit-cout { font-size: .82rem; color: var(--discret); margin: 0; }
+@media (max-width: 640px) {
+  .ligne-recette { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .ligne-recette > .num { display: none; }
+}
+.tableau-couts td:first-child { min-width: 9.5rem; }

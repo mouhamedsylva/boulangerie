@@ -40,6 +40,10 @@ const DONNEES_INITIALES = {
   decharges: [],
   // sacs de pains invendus (50 kg) vendus, un total par jour (suivi à part) : voir lib/sacs.js
   sacs: [],
+  // matières premières (prix d'achat par unité) pour le coût de revient : voir lib/couts.js
+  matieres: [],
+  // journal des modifications (clôtures, réouvertures, absences de livraison) : voir lib/journal.js
+  journal: [],
 }
 
 // Des données existaient-elles déjà dans ce navigateur ? (lu une fois, avant toute écriture)
