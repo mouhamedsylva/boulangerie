@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { formatNombre, formatFCFA, formatDateFr, formatPourcent, libellePeriode, aujourdhui } from './format'
 import { estPayee, montantLivraison, resumeLignes } from './livraisons'
-import { Mots, libelleActivite, titreActivite } from './activite'
+import { Mots, activiteDepense, libelleActivite, titreActivite } from './activite'
 import { heureTicket as heureCourte } from './caisse'
 import { libelleRestant, texteFarineUtilisee } from './farine'
 import { RAPPEL_CALCUL, calculsLivraisons, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from './document'
@@ -275,7 +275,8 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
   const sup = sectionsComplementaires(abonnements, depenses, livraisons)
   let yCourant = tableau.finalY
 
-  function tableauAnnexe(titre, sousTitre, head, body, foot, colonnesNum, largeurs = {}) {
+  // rose(i) : la ligne i est de la Pâtisserie (coloriée en vue « Tout »)
+  function tableauAnnexe(titre, sousTitre, head, body, foot, colonnesNum, largeurs = {}, rose = null) {
     let yt = yCourant + 10
     // Titre + en-tête + jusqu'à 3 lignes + total sur la même page (pas d'en-tête orphelin)
     const besoin = 3 + 11 * (Math.min(body.length, 3) + 2)
@@ -305,6 +306,10 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
       columnStyles: { 0: { textColor: ENCRE, fontStyle: 'bold' }, ...largeurs },
       didParseCell: (data) => {
         if (colonnesNum.includes(data.column.index)) data.cell.styles.halign = 'right'
+        if (rose && data.section === 'body' && rose(data.row.index)) {
+          data.cell.styles.fillColor = PAT_FOND
+          if (data.column.index === 0) data.cell.styles.textColor = PAT_ENCRE
+        }
       },
     })
     yCourant = doc.lastAutoTable.finalY
@@ -410,6 +415,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
       ['Total des dépenses du mois', '', '', formatNombre(depensesMois.total)],
       [3],
       { 3: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },
+      patisserie ? (i) => activiteDepense(depensesMois.liste[i] || {}) === 'patisserie' : null,
     )
   }
 

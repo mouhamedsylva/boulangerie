@@ -13,7 +13,7 @@ import { versementsPeriode } from '../lib/versements'
 import { retraitsPeriode } from '../lib/fondCaisse'
 import { detailRestant, farinePeriode, formatKg, libelleSacs } from '../lib/farine'
 import { invendusParProduit } from '../lib/invendus'
-import { ACTIVITES, Mots, activiteProduit, avecPatisserie, libelleActivite, motArticle, titreActivite, vueActivite } from '../lib/activite'
+import { ACTIVITES, Mots, activiteDepense, activiteProduit, avecPatisserie, libelleActivite, motArticle, titreActivite, vueActivite } from '../lib/activite'
 
 const PERIODES = [
   ['jour', 'Jour'],
@@ -39,10 +39,10 @@ function TableauCalculs({ calculs, className = 'tableau' }) {
 }
 
 // Pastille « Pâtisserie » (vue Tout) devant le nom d'un produit de pâtisserie
-const Pastille = () => <span className="pastille-patisserie" title="Pâtisserie" aria-label="Pâtisserie" />
+const Pastille = () => <span className="point-activite point-patisserie" title="Pâtisserie" aria-label="Pâtisserie" />
 // Légende des couleurs (vue Tout)
 const LegendeActivites = () => (
-  <p className="legende-activites"><span><span className="pastille-boulangerie" /> Boulangerie</span><span><Pastille /> Pâtisserie</span></p>
+  <p className="legende-activites"><span><span className="point-activite point-boulangerie" /> Boulangerie</span><span><Pastille /> Pâtisserie</span></p>
 )
 
 function TableauInventaire({ lignes, total, avecLivre, patisserie = null }) {
@@ -213,7 +213,7 @@ function TableauInvendus({ invendus, className = 'tableau' }) {
   )
 }
 
-function TableauDepenses({ depenses, total, avecDate, className = 'tableau', libelleTotal = 'Total des dépenses' }) {
+function TableauDepenses({ depenses, total, avecDate, className = 'tableau', libelleTotal = 'Total des dépenses', colorer = false }) {
   return (
     <table className={className}>
       <thead>
@@ -226,8 +226,8 @@ function TableauDepenses({ depenses, total, avecDate, className = 'tableau', lib
           <tr><td colSpan={avecDate ? 4 : 3} className="cellule-vide">Aucune dépense ce mois-ci.</td></tr>
         )}
         {depenses.map((d) => (
-          <tr key={d.id}>
-            <td className="nom fort">{d.article}</td>
+          <tr key={d.id} className={colorer && activiteDepense(d) === 'patisserie' ? 'ligne-patisserie' : undefined}>
+            <td className="nom fort">{colorer && activiteDepense(d) === 'patisserie' && <Pastille />}{d.article}</td>
             {avecDate && <td>{formatDateFr(d.date)}</td>}
             <td>{d.quantite || '—'}</td>
             <td className="num fort">{formatNombre(d.montant)}</td>
@@ -402,7 +402,7 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
       {depensesMois && (
         <>
           <div className="doc-section doc-section-suite"><span className="doc-etiquette">{depensesMois.titre}</span><small>Sommes payées, en FCFA</small></div>
-          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" className="doc-tableau" />
+          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" className="doc-tableau" colorer={!!patisserie} />
         </>
       )}
 
@@ -777,7 +777,7 @@ export default function Inventaire({ donnees }) {
           </div>
         </div>
         <div className="tableau-conteneur">
-          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" />
+          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" colorer={!!patisserie} />
         </div>
       </section>
 

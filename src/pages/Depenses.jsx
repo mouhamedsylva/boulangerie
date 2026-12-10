@@ -308,7 +308,7 @@ export default function Depenses({ donnees, setDonnees }) {
                     </tr>
                   )}
                   {j.depenses.map((d) => (
-                    <tr key={d.id}>
+                    <tr key={d.id} className={vueTout && activiteDepense(d) === 'patisserie' ? 'ligne-patisserie' : undefined}>
                       <td className="col-produit">
                         <div className="cellule-produit">
                           <span className="avatar-produit" aria-hidden="true">{d.article.charAt(0).toUpperCase()}</span>

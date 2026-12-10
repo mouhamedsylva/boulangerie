@@ -1392,10 +1392,21 @@ a.btn { text-decoration: none; }
 .doc-tableau tbody tr.ligne-patisserie td.fort:nth-child(2) { color: #852b4c; }
 .tableau-inventaire tbody tr.ligne-patisserie td:first-child,
 .doc-tableau tbody tr.ligne-patisserie td:first-child { box-shadow: inset 3px 0 0 #a3375f; }
-.pastille-patisserie, .pastille-boulangerie {
+.point-activite {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%;
   margin-right: .45rem; vertical-align: middle; background: #a3375f;
 }
-.pastille-boulangerie { background: #b46220; }
+.point-boulangerie { background: #b46220; }
 .legende-activites { display: flex; gap: 1rem; font-size: .8rem; color: var(--discret); margin: .35rem 0 .5rem; padding: 0 1.25rem; }
 .doc .legende-activites { padding: 0; }
+
+/* Dépenses (vue « Tout ») : dépenses de la pâtisserie à ses couleurs, étiquettes par affectation */
+.tableau tbody tr.ligne-patisserie > td,
+.doc-tableau tbody tr.ligne-patisserie > td { background: #fbedf2; }
+.tableau tbody tr.ligne-patisserie > td:first-child,
+.doc-tableau tbody tr.ligne-patisserie > td:first-child { box-shadow: inset 3px 0 0 #a3375f; }
+.tableau tbody tr.ligne-patisserie .nom { color: #852b4c; }
+.tableau-depenses tr.ligne-patisserie .avatar-produit { background: #f6d5e1; color: #852b4c; }
+.pastille-categorie.pastille-boulangerie { background: #fbf1e6; color: #94501a; }
+.pastille-categorie.pastille-patisserie { background: #f6d5e1; color: #852b4c; }
+.pastille-categorie.pastille-commune { background: #eeebe7; color: #57534e; }
