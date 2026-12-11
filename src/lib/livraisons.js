@@ -239,6 +239,8 @@ export function livraisonsEncaissees(donnees, date) {
 // ---------- Livraisons aux écoles ----------
 const sansAccents = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 export const estEcole = (l) => /\becole\b/.test(sansAccents(l.client))
+// Prix d'un pain pour les écoles : sert à estimer le montant du mois (bons saisis à 0 FCFA, réglés en fin de mois)
+export const PRIX_PAIN_ECOLE = 130
 
 // Pains livrés aux écoles : pour le mois de `jour` et depuis le début, par école et par produit
 export function livraisonsEcoles(donnees, jour) {

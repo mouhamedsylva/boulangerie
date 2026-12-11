@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { PREMIER_JOUR, PREMIER_MOIS, ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
 import {
-  ORIGINES_LIVRAISON, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, livraisonsEcoles, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes, resumeSorties,
+  ORIGINES_LIVRAISON, PRIX_PAIN_ECOLE, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, livraisonsEcoles, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes, resumeSorties,
 } from '../lib/livraisons'
 import { nouvelId } from '../lib/store'
 import { livraisonsManquantes } from '../lib/habitudes'
@@ -330,8 +330,8 @@ export default function Livraisons({ donnees, setDonnees }) {
               <strong>{formatNombre(e.mois.livraisons ? Math.round(e.mois.pains / e.mois.livraisons) : 0)} <small>pains</small></strong>
             </div>
             <div>
-              <span className="discret">{e.mois.montant > 0 ? 'Montant du mois' : 'Depuis le début'}</span>
-              <strong>{e.mois.montant > 0 ? <>{formatNombre(e.mois.montant)} <small>FCFA</small></> : <>{formatNombre(e.total)} <small>pains</small></>}</strong>
+              <span className="discret">Montant du mois{e.mois.montant > 0 ? '' : ` (${formatNombre(e.mois.pains)} × ${PRIX_PAIN_ECOLE} FCFA)`}</span>
+              <strong>{formatNombre(e.mois.montant > 0 ? e.mois.montant : e.mois.pains * PRIX_PAIN_ECOLE)} <small>FCFA</small></strong>
             </div>
           </div>
           {e.mois.produits.length > 0 && (
