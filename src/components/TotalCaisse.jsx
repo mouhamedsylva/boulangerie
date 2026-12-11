@@ -117,7 +117,7 @@ export default function TotalCaisse({ donnees, setDonnees, jour, ventesBoutique,
   }
 
   return (
-    <section className="carte total-caisse">
+    <section className={`carte total-caisse${vueTout ? '' : ` caisse-${activite}`}`}>
       <div className="total-caisse-gauche">
         <div className="bilan-titre">
           <span className="kpi-icone"><Banknote size={18} /></span>

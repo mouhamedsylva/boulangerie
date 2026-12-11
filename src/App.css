@@ -1410,3 +1410,17 @@ a.btn { text-decoration: none; }
 .pastille-categorie.pastille-boulangerie { background: #fbf1e6; color: #94501a; }
 .pastille-categorie.pastille-patisserie { background: #f6d5e1; color: #852b4c; }
 .pastille-categorie.pastille-commune { background: #eeebe7; color: #57534e; }
+
+/* Vue « Tout » : la caisse Boulangerie et la caisse Pâtisserie côte à côte */
+.caisses-activites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.caisses-activites .total-caisse { grid-template-columns: 1fr; margin: 0; }
+.caisses-activites .total-caisse-droite { border-left: 0; padding-left: 0; border-top: 1px solid var(--bordure); padding-top: 1rem; }
+.caisses-activites .fermeture-champs { grid-template-columns: 1fr 1fr; }
+.caisses-activites .fermeture-champs > .btn,
+.caisses-activites .fermeture-champs > .fermeture-resultat { grid-column: 1 / -1; }
+.caisses-activites .caisse-boulangerie { border-top: 4px solid #b46220; }
+.caisses-activites .caisse-patisserie { border-top: 4px solid #a3375f; }
+.caisses-activites .caisse-patisserie h2 { color: #852b4c; }
+@media (max-width: 1100px) { .caisses-activites { grid-template-columns: 1fr; } }
+.liste-produits-jour li.ligne-patisserie { background: #fbedf2; border-color: #efc6d5; box-shadow: inset 3px 0 0 #a3375f; }
+.liste-produits-jour li.ligne-patisserie .nom { color: #852b4c; }

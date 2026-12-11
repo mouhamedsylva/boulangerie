@@ -16,7 +16,7 @@ import TotalCaisse from '../components/TotalCaisse'
 import ClotureJournee from '../components/ClotureJournee'
 import ModaleRapport from '../components/EnvoiRapport'
 import { clotureDu } from '../lib/cloture'
-import { ACTIVITES, Mots, avecPatisserie, libelleActivite, motArticle, vueActivite } from '../lib/activite'
+import { ACTIVITES, Mots, activiteProduit, avecPatisserie, libelleActivite, motArticle, vueActivite } from '../lib/activite'
 import { heureTicket } from '../lib/caisse'
 import { moisAEnvoyer } from '../lib/rapport'
 
@@ -72,6 +72,20 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
   }, [donnees, jour, hier])
 
   const t = invJour.total
+  // Vue « Tout » avec deux activités : une caisse par activité, côte à côte
+  const caissesActivites = useMemo(() => {
+    const complet = donnees.complet || donnees
+    if (!vueTout || !avecPatisserie(complet)) return null
+    return ACTIVITES.map((a) => {
+      const vue = vueActivite(complet, a.id)
+      const tot = calculerInventaire(vue, jour, jour).total
+      return { id: a.id, vue, ventesBoutique: tot.montant - tot.montantLivre }
+    })
+  }, [donnees, vueTout, jour])
+  // Produits de pâtisserie colorés dans la liste du jour (vue « Tout »)
+  const idsPatisserie = useMemo(() => caissesActivites
+    ? new Set((donnees.complet || donnees).produits.filter((p) => activiteProduit(p) === 'patisserie').map((p) => p.id))
+    : null, [caissesActivites, donnees])
   const aucuneSaisie = t.fabrique === 0 && t.sortis === 0
   const alertes = invJour.lignes.filter((l) => l.restant < 0)
   const lignesActives = invJour.lignes.filter((l) => l.fabrique > 0 || l.sortis > 0)
@@ -346,7 +360,15 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
         </div>
       </section>
 
-      <TotalCaisse key={jour} estAujourdhui={estAujourdhui} verrouille={!!cloture} donnees={donnees} setDonnees={setDonnees} jour={jour} ventesBoutique={t.montant - t.montantLivre} />
+      {caissesActivites ? (
+        <div className="caisses-activites">
+          {caissesActivites.map((c) => (
+            <TotalCaisse key={`${c.id}-${jour}`} estAujourdhui={estAujourdhui} verrouille={!!cloture} donnees={c.vue} setDonnees={setDonnees} jour={jour} ventesBoutique={c.ventesBoutique} />
+          ))}
+        </div>
+      ) : (
+        <TotalCaisse key={jour} estAujourdhui={estAujourdhui} verrouille={!!cloture} donnees={donnees} setDonnees={setDonnees} jour={jour} ventesBoutique={t.montant - t.montantLivre} />
+      )}
 
       <div className="grille-dashboard">
         <Carte
@@ -380,7 +402,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
                   const taux = l.fabrique ? Math.min(1, (l.vendu + l.livreBoutique) / l.fabrique) : 0
                   const aPart = l.livre - l.livreBoutique
                   return (
-                    <li key={l.id}>
+                    <li key={l.id} className={idsPatisserie?.has(l.id) ? 'ligne-patisserie' : undefined}>
                       <div className="ligne-produit-jour">
                         <span className="nom">{l.nom}</span>
                         <span className="montant">{formatFCFA(l.montant)}</span>
