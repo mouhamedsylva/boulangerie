@@ -102,3 +102,20 @@ export function abonnementsPeriode(donnees, debut, fin) {
     }))
     .sort((x, y) => x.nom.localeCompare(y.nom, 'fr'))
 }
+
+// Type de pain choisi à la création : nombre de pains couverts par la somme payée.
+// Le prix est gardé tel qu'il était à la création (a.prixPain) : un changement de prix
+// du produit ne modifie pas les abonnements déjà faits.
+// Ex. : 1 500 FCFA de Pains Longs à 150 FCFA → 10 pains.
+export function nombrePains(montant, prix) {
+  const m = Math.max(0, Math.round(Number(montant) || 0))
+  const p = Math.round(Number(prix) || 0)
+  if (p <= 0) return null
+  return { nombre: Math.floor(m / p), reste: m % p }
+}
+
+export function painsAbonnement(a) {
+  if (!a.produitId || !a.prixPain) return null
+  const r = nombrePains(a.montant * (a.periodes || 1), a.prixPain)
+  return r && { ...r, nom: a.produitNom || 'pains', prix: a.prixPain }
+}

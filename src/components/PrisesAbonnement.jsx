@@ -18,7 +18,8 @@ export default function PrisesAbonnement({ abonnement: a, produits, setDonnees, 
   const [date, setDate] = useState(jour >= a.debut && jour <= dernierJour ? jour : a.debut)
   const [quantites, setQuantites] = useState({})
   const solde = soldeAbonnement(a)
-  const actifs = produits.filter((p) => p.actif !== false)
+  // Le type de pain choisi pour l'abonnement est proposé en premier
+  const actifs = produits.filter((p) => p.actif !== false).sort((x, y) => (y.id === a.produitId) - (x.id === a.produitId))
 
   const lignes = actifs
     .filter((p) => quantites[p.id] > 0)
