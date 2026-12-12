@@ -6,10 +6,10 @@ import { depensesPayees, depensesPeriode, repartitionParArticle, totalDepenses }
 import { farinePeriode, formatKg, kgActivite } from './farine'
 import { DESTINATIONS, bilanInvendus, invendusParProduit } from './invendus'
 import { depuisBoutique, estPayee, livraisonsPeriode, livresParProduit } from './livraisons'
-import { retraitsPeriode } from './fondCaisse'
+import { chronologieCaisse, retraitsPeriode } from './fondCaisse'
 import { versementsPeriode } from './versements'
 import { wavePeriode } from './wave'
-import { ACTIVITES, Mots, avecPatisserie, motArticle, vueActivite } from './activite'
+import { ACTIVITES, AFFECTATIONS_DEPENSE, Mots, activiteDepense, activiteProduit, avecPatisserie, motArticle, vueActivite } from './activite'
 import { chiffresActivite, recapJournee } from './cloture'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornesPeriode, ecartJours, ajouterMois, formatDateFr, formatNombre, libellePeriode, parseISODate } from './format'
 
@@ -95,7 +95,29 @@ export function calculerStatistiques(donnees, debut, fin) {
   // ---------- Par jour ----------
   const farineJours = new Map((donnees.farine || []).map((f) => [f.date, f]))
   const depensesJour = new Map()
-  for (const d of depensesPayees(depensesPeriode(donnees, debut, fin))) depensesJour.set(d.date, (depensesJour.get(d.date) || 0) + d.montant)
+  const depensesAffectees = new Map() // 'date|affectation' -> montant
+  for (const d of depensesPayees(depensesPeriode(donnees, debut, fin))) {
+    depensesJour.set(d.date, (depensesJour.get(d.date) || 0) + d.montant)
+    const cle = `${d.date}|${activiteDepense(d)}`
+    depensesAffectees.set(cle, (depensesAffectees.get(cle) || 0) + d.montant)
+  }
+  // Vue « Tout » avec pâtisserie : chaque chiffre du jour est aussi donné par activité (barres à deux couleurs)
+  const vues = activite === 'tout' && avecPatisserie(complet) ? ACTIVITES.map((a) => ({ ...a, vue: vueActivite(complet, a.id) })) : null
+  function partsDuJour(date, f) {
+    if (!vues) return null
+    const chiffres = vues.map(({ id, libelle, vue }) => {
+      const { lignes: la, total: ta } = calculerInventaire(vue, date, date)
+      return { id, libelle, ventes: ta.montant, fabrique: ta.fabrique, pertes: bilanInvendus(vue, date, date, la).valeurPerdue, farine: kgActivite(f, id) || 0 }
+    })
+    const pour = (cle) => chiffres.map((c) => ({ id: c.id, libelle: c.libelle, valeur: c[cle] }))
+    return {
+      ventes: pour('ventes'),
+      fabrique: pour('fabrique'),
+      pertes: pour('pertes'),
+      farine: pour('farine'),
+      depenses: AFFECTATIONS_DEPENSE.map((a) => ({ id: a.id, libelle: a.libelle, valeur: depensesAffectees.get(`${date}|${a.id}`) || 0 })),
+    }
+  }
   const parJour = jours.map((date) => {
     const { lignes: lj, total: tj } = calculerInventaire(donnees, date, date)
     const inv = bilanInvendus(donnees, date, date, lj)
@@ -111,6 +133,7 @@ export function calculerStatistiques(donnees, debut, fin) {
       depenses: depensesJour.get(date) || 0,
       caisse: ecartCaisse(complet, date, activite),
       actif: tj.fabrique > 0 || tj.montant !== 0,
+      parts: partsDuJour(date, f),
     }
   })
   const joursActifs = parJour.filter((j) => j.actif)
@@ -127,7 +150,12 @@ export function calculerStatistiques(donnees, debut, fin) {
   ]
   const semaine = JOURS_SEMAINE.map((libelle, i) => {
     const js = joursActifs.filter((j) => indexSemaine(j.date) === i)
-    return { libelle, jours: js.length, moyenne: js.length ? Math.round(js.reduce((s, j) => s + j.ventes, 0) / js.length) : 0 }
+    return {
+      libelle,
+      jours: js.length,
+      moyenne: js.length ? Math.round(js.reduce((s, j) => s + j.ventes, 0) / js.length) : 0,
+      parts: vues && js.length ? vues.map((a, k) => ({ id: a.id, libelle: a.libelle, valeur: Math.round(js.reduce((s, j) => s + j.parts.ventes[k].valeur, 0) / js.length) })) : null,
+    }
   })
   const tries = [...joursActifs].sort((a, b) => b.ventes - a.ventes)
   const moyenne = nbActifs ? Math.round(t.montant / nbActifs) : 0
@@ -153,6 +181,7 @@ export function calculerStatistiques(donnees, debut, fin) {
     : null
 
   // ---------- 2. Produits ----------
+  const idsPatisserie = new Set(vues ? complet.produits.filter((p) => activiteProduit(p) === 'patisserie').map((p) => p.id) : [])
   const produits = lignes
     .filter((l) => l.fabrique || l.vendu || l.livre || l.montant)
     .map((l) => {
@@ -171,6 +200,7 @@ export function calculerStatistiques(donnees, debut, fin) {
       return {
         id: l.id,
         nom: l.nom,
+        activite: vues ? (idsPatisserie.has(l.id) ? 'patisserie' : 'boulangerie') : null,
         montant: l.montant,
         vendu: l.vendu,
         livre: l.livre,
@@ -260,6 +290,11 @@ export function calculerStatistiques(donnees, debut, fin) {
   const joursComptes = parJour.filter((j) => j.caisse)
   const retraits = retraitsPeriode(donnees, debut, fin)
   const wave = wavePeriode(donnees, debut, fin).total
+  // Vue « Tout » avec pâtisserie : Wave de chaque caisse
+  const waveParActivite = vues ? vues.map(({ id, libelle, vue }) => {
+    const montant = wavePeriode(vue, debut, fin).total
+    return { id, libelle, montant, part: wave ? montant / wave : null }
+  }) : null
   const versements = versementsPeriode(donnees, debut, fin).total
   const encaisseTotal = joursComptes.reduce((s, j) => s + j.caisse.compte, 0)
   const decharges = (complet.decharges || []).filter((d) => d.date >= debut && d.date <= fin)
@@ -274,7 +309,10 @@ export function calculerStatistiques(donnees, debut, fin) {
     laisse: retraits.laisse,
     fermetures: retraits.liste.length,
     wave,
+    waveParActivite,
     versements,
+    // Depuis le premier jour d'activité jusqu'à aujourd'hui, quelle que soit la période choisie
+    chronologie: chronologieCaisse(complet, PREMIER_JOUR, aujourdhui(), activite),
     partWave: encaisseTotal ? wave / encaisseTotal : null,
     decharges: { nombre: decharges.length, remis: decharges.reduce((s, d) => s + (d.montant || 0), 0) },
   }
@@ -301,7 +339,7 @@ export function calculerStatistiques(donnees, debut, fin) {
     ? ACTIVITES.map((a) => {
         const v = vueActivite(complet, a.id)
         const ta = calculerInventaire(v, debut, fin).total
-        return { id: a.id, libelle: a.libelle, ventes: ta.montant, vendu: ta.vendu, fabrique: ta.fabrique, parJour: jours.map((d) => calculerInventaire(v, d, d).total.montant) }
+        return { id: a.id, libelle: a.libelle, ventes: ta.montant, vendu: ta.vendu, fabrique: ta.fabrique }
       })
     : null
 
@@ -376,7 +414,15 @@ export function texteStatistiques(s, nomBoulangerie) {
   L.push(`• Différence cumulée : ${signeF(s.caisse.ecartTotal)} sur ${s.caisse.joursComptes} jour${s.caisse.joursComptes > 1 ? 's' : ''} compté${s.caisse.joursComptes > 1 ? 's' : ''}`)
   L.push(`• ${s.caisse.joursJuste} juste · ${s.caisse.joursManque} en manque · ${s.caisse.joursSurplus} en surplus`)
   if (s.caisse.emporte) L.push(`• Emporté : ${fcfa(s.caisse.emporte)} · laissé : ${fcfa(s.caisse.laisse)}`)
-  if (s.caisse.wave) L.push(`• Wave : ${fcfa(s.caisse.wave)}`)
+  if (s.caisse.wave) {
+    L.push(`• Wave : ${fcfa(s.caisse.wave)}`)
+    for (const a of s.caisse.waveParActivite || []) L.push(`  – ${a.libelle} : ${fcfa(a.montant)}`)
+  }
+  const ch = s.caisse.chronologie
+  if (ch.lignes.length) {
+    L.push(`• Depuis le ${formatDateFr(ch.debut)} : versé par le propriétaire ${fcfa(ch.verse)} · emporté ${fcfa(ch.emporte)}`)
+    if (ch.dernierLaisse !== null) L.push(`• Dernière somme laissée dans la caisse : ${fcfa(ch.dernierLaisse)}`)
+  }
   if (s.caisse.decharges.nombre) L.push(`• Remis au propriétaire : ${fcfa(s.caisse.decharges.remis)} (${s.caisse.decharges.nombre} décharge${s.caisse.decharges.nombre > 1 ? 's' : ''})`)
   if (s.depenses.visible) {
     L.push('', '*7. Dépenses et résultat*')

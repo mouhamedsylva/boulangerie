@@ -1433,3 +1433,22 @@ a.btn { text-decoration: none; }
 .histo-part.part-patisserie { background: #a3375f; }
 .histo-pile.survol .histo-part { filter: brightness(.85); }
 .histo-infobulle .point-activite { box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
+
+/* Statistiques : barres empilées par activité (vue « Tout ») */
+.graphe-zone { position: relative; }
+.graphe-legende { padding: 0; margin: 0 0 .6rem; }
+.graphe-pile path { transition: filter .15s; }
+.graphe-pile.actif path { filter: brightness(.85); }
+.point-commune { background: #a8a29e; }
+.graphe-infobulle .point-activite { box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
+
+/* Statistiques : chronologie de la caisse (longue liste : elle défile, en-tête et total restent visibles) */
+.chronologie-caisse { margin-top: 1rem; max-height: 460px; overflow: auto; border: 1px solid var(--bordure); border-radius: 10px; }
+.chronologie-caisse .tableau { border-collapse: separate; border-spacing: 0; }
+.chronologie-caisse thead th { position: sticky; top: 0; z-index: 1; }
+.chronologie-caisse tfoot td { position: sticky; bottom: 0; }
+.chronologie-caisse td:first-child { white-space: nowrap; }
+.stats-chiffre-detail .ligne-caisse { display: block; white-space: nowrap; }
+.stats-wave { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: 1rem 0 0; padding-top: .75rem; border-top: 1px solid var(--bordure); font-size: .82rem; color: var(--texte); }
+.stats-wave strong { color: var(--encre); }
+.stats-wave > span { white-space: nowrap; font-variant-numeric: tabular-nums; }

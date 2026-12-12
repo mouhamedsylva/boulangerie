@@ -4,12 +4,12 @@ import {
   Send, ShoppingBasket, Trash2, TrendingDown, TrendingUp, Truck, Wallet, Minus,
 } from 'lucide-react'
 import { Carte, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
-import { BarresCourbe, BarresEcart, BarresHorizontales, Camembert, Jauge } from '../components/Graphiques'
-import { COULEURS, formatCourt } from '../lib/graphiques'
+import { BarresCourbe, BarresEcart, BarresHorizontales, Camembert, Jauge, LegendeActivites } from '../components/Graphiques'
+import { COULEURS, COULEURS_ACTIVITE, formatCourt } from '../lib/graphiques'
 import { PERIODES_STATS, bornesStats, calculerStatistiques, regrouperParts, texteStatistiques } from '../lib/statistiques'
 import { aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatJourCourt, formatNombre, formatPourcent, libellePeriode } from '../lib/format'
 import { formatKg } from '../lib/farine'
-import { Mots, motArticle, titreActivite } from '../lib/activite'
+import { ACTIVITES, Mots, motArticle, titreActivite } from '../lib/activite'
 import { lienWhatsApp } from '../lib/rapport'
 
 const SECTIONS = [
@@ -63,6 +63,65 @@ function Section({ id, numero, titre, sousTitre, children }) {
   )
 }
 
+// Versé, emporté et laissé, jour par jour, depuis le premier jour d'activité
+function ChronologieCaisse({ c, deuxCaisses }) {
+  const vide = <span className="discret">—</span>
+  return (
+    <Carte titre="Chronologie de la caisse" sousTitre={`Depuis le ${formatDateFr(c.debut)} jusqu’au ${formatDateFr(c.fin)}, quelle que soit la période choisie en haut`}>
+      <div className="stats-chiffres">
+        <Chiffre libelle="Total versé par le propriétaire" valeur={formatFCFA(c.verse)} detail={`${c.joursVerses} jour${c.joursVerses > 1 ? 's' : ''} avec un versement`} />
+        <Chiffre libelle="Total emporté de la caisse" valeur={formatFCFA(c.emporte)} detail={`${c.fermetures} fermeture${c.fermetures > 1 ? 's' : ''}`} />
+        <Chiffre libelle="Dernière somme laissée" valeur={c.dernierLaisse === null ? '—' : formatFCFA(c.dernierLaisse)}
+          detail={c.derniers.length === 0 ? 'Non notée' : deuxCaisses
+            ? c.derniers.map((l) => <span key={l.activite} className="ligne-caisse">{l.libelle} : {formatNombre(l.laisse)}</span>)
+            : `le ${formatDateFr(c.derniers[0].date)}`} />
+      </div>
+      {c.lignes.length === 0 ? (
+        <p className="graphe-vide">Aucun comptage ni versement pour l’instant.</p>
+      ) : (
+        <div className="tableau-conteneur chronologie-caisse" tabIndex={0} role="region" aria-label="Chronologie de la caisse">
+          <table className="tableau">
+            <thead>
+              <tr>
+                <th>Date</th>
+                {deuxCaisses && <th>Caisse</th>}
+                <th className="num">Versé par le propriétaire</th>
+                <th className="num">Compté</th>
+                <th className="num">Emporté</th>
+                <th className="num">Laissé</th>
+                <th>Emporté par</th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.lignes.map((l) => (
+                <tr key={`${l.date}-${l.activite}`} className={deuxCaisses && l.activite === 'patisserie' ? 'ligne-patisserie' : undefined}>
+                  <td className="nom">{formatDateFr(l.date)}</td>
+                  {deuxCaisses && <td>{l.libelle}</td>}
+                  <td className="num">{l.verse ? formatFCFA(l.verse) : vide}</td>
+                  <td className="num">{l.compte === null ? vide : formatFCFA(l.compte)}</td>
+                  <td className="num">{l.emporte === null ? vide : <span className="puce-emporte">{formatFCFA(l.emporte)}</span>}</td>
+                  <td className="num">{l.laisse === null ? (l.compte === null ? vide : <span className="discret">Non noté</span>) : <span className="puce-laisse">{formatFCFA(l.laisse)}</span>}</td>
+                  <td>{l.emportePar || vide}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={deuxCaisses ? 2 : 1}>Total</td>
+                <td className="num">{formatFCFA(c.verse)}</td>
+                <td />
+                <td className="num">{formatFCFA(c.emporte)}</td>
+                <td />
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </Carte>
+  )
+}
+
 export default function Statistiques({ donnees, allerA }) {
   const auj = aujourdhui()
   const [type, setType] = useState('mois')
@@ -91,6 +150,7 @@ export default function Statistiques({ donnees, allerA }) {
     titre: formatDateLongue(j.date),
     valeur: vide(j) ? null : j[cle] ?? 0,
     lignes: lignes?.(j),
+    parts: j.parts?.[cle], // vue « Tout » : part de chaque activité
   }))
 
   async function pdf() {
@@ -176,12 +236,18 @@ export default function Statistiques({ donnees, allerA }) {
               </Carte>
               <Carte titre="D’où vient l’argent" sousTitre={s.ventes.repas > 0 ? `Avant ${formatFCFA(s.ventes.repas)} de repas du personnel` : 'Répartition du chiffre d’affaires'}>
                 <Camembert anneau titre="Origine du chiffre d’affaires" parts={s.ventes.composition.map((p, i) => ({ ...p, couleur: COULEURS[i] }))} centre={{ valeur: formatCourt(s.ventes.composition.reduce((t, p) => t + p.valeur, 0)), libelle: 'FCFA' }} />
+                {s.caisse.wave > 0 && s.caisse.waveParActivite && (
+                  <p className="stats-wave">
+                    <strong>Dont Wave</strong>
+                    {s.caisse.waveParActivite.map((a) => <span key={a.id}><span className={`point-activite point-${a.id}`} aria-hidden="true" />{a.libelle} : {formatFCFA(a.montant)}</span>)}
+                  </p>
+                )}
               </Carte>
             </div>
             <div className="stats-grille stats-grille-2-1">
               <Carte titre="Moyenne par jour de la semaine" sousTitre={s.ventes.meilleurJourSemaine ? `Le ${s.ventes.meilleurJourSemaine.libelle.toLowerCase()} vend le plus en moyenne` : 'Plus précis après quelques semaines'}>
                 <BarresCourbe titre="Ventes moyennes par jour de la semaine" pic={false}
-                  points={s.ventes.semaine.map((j) => ({ cle: j.libelle, libelle: j.libelle.slice(0, 3) + '.', titre: j.libelle, valeur: j.jours ? j.moyenne : null, lignes: [`${j.jours} jour${j.jours > 1 ? 's' : ''} compté${j.jours > 1 ? 's' : ''}`] }))} />
+                  points={s.ventes.semaine.map((j) => ({ cle: j.libelle, libelle: j.libelle.slice(0, 3) + '.', titre: j.libelle, valeur: j.jours ? j.moyenne : null, parts: j.parts, lignes: [`${j.jours} jour${j.jours > 1 ? 's' : ''} compté${j.jours > 1 ? 's' : ''}`] }))} />
               </Carte>
               <Carte titre="Jours marquants">
                 <div className="stats-chiffres">
@@ -201,7 +267,8 @@ export default function Statistiques({ donnees, allerA }) {
                 <Camembert titre="Part de chaque produit dans le chiffre d’affaires" parts={regrouperParts(s.produits.map((p) => ({ libelle: p.nom, valeur: p.montant })))} />
               </Carte>
               <Carte titre="Classement des produits" sousTitre="Montant rapporté sur la période">
-                <BarresHorizontales titre="Classement des produits" lignes={s.produits.map((p) => ({ libelle: p.nom, valeur: p.montant, detail: `${pains(p.vendu)} vendus${p.livre ? ` · ${formatNombre(p.livre)} livrés` : ''} · ${formatNombre(p.fabrique)} fabriqués` }))} />
+                {s.produits.some((p) => p.activite) && <LegendeActivites parts={ACTIVITES} />}
+                <BarresHorizontales titre="Classement des produits" lignes={s.produits.map((p) => ({ libelle: p.nom, valeur: p.montant, couleur: COULEURS_ACTIVITE[p.activite], detail: `${pains(p.vendu)} vendus${p.livre ? ` · ${formatNombre(p.livre)} livrés` : ''} · ${formatNombre(p.fabrique)} fabriqués` }))} />
               </Carte>
             </div>
             <Carte titre="Écoulement par produit" sousTitre={`Part des ${mot}s fabriqués qui sont vendus ou livrés depuis la boutique`}>
@@ -300,10 +367,15 @@ export default function Statistiques({ donnees, allerA }) {
                   {s.caisse.plusGrosManque && <Chiffre libelle="Plus gros manque" valeur={formatFCFA(s.caisse.plusGrosManque.caisse.ecart)} detail={formatDateLongue(s.caisse.plusGrosManque.date)} ton="danger" />}
                   <Chiffre libelle="Emporté de la caisse" valeur={formatFCFA(s.caisse.emporte)} detail={`${s.caisse.fermetures} fermeture${s.caisse.fermetures > 1 ? 's' : ''} · laissé ${formatFCFA(s.caisse.laisse)}`} />
                   <Chiffre libelle="Payé par Wave" valeur={formatFCFA(s.caisse.wave)} detail={s.caisse.partWave != null ? `${formatPourcent(s.caisse.partWave)} de l’argent encaissé` : 'Part non calculée'} />
-                  <Chiffre libelle="Versé par le propriétaire" valeur={formatFCFA(s.caisse.versements)} />
+                  {s.caisse.waveParActivite?.map((a) => (
+                    <Chiffre key={a.id} libelle={<><span className={`point-activite point-${a.id}`} aria-hidden="true" />Wave {a.libelle}</>} valeur={formatFCFA(a.montant)}
+                      detail={a.part == null ? undefined : `${formatPourcent(a.part)} du total Wave`} />
+                  ))}
+                  <Chiffre libelle="Versé par le propriétaire" valeur={formatFCFA(s.caisse.versements)} detail="sur la période choisie" />
                   <Chiffre libelle="Remis au propriétaire" valeur={formatFCFA(s.caisse.decharges.remis)} detail={`${s.caisse.decharges.nombre} décharge${s.caisse.decharges.nombre > 1 ? 's' : ''}`} />
                 </div>
               </Carte>
+              <ChronologieCaisse c={s.caisse.chronologie} deuxCaisses={s.activite === 'tout' && !!s.activites} />
           </Section>
 
           {/* ---------- 7. Dépenses et résultat ---------- */}
@@ -339,10 +411,10 @@ export default function Statistiques({ donnees, allerA }) {
             <Section id="stats-activites" numero={8} titre="Boulangerie et Pâtisserie" sousTitre="Part de chaque activité">
               <div className="stats-grille stats-grille-1-1">
                 <Carte titre="Part des ventes">
-                  <Camembert anneau titre="Part de chaque activité" parts={s.activites.map((a, i) => ({ libelle: a.libelle, valeur: a.ventes, couleur: COULEURS[i] }))} />
+                  <Camembert anneau titre="Part de chaque activité" parts={s.activites.map((a) => ({ libelle: a.libelle, valeur: a.ventes, couleur: COULEURS_ACTIVITE[a.id] }))} />
                 </Carte>
                 <Carte titre="Comparaison">
-                  <BarresHorizontales titre="Ventes par activité" lignes={s.activites.map((a) => ({ libelle: a.libelle, valeur: a.ventes, detail: `${pains(a.vendu, motArticle(null, a.id))} vendus sur ${formatNombre(a.fabrique)}` }))} />
+                  <BarresHorizontales titre="Ventes par activité" lignes={s.activites.map((a) => ({ libelle: a.libelle, valeur: a.ventes, couleur: COULEURS_ACTIVITE[a.id], detail: `${pains(a.vendu, motArticle(null, a.id))} vendus sur ${formatNombre(a.fabrique)}` }))} />
                 </Carte>
               </div>
             </Section>

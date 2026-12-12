@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { formatFCFA } from '../lib/format'
-import { COULEURS, GRIS_AUTRES, formatCourt } from '../lib/graphiques'
+import { COULEURS, COULEURS_ACTIVITE, GRIS_AUTRES, formatCourt } from '../lib/graphiques'
 
 // Graphiques en SVG (sans bibliothèque) : barres + courbe, camembert / anneau,
 // barres horizontales classées, barres d'écart (positif / négatif).
@@ -69,16 +69,28 @@ function Infobulle({ x, y, largeur, children }) {
 
 function TableCachee({ titre, colonnes, lignes }) {
   return (
-    <table className="visuellement-cache">
+    <div className="visuellement-cache">{/* le bloc masque le tableau : un tableau seul élargirait la page sur téléphone */}
+    <table>
       <caption>{titre}</caption>
       <thead><tr>{colonnes.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
       <tbody>{lignes.map((l, i) => <tr key={i}>{l.map((v, j) => (j === 0 ? <th key={j} scope="row">{v}</th> : <td key={j}>{v}</td>))}</tr>)}</tbody>
     </table>
+    </div>
+  )
+}
+
+// Légende des activités : [{ id, libelle }]
+export function LegendeActivites({ parts }) {
+  return (
+    <div className="legende-activites graphe-legende">
+      {parts.map((a) => <span key={a.id}><span className={`point-activite point-${a.id}`} aria-hidden="true" />{a.libelle}</span>)}
+    </div>
   )
 }
 
 // ---------- Barres verticales + courbe qui relie le sommet des barres ----------
-// points : [{ cle, libelle (axe), titre (infobulle), valeur, lignes?: [texte] }]
+// points : [{ cle, libelle (axe), titre (infobulle), valeur, lignes?: [texte], parts?: [{ id, libelle, valeur }] }]
+// parts (vue « Tout ») : barre empilée, une couleur par activité ; leur somme = valeur
 // moyenne : trace une ligne pointillée « moyenne » ; pic : met en avant la plus haute barre
 export function BarresCourbe({ titre, points, format = formatFCFA, hauteur = 260, moyenne = null, courbe = true, pic = true, unite = '' }) {
   const [ref, largeur] = useLargeur()
@@ -106,9 +118,15 @@ export function BarresCourbe({ titre, points, format = formatFCFA, hauteur = 260
   const pas = Math.ceil(points.length / Math.max(1, Math.floor(zoneL / 46)))
   const graduations = [0, 0.25, 0.5, 0.75, 1].map((t) => t * maxV)
   const fmt = (v) => `${format(v)}${unite}`
+  // Activités présentes sur la période (« Commune » n'apparaît que s'il y en a)
+  const premieres = points.find((p) => p.parts)?.parts
+  const activites = premieres?.filter((a, k) => a.id !== 'commune' || points.some((p) => p.parts?.[k].valeur > 0))
+  const partsDe = (p) => p.parts?.filter((a) => activites.some((x) => x.id === a.id)) || []
 
   return (
     <div className="graphe" ref={ref}>
+      {activites && <LegendeActivites parts={activites} />}
+      <div className="graphe-zone">
       <svg width={largeur} height={hauteur} role="img" aria-label={titre} onMouseLeave={() => setSurvol(null)}>
         {graduations.map((v) => (
           <g key={v}>
@@ -123,6 +141,22 @@ export function BarresCourbe({ titre, points, format = formatFCFA, hauteur = 260
           const r = Math.min(4, h, ep / 2)
           const x0 = cx(i) - ep / 2
           const y0 = y(p.valeur)
+          if (p.parts && h > 0) {
+            // Parts empilées du bas vers le haut ; 2 px de blanc entre deux parts
+            const positives = p.parts.filter((a) => a.valeur > 0)
+            const somme = positives.reduce((t, a) => t + a.valeur, 0)
+            const haut = (k) => y(0) - (h * positives.slice(0, k).reduce((t, a) => t + a.valeur, 0)) / somme
+            return (
+              <g key={p.cle} className={`graphe-pile${survol === i ? ' actif' : ''}`}>
+                {positives.map((a, k) => {
+                  const bas = haut(k) - (k > 0 ? 2 : 0)
+                  const som = Math.min(haut(k + 1), bas - 1)
+                  const rk = k === positives.length - 1 ? Math.min(r, bas - som) : 0
+                  return <path key={a.id} fill={COULEURS_ACTIVITE[a.id]} d={`M${x0},${bas} V${som + rk} Q${x0},${som} ${x0 + rk},${som} H${x0 + ep - rk} Q${x0 + ep},${som} ${x0 + ep},${som + rk} V${bas} Z`} />
+                })}
+              </g>
+            )
+          }
           return h > 0 ? (
             <path key={p.cle}
               d={`M${x0},${y(0)} V${y0 + r} Q${x0},${y0} ${x0 + r},${y0} H${x0 + ep - r} Q${x0 + ep},${y0} ${x0 + ep},${y0 + r} V${y(0)} Z`}
@@ -159,10 +193,15 @@ export function BarresCourbe({ titre, points, format = formatFCFA, hauteur = 260
         <Infobulle x={cx(survol)} y={Math.max(40, sommets[survol].y)} largeur={largeur}>
           <span>{points[survol].titre || points[survol].libelle}</span>
           <strong>{points[survol].valeur == null ? 'Pas de donnée' : fmt(points[survol].valeur)}</strong>
+          {points[survol].valeur != null && partsDe(points[survol]).map((a) => (
+            <span key={a.id}><span className={`point-activite point-${a.id}`} aria-hidden="true" />{a.libelle} : {fmt(a.valeur)}</span>
+          ))}
           {points[survol].lignes?.map((l) => <span key={l}>{l}</span>)}
         </Infobulle>
       )}
-      <TableCachee titre={titre} colonnes={['', 'Valeur']} lignes={points.map((p) => [p.titre || p.libelle, p.valeur == null ? '-' : fmt(p.valeur)])} />
+      </div>
+      <TableCachee titre={titre} colonnes={['', 'Valeur', ...(activites || []).map((a) => a.libelle)]}
+        lignes={points.map((p) => [p.titre || p.libelle, p.valeur == null ? '-' : fmt(p.valeur), ...(activites || []).map((a) => (p.valeur == null || !p.parts ? '-' : fmt(p.parts.find((x) => x.id === a.id).valeur)))])} />
     </div>
   )
 }
@@ -246,7 +285,7 @@ export function Camembert({ titre, parts: toutes, format = formatFCFA, anneau = 
 }
 
 // ---------- Barres horizontales classées (une couleur) ----------
-// lignes : [{ libelle, valeur, detail?, ton? }] ; max : valeur de la barre pleine (sinon la plus grande)
+// lignes : [{ libelle, valeur, detail?, ton?, couleur? }] ; max : valeur de la barre pleine (sinon la plus grande)
 export function BarresHorizontales({ titre, lignes, format = formatFCFA, max = null, couleur = null }) {
   const m = max ?? Math.max(1, ...lignes.map((l) => l.valeur))
   if (!lignes.length) return <p className="graphe-vide">Aucune donnée sur la période.</p>
@@ -259,7 +298,7 @@ export function BarresHorizontales({ titre, lignes, format = formatFCFA, max = n
             <span className="barres-h-valeur">{format(l.valeur)}</span>
           </div>
           <div className="barres-h-piste">
-            <div className={`barres-h-barre${l.ton ? ` ton-${l.ton}` : ''}`} style={{ width: `${Math.max(0, Math.min(1, l.valeur / m)) * 100}%`, background: couleur || undefined }} />
+            <div className={`barres-h-barre${l.ton ? ` ton-${l.ton}` : ''}`} style={{ width: `${Math.max(0, Math.min(1, l.valeur / m)) * 100}%`, background: l.couleur || couleur || undefined }} />
           </div>
           {l.detail && <span className="barres-h-detail">{l.detail}</span>}
         </div>

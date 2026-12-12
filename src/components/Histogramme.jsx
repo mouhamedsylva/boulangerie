@@ -73,7 +73,8 @@ export default function Histogramme({ serie, dateMiseEnAvant, mot = 'pain' }) {
           <span key={p.date} className={p.date === dateMiseEnAvant ? 'actif' : ''}>{formatJourCourt(p.date)}</span>
         ))}
       </div>
-      <table className="visuellement-cache">
+      <div className="visuellement-cache">
+      <table>
         <caption>Chiffre d'affaires par jour</caption>
         <tbody>
           {serie.map((p) => (
@@ -81,6 +82,7 @@ export default function Histogramme({ serie, dateMiseEnAvant, mot = 'pain' }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   )
 }

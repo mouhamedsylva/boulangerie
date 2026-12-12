@@ -3,7 +3,7 @@
 // Noté sur le comptage : { laisse, emportePar } ; emporté = montant compté − laissé.
 // La somme laissée reste dans la caisse : elle est ajoutée à l'argent attendu du jour
 // d'activité suivant (« fond laissé la veille »), pour que l'écart de caisse reste juste.
-import { ACTIVITES, activiteComptage } from './activite'
+import { ACTIVITES, activiteComptage, libelleActivite, montantCaisse } from './activite'
 
 const aRetrait = (c) => c.laisse != null
 
@@ -57,6 +57,40 @@ export function retraitsPeriode(donnees, debut, fin) {
     compte: liste.reduce((t, r) => t + r.compte, 0),
     laisse: liste.reduce((t, r) => t + r.laisse, 0),
     emporte: liste.reduce((t, r) => t + r.emporte, 0),
+  }
+}
+
+// Chronologie de la caisse entre deux dates (incluses), du plus ancien au plus récent :
+// une ligne par jour et par caisse, dès qu'elle a été comptée ou que le propriétaire y a versé de l'argent.
+// complet : données complètes (pas une vue filtrée) ; activite : 'tout' ou une seule caisse.
+// laisse / emporte = null : caisse comptée sans noter la somme laissée.
+export function chronologieCaisse(complet, debut, fin, activite = 'tout') {
+  const caisses = ACTIVITES.filter((a) => activite === 'tout' || a.id === activite)
+  const dansPeriode = (x) => x.date >= debut && x.date <= fin
+  const versements = (complet.versements || []).filter(dansPeriode)
+  const dates = [...new Set([...(complet.comptages || []).filter(dansPeriode), ...versements].map((x) => x.date))].sort()
+  const lignes = []
+  for (const date of dates) {
+    for (const { id } of caisses) {
+      const verse = montantCaisse(versements.find((x) => x.date === date), id) || 0
+      const r = retraitDuJour(complet, date, id)
+      const compte = r ? r.compte : dernierComptage(complet, date, id)?.montant ?? null
+      if (!verse && compte === null) continue
+      lignes.push({ date, activite: id, libelle: libelleActivite(id), verse, compte, laisse: r ? r.laisse : null, emporte: r ? r.emporte : null, emportePar: r?.emportePar || '' })
+    }
+  }
+  // Dernière somme laissée dans chaque caisse (les « laissé » ne s'additionnent pas d'un jour à l'autre)
+  const derniers = caisses.map(({ id }) => lignes.filter((l) => l.activite === id && l.laisse !== null).at(-1)).filter(Boolean)
+  return {
+    debut,
+    fin,
+    lignes,
+    verse: lignes.reduce((t, l) => t + l.verse, 0),
+    joursVerses: new Set(lignes.filter((l) => l.verse > 0).map((l) => l.date)).size,
+    emporte: lignes.reduce((t, l) => t + (l.emporte || 0), 0),
+    fermetures: lignes.filter((l) => l.emporte !== null).length,
+    dernierLaisse: derniers.length ? derniers.reduce((t, l) => t + l.laisse, 0) : null,
+    derniers,
   }
 }
 

@@ -13,6 +13,8 @@ const GRILLE = [236, 232, 226]
 // Couleurs des parts (mêmes que la page)
 const PARTS = [[37, 125, 224], [244, 114, 48], [0, 184, 148], [242, 166, 0], [238, 127, 172], [0, 138, 23]]
 const GRIS_AUTRES = [168, 162, 158]
+// Couleur fixe de chaque activité (mêmes que la page)
+const ACTIVITE = { boulangerie: [180, 98, 32], patisserie: [163, 55, 95] }
 const fcfa = (n) => `${formatNombre(n)} FCFA`
 const signe = (n) => (n > 0 ? '+ ' : n < 0 ? '- ' : '') + fcfa(Math.abs(n))
 const pct = (x) => formatPourcent(x)
@@ -73,6 +75,20 @@ function barresCourbe(doc, x, y, w, h, points, { moyenne = null, courbe = true, 
     if (p.valeur == null) return
     const hb = py(0) - py(p.valeur)
     if (hb <= 0) return
+    // Vue « Tout » : barre empilée, une couleur par activité
+    if (p.parts) {
+      const positives = p.parts.filter((a) => a.valeur > 0)
+      const somme = positives.reduce((t, a) => t + a.valeur, 0)
+      let bas = py(0)
+      positives.forEach((a, k) => {
+        const ha = (hb * a.valeur) / somme
+        const blanc = k > 0 ? Math.min(0.4, ha / 2) : 0
+        doc.setFillColor(...ACTIVITE[a.id])
+        doc.rect(cx(i) - ep / 2, bas - ha, ep, ha - blanc, 'F')
+        bas -= ha
+      })
+      return
+    }
     doc.setFillColor(...(i === iPic ? ACCENT_FONCE : couleur))
     doc.roundedRect(cx(i) - ep / 2, py(p.valeur), ep, hb, Math.min(1, hb / 2), Math.min(1, hb / 2), 'F')
     if (hb > 1) doc.rect(cx(i) - ep / 2, py(p.valeur) + Math.min(1, hb / 2), ep, hb - Math.min(1, hb / 2), 'F')
@@ -353,11 +369,24 @@ export function construirePDFStatistiques(s, parametres) {
     dessin(yc + 2)
     yc += hauteur + 4
   }
-  const parJour = (cle, vide = (j) => !j.actif) => s.parJour.map((j) => ({ libelle: jourAxe(j.date, n), valeur: vide(j) ? null : j[cle] ?? 0 }))
+  const parJour = (cle, vide = (j) => !j.actif) => s.parJour.map((j) => ({ libelle: jourAxe(j.date, n), valeur: vide(j) ? null : j[cle] ?? 0, parts: j.parts?.[cle] }))
+  // Légende Boulangerie / Pâtisserie, à droite du sous-titre (vue « Tout »)
+  const legendeActivites = () => {
+    if (!s.parJour.some((j) => j.parts)) return
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7)
+    ;[['Boulangerie', 'boulangerie', 44], ['Pâtisserie', 'patisserie', 18]].forEach(([lib, id, dx]) => {
+      doc.setFillColor(...ACTIVITE[id])
+      doc.circle(M + W - dx, yc - 2.8, 1, 'F')
+      doc.setTextColor(...GRIS)
+      doc.text(lib, M + W - dx + 2.2, yc - 2)
+    })
+  }
 
   // ---------- 1. Ventes ----------
   section(1, 'Ventes et chiffre d’affaires', `Moyenne ${fcfa(s.ventes.moyenne)} par jour d’activité`, 70)
   sousTitre('Chiffre d’affaires par jour (la courbe relie les sommets)', 56)
+  legendeActivites()
   graphique(52, (y) => barresCourbe(doc, M, y, W, 52, parJour('ventes'), { moyenne: s.ventes.moyenne }))
   sousTitre('D’où vient l’argent', 42)
   graphique(40, (y) => {
@@ -412,6 +441,7 @@ export function construirePDFStatistiques(s, parametres) {
   // ---------- 3. Production et farine ----------
   section(3, 'Production et farine', `${formatNombre(s.production.fabrique)} ${mot}s fabriqués · ${formatNombre(s.production.moyenne)} par jour`, 60)
   sousTitre(`${Mot} fabriqués par jour`, 46)
+  legendeActivites()
   graphique(44, (y) => barresCourbe(doc, M, y, W, 44, parJour('fabrique'), { moyenne: s.production.moyenne, format: formatNombre }))
   tableau({
     head: [['Farine', 'Valeur']],
@@ -464,11 +494,34 @@ export function construirePDFStatistiques(s, parametres) {
       ['Emporté de la caisse', `${fcfa(s.caisse.emporte)} (${s.caisse.fermetures} fermetures)`],
       ['Laissé dans la caisse', fcfa(s.caisse.laisse)],
       ['Payé par Wave', `${fcfa(s.caisse.wave)}${s.caisse.partWave != null ? ` (${pct(s.caisse.partWave)} de l’encaissé)` : ''}`],
+      ...(s.caisse.waveParActivite || []).map((a) => [`   dont Wave ${a.libelle}`, `${fcfa(a.montant)}${a.part != null ? ` (${pct(a.part)} du Wave)` : ''}`]),
       ['Versé par le propriétaire', fcfa(s.caisse.versements)],
       ['Remis au propriétaire (décharges)', `${fcfa(s.caisse.decharges.remis)} (${s.caisse.decharges.nombre})`],
     ],
     columnStyles: { 0: { textColor: ENCRE, fontStyle: 'bold' } },
   })
+
+  // Chronologie depuis le premier jour d'activité (indépendante de la période)
+  const ch = s.caisse.chronologie
+  if (ch.lignes.length) {
+    const deux = s.activite === 'tout' && !!s.activites
+    yc += 3
+    sousTitre(`Chronologie de la caisse du ${formatDateFr(ch.debut)} au ${formatDateFr(ch.fin)}`, 40)
+    tableau({
+      head: [['Date', ...(deux ? ['Caisse'] : []), 'Versé (propriétaire)', 'Compté', 'Emporté', 'Laissé', 'Emporté par']],
+      body: ch.lignes.map((l) => [
+        formatDateFr(l.date),
+        ...(deux ? [l.libelle] : []),
+        l.verse ? fcfa(l.verse) : '-',
+        l.compte === null ? '-' : fcfa(l.compte),
+        l.emporte === null ? '-' : fcfa(l.emporte),
+        l.laisse === null ? (l.compte === null ? '-' : 'Non noté') : fcfa(l.laisse),
+        l.emportePar || '-',
+      ]),
+      foot: [['Total', ...(deux ? [''] : []), fcfa(ch.verse), '', fcfa(ch.emporte), '', '']],
+      columnStyles: { 0: { textColor: ENCRE, fontStyle: 'bold' } },
+    })
+  }
 
   // ---------- 7. Dépenses et résultat ----------
   if (s.depenses.visible) {
@@ -490,7 +543,7 @@ export function construirePDFStatistiques(s, parametres) {
   // ---------- 8. Boulangerie et Pâtisserie ----------
   if (s.activites) {
     section(8, 'Boulangerie et Pâtisserie', 'Part de chaque activité', 50)
-    graphique(40, (y) => camembert(doc, M, y, 38, s.activites.map((a, i) => ({ libelle: a.libelle, valeur: a.ventes, couleur: PARTS[i] })), { anneau: true, largeurLegende: 80 }))
+    graphique(40, (y) => camembert(doc, M, y, 38, s.activites.map((a) => ({ libelle: a.libelle, valeur: a.ventes, couleur: ACTIVITE[a.id] })), { anneau: true, largeurLegende: 80 }))
   }
 
   piedDePage(doc, nom, `Statistiques ${libellePeriode(s.debut, s.fin)}`)
