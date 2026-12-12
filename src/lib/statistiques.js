@@ -6,11 +6,9 @@ import { depensesPayees, depensesPeriode, repartitionParArticle, totalDepenses }
 import { farinePeriode, formatKg, kgActivite } from './farine'
 import { DESTINATIONS, bilanInvendus, invendusParProduit } from './invendus'
 import { depuisBoutique, estPayee, livraisonsPeriode, livresParProduit } from './livraisons'
-import { chronologieCaisse, retraitsPeriode } from './fondCaisse'
-import { versementsPeriode } from './versements'
+import { chronologieCaisse } from './fondCaisse'
 import { wavePeriode } from './wave'
 import { ACTIVITES, AFFECTATIONS_DEPENSE, Mots, activiteDepense, activiteProduit, avecPatisserie, motArticle, vueActivite } from './activite'
-import { chiffresActivite, recapJournee } from './cloture'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornesPeriode, ecartJours, ajouterMois, formatDateFr, formatNombre, libellePeriode, parseISODate } from './format'
 
 export const JOURS_SEMAINE = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
@@ -62,17 +60,6 @@ function essentiel(donnees, debut, fin) {
     resultat: t.montant - dep,
     pertes: inv.valeurPerdue,
   }
-}
-
-// Écart de caisse d'un jour (encaissé − attendu), null si la caisse n'est pas comptée
-function ecartCaisse(complet, date, activite) {
-  // Caisses séparées seulement quand la pâtisserie existe ; sinon une seule caisse (avec le Wave)
-  if ((activite === 'boulangerie' || activite === 'patisserie') && avecPatisserie(complet)) {
-    const c = chiffresActivite(complet, date, activite)
-    return c.compte === null ? null : { ecart: c.ecart, attendu: c.attendu, compte: c.compte }
-  }
-  const r = recapJournee(complet, date).caisse
-  return r.ecart === null ? null : { ecart: r.ecart, attendu: r.attendu, compte: r.encaisse }
 }
 
 // Regroupe les plus petites parts dans « Autres » (au plus n parts affichées)
@@ -131,7 +118,6 @@ export function calculerStatistiques(donnees, debut, fin) {
       farine: kgActivite(f, donnees.activite || 'tout'),
       pertes: inv.valeurPerdue,
       depenses: depensesJour.get(date) || 0,
-      caisse: ecartCaisse(complet, date, activite),
       actif: tj.fabrique > 0 || tj.montant !== 0,
       parts: partsDuJour(date, f),
     }
@@ -287,34 +273,17 @@ export function calculerStatistiques(donnees, debut, fin) {
   }
 
   // ---------- 6. Caisse ----------
-  const joursComptes = parJour.filter((j) => j.caisse)
-  const retraits = retraitsPeriode(donnees, debut, fin)
   const wave = wavePeriode(donnees, debut, fin).total
   // Vue « Tout » avec pâtisserie : Wave de chaque caisse
   const waveParActivite = vues ? vues.map(({ id, libelle, vue }) => {
     const montant = wavePeriode(vue, debut, fin).total
     return { id, libelle, montant, part: wave ? montant / wave : null }
   }) : null
-  const versements = versementsPeriode(donnees, debut, fin).total
-  const encaisseTotal = joursComptes.reduce((s, j) => s + j.caisse.compte, 0)
-  const decharges = (complet.decharges || []).filter((d) => d.date >= debut && d.date <= fin)
   const caisse = {
-    joursComptes: joursComptes.length,
-    ecartTotal: joursComptes.reduce((s, j) => s + j.caisse.ecart, 0),
-    joursManque: joursComptes.filter((j) => j.caisse.ecart < 0).length,
-    joursJuste: joursComptes.filter((j) => j.caisse.ecart === 0).length,
-    joursSurplus: joursComptes.filter((j) => j.caisse.ecart > 0).length,
-    plusGrosManque: joursComptes.reduce((m, j) => (j.caisse.ecart < (m?.caisse.ecart ?? 0) ? j : m), null),
-    emporte: retraits.emporte,
-    laisse: retraits.laisse,
-    fermetures: retraits.liste.length,
     wave,
     waveParActivite,
-    versements,
     // Depuis le premier jour d'activité jusqu'à aujourd'hui, quelle que soit la période choisie
     chronologie: chronologieCaisse(complet, PREMIER_JOUR, aujourdhui(), activite),
-    partWave: encaisseTotal ? wave / encaisseTotal : null,
-    decharges: { nombre: decharges.length, remis: decharges.reduce((s, d) => s + (d.montant || 0), 0) },
   }
 
   // ---------- 7. Dépenses et résultat ----------
@@ -411,9 +380,6 @@ export function texteStatistiques(s, nomBoulangerie) {
     for (const c of s.livraisons.clients.slice(0, 3)) L.push(`• ${c.client} : ${formatNombre(c.pains)} ${s.mot || 'pain'}s · ${fcfa(c.montant)}`)
   }
   L.push('', '*6. Caisse*')
-  L.push(`• Différence cumulée : ${signeF(s.caisse.ecartTotal)} sur ${s.caisse.joursComptes} jour${s.caisse.joursComptes > 1 ? 's' : ''} compté${s.caisse.joursComptes > 1 ? 's' : ''}`)
-  L.push(`• ${s.caisse.joursJuste} juste · ${s.caisse.joursManque} en manque · ${s.caisse.joursSurplus} en surplus`)
-  if (s.caisse.emporte) L.push(`• Emporté : ${fcfa(s.caisse.emporte)} · laissé : ${fcfa(s.caisse.laisse)}`)
   if (s.caisse.wave) {
     L.push(`• Wave : ${fcfa(s.caisse.wave)}`)
     for (const a of s.caisse.waveParActivite || []) L.push(`  – ${a.libelle} : ${fcfa(a.montant)}`)
@@ -423,7 +389,6 @@ export function texteStatistiques(s, nomBoulangerie) {
     L.push(`• Depuis le ${formatDateFr(ch.debut)} : versé par le propriétaire ${fcfa(ch.verse)} · emporté ${fcfa(ch.emporte)}`)
     if (ch.dernierLaisse !== null) L.push(`• Dernière somme laissée dans la caisse : ${fcfa(ch.dernierLaisse)}`)
   }
-  if (s.caisse.decharges.nombre) L.push(`• Remis au propriétaire : ${fcfa(s.caisse.decharges.remis)} (${s.caisse.decharges.nombre} décharge${s.caisse.decharges.nombre > 1 ? 's' : ''})`)
   if (s.depenses.visible) {
     L.push('', '*7. Dépenses et résultat*')
     L.push(`• Dépenses payées : ${fcfa(s.depenses.total)}`)

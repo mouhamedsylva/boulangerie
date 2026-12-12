@@ -141,50 +141,6 @@ function barresCourbe(doc, x, y, w, h, points, { moyenne = null, courbe = true, 
   points.forEach((p, i) => { if (i % pas === 0) doc.text(p.libelle, cx(i), y + h - 1, { align: 'center' }) })
 }
 
-// Écart de caisse : barres au-dessus (vert) ou en dessous (rouge) de zéro
-function barresEcart(doc, x, y, w, h, points) {
-  const G = 14
-  const B = 7
-  const zx = x + G
-  const zw = w - G
-  const zh = h - B - 4
-  const top = y + 3
-  const max = maxArrondi(Math.max(1, ...points.map((p) => Math.abs(p.valeur ?? 0))))
-  const py = (v) => top + zh / 2 - (v / max) * (zh / 2)
-  const bande = zw / Math.max(1, points.length)
-  const ep = Math.min(6, bande * 0.56)
-  const cx = (i) => zx + bande * i + bande / 2
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(6.2)
-  ;[-max, 0, max].forEach((v) => {
-    doc.setDrawColor(...(v === 0 ? [194, 188, 180] : GRILLE))
-    doc.setLineWidth(v === 0 ? 0.3 : 0.15)
-    doc.line(zx, py(v), x + w, py(v))
-    doc.setTextColor(...GRIS)
-    doc.text(`${v > 0 ? '+' : v < 0 ? '-' : ''}${court(Math.abs(v))}`, zx - 2, py(v) + 1, { align: 'right' })
-  })
-  points.forEach((p, i) => {
-    if (p.valeur == null) {
-      doc.setDrawColor(...GRIS_AUTRES)
-      doc.setLineWidth(0.4)
-      doc.line(cx(i) - 1, py(0), cx(i) + 1, py(0))
-      return
-    }
-    if (p.valeur === 0) {
-      doc.setFillColor(...VERT)
-      doc.circle(cx(i), py(0), 0.8, 'F')
-      return
-    }
-    doc.setFillColor(...(p.valeur > 0 ? VERT : DANGER))
-    const y1 = Math.min(py(0), py(p.valeur))
-    doc.rect(cx(i) - ep / 2, y1, ep, Math.abs(py(p.valeur) - py(0)), 'F')
-  })
-  doc.setFontSize(6)
-  doc.setTextColor(...GRIS)
-  const pas = Math.ceil(points.length / Math.max(1, Math.floor(zw / 11)))
-  points.forEach((p, i) => { if (i % pas === 0) doc.text(p.libelle, cx(i), y + h - 1, { align: 'center' }) })
-}
-
 // Camembert ou anneau, avec légende (libellé, valeur, %)
 function camembert(doc, x, y, taille, toutes, { anneau = false, format = fcfa, centre = null, largeurLegende = 70 } = {}) {
   const parts = toutes.filter((p) => p.valeur > 0)
@@ -407,6 +363,14 @@ export function construirePDFStatistiques(s, parametres) {
       doc.text(b, bx, y + 10.5 + i * 9)
     })
   })
+  // Répartition du Wave entre les deux caisses (vue « Tout »)
+  if (s.caisse.wave > 0 && s.caisse.waveParActivite) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(...TEXTE)
+    doc.text(`Dont Wave  ·  ${s.caisse.waveParActivite.map((a) => `${a.libelle} : ${fcfa(a.montant)} (${pct(a.part)})`).join('  ·  ')}`, M, yc + 1)
+    yc += 3
+  }
   sousTitre('Moyenne par jour de la semaine', 30)
   tableau({
     head: [['Jour', 'Jours comptés', 'Ventes moyennes']],
@@ -483,29 +447,11 @@ export function construirePDFStatistiques(s, parametres) {
   }
 
   // ---------- 6. Caisse ----------
-  section(6, 'Caisse', `${s.caisse.joursComptes} jours comptés · différence cumulée ${signe(s.caisse.ecartTotal)}`, 60)
-  sousTitre('Différence de caisse par jour (vert : surplus · rouge : manque)', 40)
-  graphique(38, (y) => barresEcart(doc, M, y, W, 38, s.parJour.map((j) => ({ libelle: jourAxe(j.date, n), valeur: j.caisse ? j.caisse.ecart : null }))))
-  tableau({
-    head: [['Caisse', 'Valeur']],
-    body: [
-      ['Jours justes / en manque / en surplus', `${s.caisse.joursJuste} / ${s.caisse.joursManque} / ${s.caisse.joursSurplus}`],
-      ...(s.caisse.plusGrosManque ? [['Plus gros manque', `${signe(s.caisse.plusGrosManque.caisse.ecart)} (${formatDateFr(s.caisse.plusGrosManque.date)})`]] : []),
-      ['Emporté de la caisse', `${fcfa(s.caisse.emporte)} (${s.caisse.fermetures} fermetures)`],
-      ['Laissé dans la caisse', fcfa(s.caisse.laisse)],
-      ['Payé par Wave', `${fcfa(s.caisse.wave)}${s.caisse.partWave != null ? ` (${pct(s.caisse.partWave)} de l’encaissé)` : ''}`],
-      ...(s.caisse.waveParActivite || []).map((a) => [`   dont Wave ${a.libelle}`, `${fcfa(a.montant)}${a.part != null ? ` (${pct(a.part)} du Wave)` : ''}`]),
-      ['Versé par le propriétaire', fcfa(s.caisse.versements)],
-      ['Remis au propriétaire (décharges)', `${fcfa(s.caisse.decharges.remis)} (${s.caisse.decharges.nombre})`],
-    ],
-    columnStyles: { 0: { textColor: ENCRE, fontStyle: 'bold' } },
-  })
-
+  section(6, 'Caisse', 'Versé par le propriétaire, emporté et laissé', 60)
   // Chronologie depuis le premier jour d'activité (indépendante de la période)
   const ch = s.caisse.chronologie
   if (ch.lignes.length) {
     const deux = s.activite === 'tout' && !!s.activites
-    yc += 3
     sousTitre(`Chronologie de la caisse du ${formatDateFr(ch.debut)} au ${formatDateFr(ch.fin)}`, 40)
     tableau({
       head: [['Date', ...(deux ? ['Caisse'] : []), 'Versé (propriétaire)', 'Compté', 'Emporté', 'Laissé', 'Emporté par']],

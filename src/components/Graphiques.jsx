@@ -3,7 +3,7 @@ import { formatFCFA } from '../lib/format'
 import { COULEURS, COULEURS_ACTIVITE, GRIS_AUTRES, formatCourt } from '../lib/graphiques'
 
 // Graphiques en SVG (sans bibliothèque) : barres + courbe, camembert / anneau,
-// barres horizontales classées, barres d'écart (positif / négatif).
+// barres horizontales classées, jauge.
 // Couleurs des parts : ordre fixe, palette vérifiée (daltonisme) ; valeurs toujours écrites
 // dans la légende ou au survol, et un tableau caché pour les lecteurs d'écran.
 
@@ -303,67 +303,6 @@ export function BarresHorizontales({ titre, lignes, format = formatFCFA, max = n
           {l.detail && <span className="barres-h-detail">{l.detail}</span>}
         </div>
       ))}
-    </div>
-  )
-}
-
-// ---------- Écart de caisse par jour : barres au-dessus (surplus) ou en dessous (manque) de zéro ----------
-// points : [{ cle, libelle, titre, valeur | null (non compté) }]
-export function BarresEcart({ titre, points, hauteur = 220 }) {
-  const [ref, largeur] = useLargeur()
-  const [survol, setSurvol] = useState(null)
-  const G = 46
-  const D = 10
-  const H = 14
-  const B = 28
-  const zoneL = largeur - G - D
-  const zoneH = hauteur - H - B
-  const maxV = maxArrondi(Math.max(1, ...points.map((p) => Math.abs(p.valeur ?? 0))))
-  const y = (v) => H + zoneH / 2 - (v / maxV) * (zoneH / 2)
-  const bande = zoneL / Math.max(1, points.length)
-  const ep = Math.max(4, Math.min(24, bande * 0.56))
-  const cx = (i) => G + bande * i + bande / 2
-  const pas = Math.ceil(points.length / Math.max(1, Math.floor(zoneL / 46)))
-  return (
-    <div className="graphe" ref={ref}>
-      <svg width={largeur} height={hauteur} role="img" aria-label={titre} onMouseLeave={() => setSurvol(null)}>
-        {[-maxV, -maxV / 2, 0, maxV / 2, maxV].map((v) => (
-          <g key={v}>
-            <line x1={G} x2={largeur - D} y1={y(v)} y2={y(v)} className={v === 0 ? 'graphe-base' : 'graphe-grille'} />
-            <text x={G - 8} y={y(v)} className="graphe-axe" textAnchor="end" dominantBaseline="middle">{v > 0 ? '+' : ''}{formatCourt(v)}</text>
-          </g>
-        ))}
-        {survol !== null && <rect x={G + bande * survol} y={H} width={bande} height={zoneH} className="graphe-survol" />}
-        {points.map((p, i) => {
-          if (p.valeur === null) return <line key={p.cle} x1={cx(i) - 4} x2={cx(i) + 4} y1={y(0)} y2={y(0)} className="graphe-non-compte" />
-          if (p.valeur === 0) return <circle key={p.cle} cx={cx(i)} cy={y(0)} r={3.5} className="graphe-juste" />
-          const haut = p.valeur > 0
-          const h = Math.abs(y(p.valeur) - y(0))
-          const r = Math.min(4, h, ep / 2)
-          const x0 = cx(i) - ep / 2
-          const y0 = y(p.valeur)
-          const d = haut
-            ? `M${x0},${y(0)} V${y0 + r} Q${x0},${y0} ${x0 + r},${y0} H${x0 + ep - r} Q${x0 + ep},${y0} ${x0 + ep},${y0 + r} V${y(0)} Z`
-            : `M${x0},${y(0)} V${y0 - r} Q${x0},${y0} ${x0 + r},${y0} H${x0 + ep - r} Q${x0 + ep},${y0} ${x0 + ep},${y0 - r} V${y(0)} Z`
-          return <path key={p.cle} d={d} className={`graphe-ecart ${haut ? 'plus' : 'moins'}${survol === i ? ' actif' : ''}`} />
-        })}
-        {points.map((p, i) => (i % pas === 0) && (
-          <text key={p.cle} x={cx(i)} y={hauteur - 9} textAnchor="middle" className="graphe-axe">{p.libelle}</text>
-        ))}
-        {points.map((p, i) => (
-          <rect key={p.cle} x={G + bande * i} y={H} width={bande} height={zoneH + B} fill="transparent" tabIndex={0}
-            onMouseEnter={() => setSurvol(i)} onFocus={() => setSurvol(i)} onBlur={() => setSurvol(null)}
-            aria-label={`${p.titre} : ${p.valeur === null ? 'caisse non comptée' : formatFCFA(p.valeur)}`} />
-        ))}
-      </svg>
-      {survol !== null && (
-        <Infobulle x={cx(survol)} y={points[survol].valeur === null ? y(0) : y(points[survol].valeur)} largeur={largeur}>
-          <span>{points[survol].titre}</span>
-          <strong>{points[survol].valeur === null ? 'Caisse non comptée' : `${points[survol].valeur > 0 ? '+' : ''}${formatFCFA(points[survol].valeur)}`}</strong>
-          {points[survol].valeur !== null && <span>{points[survol].valeur === 0 ? 'Caisse juste' : points[survol].valeur > 0 ? 'Plus d’argent que prévu' : 'Il manque de l’argent'}</span>}
-        </Infobulle>
-      )}
-      <TableCachee titre={titre} colonnes={['Jour', 'Différence']} lignes={points.map((p) => [p.titre, p.valeur === null ? 'Non comptée' : formatFCFA(p.valeur)])} />
     </div>
   )
 }

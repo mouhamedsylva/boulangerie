@@ -200,7 +200,7 @@ Menu **Statistiques** (sur téléphone : **Plus → Statistiques**). Tout est ca
   3. Production et farine (rendement, jours de farine restants) ;
   4. Invendus et pertes ;
   5. Livraisons et clients ;
-  6. Caisse (différence jour par jour, puis **Chronologie de la caisse** : total versé par le propriétaire, total emporté, dernière somme laissée, et le détail jour par jour depuis le 02/12/2026 jusqu'à aujourd'hui, quelle que soit la période choisie) ;
+  6. Caisse (**Chronologie de la caisse** : total versé par le propriétaire, total emporté, dernière somme laissée, et le détail jour par jour depuis le 02/12/2026 jusqu'à aujourd'hui, quelle que soit la période choisie) ;
   7. Dépenses et résultat ;
   8. Boulangerie et Pâtisserie (quand la pâtisserie a des produits).
 - **Graphiques** :

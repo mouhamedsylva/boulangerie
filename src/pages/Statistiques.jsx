@@ -4,7 +4,7 @@ import {
   Send, ShoppingBasket, Trash2, TrendingDown, TrendingUp, Truck, Wallet, Minus,
 } from 'lucide-react'
 import { Carte, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
-import { BarresCourbe, BarresEcart, BarresHorizontales, Camembert, Jauge, LegendeActivites } from '../components/Graphiques'
+import { BarresCourbe, BarresHorizontales, Camembert, Jauge, LegendeActivites } from '../components/Graphiques'
 import { COULEURS, COULEURS_ACTIVITE, formatCourt } from '../lib/graphiques'
 import { PERIODES_STATS, bornesStats, calculerStatistiques, regrouperParts, texteStatistiques } from '../lib/statistiques'
 import { aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatJourCourt, formatNombre, formatPourcent, libellePeriode } from '../lib/format'
@@ -239,7 +239,7 @@ export default function Statistiques({ donnees, allerA }) {
                 {s.caisse.wave > 0 && s.caisse.waveParActivite && (
                   <p className="stats-wave">
                     <strong>Dont Wave</strong>
-                    {s.caisse.waveParActivite.map((a) => <span key={a.id}><span className={`point-activite point-${a.id}`} aria-hidden="true" />{a.libelle} : {formatFCFA(a.montant)}</span>)}
+                    {s.caisse.waveParActivite.map((a) => <span key={a.id}><span className={`point-activite point-${a.id}`} aria-hidden="true" />{a.libelle} : {formatFCFA(a.montant)}{a.part != null && ` (${formatPourcent(a.part)})`}</span>)}
                   </p>
                 )}
               </Carte>
@@ -356,25 +356,7 @@ export default function Statistiques({ donnees, allerA }) {
           </Section>
 
           {/* ---------- 6. Caisse ---------- */}
-          <Section id="stats-caisse" numero={6} titre="Caisse" sousTitre="Différence entre l’argent encaissé et l’argent attendu, jour par jour">
-              <Carte titre="Différence de caisse par jour" sousTitre={`${s.caisse.joursComptes} jour${s.caisse.joursComptes > 1 ? 's' : ''} compté${s.caisse.joursComptes > 1 ? 's' : ''} · au-dessus de 0 : surplus, en dessous : manque`}>
-                <BarresEcart titre="Différence de caisse par jour" points={s.parJour.map((j) => ({ cle: j.date, libelle: libelleAxe(j.date, nbJours), titre: formatDateLongue(j.date), valeur: j.caisse ? j.caisse.ecart : null }))} />
-              </Carte>
-              <Carte titre="Bilan de la caisse">
-                <div className="stats-chiffres">
-                  <Chiffre libelle="Différence cumulée" valeur={`${s.caisse.ecartTotal > 0 ? '+' : ''}${formatFCFA(s.caisse.ecartTotal)}`} ton={s.caisse.ecartTotal < 0 ? 'danger' : s.caisse.ecartTotal > 0 ? 'succes' : undefined}
-                    detail={`${s.caisse.joursJuste} juste${s.caisse.joursJuste > 1 ? 's' : ''} · ${s.caisse.joursManque} en manque · ${s.caisse.joursSurplus} en surplus`} />
-                  {s.caisse.plusGrosManque && <Chiffre libelle="Plus gros manque" valeur={formatFCFA(s.caisse.plusGrosManque.caisse.ecart)} detail={formatDateLongue(s.caisse.plusGrosManque.date)} ton="danger" />}
-                  <Chiffre libelle="Emporté de la caisse" valeur={formatFCFA(s.caisse.emporte)} detail={`${s.caisse.fermetures} fermeture${s.caisse.fermetures > 1 ? 's' : ''} · laissé ${formatFCFA(s.caisse.laisse)}`} />
-                  <Chiffre libelle="Payé par Wave" valeur={formatFCFA(s.caisse.wave)} detail={s.caisse.partWave != null ? `${formatPourcent(s.caisse.partWave)} de l’argent encaissé` : 'Part non calculée'} />
-                  {s.caisse.waveParActivite?.map((a) => (
-                    <Chiffre key={a.id} libelle={<><span className={`point-activite point-${a.id}`} aria-hidden="true" />Wave {a.libelle}</>} valeur={formatFCFA(a.montant)}
-                      detail={a.part == null ? undefined : `${formatPourcent(a.part)} du total Wave`} />
-                  ))}
-                  <Chiffre libelle="Versé par le propriétaire" valeur={formatFCFA(s.caisse.versements)} detail="sur la période choisie" />
-                  <Chiffre libelle="Remis au propriétaire" valeur={formatFCFA(s.caisse.decharges.remis)} detail={`${s.caisse.decharges.nombre} décharge${s.caisse.decharges.nombre > 1 ? 's' : ''}`} />
-                </div>
-              </Carte>
+          <Section id="stats-caisse" numero={6} titre="Caisse" sousTitre="Sommes versées par le propriétaire, emportées et laissées, jour par jour">
               <ChronologieCaisse c={s.caisse.chronologie} deuxCaisses={s.activite === 'tout' && !!s.activites} />
           </Section>
 
