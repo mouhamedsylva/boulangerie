@@ -54,11 +54,13 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
   const { invJour, totHier, totMois, depMois, serie, parActivite } = useMemo(() => {
     const mois = bornesPeriode('mois', jour)
     const complet = donnees.complet || donnees
+    // Vue « Tout » avec pâtisserie : chiffres séparés par activité (mois et 7 derniers jours)
+    const vues = (!donnees.activite || donnees.activite === 'tout') && avecPatisserie(complet)
+      ? ACTIVITES.map((a) => ({ id: a.id, libelle: a.libelle, vue: vueActivite(complet, a.id) }))
+      : null
+    const ventesParActivite = (debut, fin) => vues?.map(({ id, libelle, vue }) => ({ id, libelle, montant: calculerInventaire(vue, debut, fin).total.montant })) || null
     return {
-      // Vue « Tout » : ventes du mois de chaque activité
-      parActivite: (!donnees.activite || donnees.activite === 'tout') && avecPatisserie(complet)
-        ? ACTIVITES.map((a) => ({ ...a, montant: calculerInventaire(vueActivite(complet, a.id), mois.debut, mois.fin).total.montant }))
-        : null,
+      parActivite: ventesParActivite(mois.debut, mois.fin),
       invJour: calculerInventaire(donnees, jour, jour),
       totHier: calculerInventaire(donnees, hier, hier).total,
       totMois: calculerInventaire(donnees, mois.debut, mois.fin).total,
@@ -66,7 +68,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
       serie: Array.from({ length: 7 }, (_, i) => {
         const d = ajouterJours(jour, i - 6)
         const t = calculerInventaire(donnees, d, d).total
-        return { date: d, montant: t.montant, vendu: t.sortis }
+        return { date: d, montant: t.montant, vendu: t.sortis, parts: ventesParActivite(d, d) }
       }),
     }
   }, [donnees, jour, hier])

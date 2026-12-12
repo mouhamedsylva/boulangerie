@@ -1424,3 +1424,12 @@ a.btn { text-decoration: none; }
 @media (max-width: 1100px) { .caisses-activites { grid-template-columns: 1fr; } }
 .liste-produits-jour li.ligne-patisserie { background: #fbedf2; border-color: #efc6d5; box-shadow: inset 3px 0 0 #a3375f; }
 .liste-produits-jour li.ligne-patisserie .nom { color: #852b4c; }
+
+/* Histogramme empilé (vue « Tout ») : boulangerie en bas, pâtisserie au-dessus */
+.histo-legende { padding: 0; margin: 0 0 1.75rem; }
+.histo-barre.histo-pile, .histo-barre.histo-pile.survol { display: flex; flex-direction: column-reverse; gap: 2px; background: none; overflow: hidden; }
+.histo-part { display: block; flex: 0 1 0; min-height: 2px; }
+.histo-part.part-boulangerie { background: #b46220; }
+.histo-part.part-patisserie { background: #a3375f; }
+.histo-pile.survol .histo-part { filter: brightness(.85); }
+.histo-infobulle .point-activite { box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }

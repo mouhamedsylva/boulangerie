@@ -8,13 +8,22 @@ function maxArrondi(v) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p
 }
 
-// Histogramme une série : chiffre d'affaires par jour
+// Chiffre d'affaires par jour. p.parts = [{ id, libelle, montant }] (vue « Tout ») :
+// la barre est empilée, une part par activité ; sans parts, une seule couleur.
 export default function Histogramme({ serie, dateMiseEnAvant, mot = 'pain' }) {
   const [survol, setSurvol] = useState(null)
-  const max = maxArrondi(Math.max(...serie.map((p) => p.montant)))
+  // Une part négative (repas supérieurs aux ventes) ne se dessine pas
+  const hauteur = (p) => (p.parts ? p.parts.reduce((t, a) => t + Math.max(0, a.montant), 0) : Math.max(0, p.montant))
+  const max = maxArrondi(Math.max(...serie.map(hauteur)))
+  const parts = serie[0]?.parts
 
   return (
     <div className="histo">
+      {parts && (
+        <div className="legende-activites histo-legende">
+          {parts.map((a) => <span key={a.id}><span className={`point-activite point-${a.id}`} aria-hidden="true" />{a.libelle}</span>)}
+        </div>
+      )}
       <div className="histo-zone" role="img" aria-label="Chiffre d'affaires des 7 derniers jours">
         {[1, 0.5, 0].map((t) => (
           <div key={t} className="histo-grille" style={{ bottom: `${t * 100}%` }}>
@@ -33,18 +42,25 @@ export default function Histogramme({ serie, dateMiseEnAvant, mot = 'pain' }) {
               onBlur={() => setSurvol(null)}
             >
               {p.date === dateMiseEnAvant && p.montant > 0 && survol !== i && (
-                <span className="histo-etiquette" style={{ bottom: `calc(${(p.montant / max) * 100}% + 6px)` }}>
+                <span className="histo-etiquette" style={{ bottom: `calc(${(hauteur(p) / max) * 100}% + 6px)` }}>
                   {formatNombre(p.montant)}
                 </span>
               )}
               <div
-                className={`histo-barre${survol === i ? ' survol' : ''}`}
-                style={{ height: `${(p.montant / max) * 100}%` }}
-              />
+                className={`histo-barre${p.parts ? ' histo-pile' : ''}${survol === i ? ' survol' : ''}`}
+                style={{ height: `${(hauteur(p) / max) * 100}%` }}
+              >
+                {p.parts?.filter((a) => a.montant > 0).map((a) => (
+                  <span key={a.id} className={`histo-part part-${a.id}`} style={{ flexGrow: a.montant }} />
+                ))}
+              </div>
               {survol === i && (
-                <div className="histo-infobulle" style={{ bottom: `calc(${(p.montant / max) * 100}% + 10px)` }}>
+                <div className="histo-infobulle" style={{ bottom: `calc(${(hauteur(p) / max) * 100}% + 10px)` }}>
                   <span>{formatDateLongue(p.date)}</span>
                   <strong>{formatFCFA(p.montant)}</strong>
+                  {p.parts?.map((a) => (
+                    <span key={a.id}><span className={`point-activite point-${a.id}`} aria-hidden="true" />{a.libelle} : {formatFCFA(a.montant)}</span>
+                  ))}
                   <span>{formatNombre(p.vendu)} {mot}s vendus</span>
                 </div>
               )}
@@ -61,7 +77,7 @@ export default function Histogramme({ serie, dateMiseEnAvant, mot = 'pain' }) {
         <caption>Chiffre d'affaires par jour</caption>
         <tbody>
           {serie.map((p) => (
-            <tr key={p.date}><th>{formatDateLongue(p.date)}</th><td>{formatFCFA(p.montant)}</td></tr>
+            <tr key={p.date}><th>{formatDateLongue(p.date)}</th><td>{formatFCFA(p.montant)}</td>{p.parts?.map((a) => <td key={a.id}>{a.libelle} : {formatFCFA(a.montant)}</td>)}</tr>
           ))}
         </tbody>
       </table>
