@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Minus, Plus, Trash2 } from 'lucide-react'
 import { aujourdhui, formatDateFr, formatFCFA, formatNombre } from '../lib/format'
-import { etatAbonnement, painsPrise, soldeAbonnement, totalPrise } from '../lib/abonnements'
+import { painsPrise, soldeAbonnement, totalPrise } from '../lib/abonnements'
 import { nouvelId } from '../lib/store'
 import { demander } from '../lib/confirmation'
 import { Modale } from './ui'
@@ -14,12 +14,17 @@ const resume = (p) => p.lignes.map((l) => `${l.quantite} ${l.nom}`).join(', ')
 // ne peut pas dépasser la somme payée. Simple suivi : ni le stock ni la caisse ne changent.
 export default function PrisesAbonnement({ abonnement: a, produits, setDonnees, onFermer }) {
   const jour = aujourdhui()
-  const { dernierJour } = etatAbonnement(a, jour)
-  const [date, setDate] = useState(jour >= a.debut && jour <= dernierJour ? jour : a.debut)
+  const dateMax = jour >= a.debut ? jour : a.debut
+  const [date, setDate] = useState(dateMax)
   const [quantites, setQuantites] = useState({})
   const solde = soldeAbonnement(a)
   // Le type de pain choisi pour l'abonnement est proposé en premier
-  const actifs = produits.filter((p) => p.actif !== false).sort((x, y) => (y.id === a.produitId) - (x.id === a.produitId))
+  // et garde le prix de l'abonnement : 10 pains payés restent 10 pains même si le prix change
+  const { type } = solde
+  const actifs = produits
+    .filter((p) => p.actif !== false || p.id === type?.produitId)
+    .map((p) => (p.id === type?.produitId ? { ...p, prix: type.prix } : p))
+    .sort((x, y) => (y.id === type?.produitId) - (x.id === type?.produitId))
 
   const lignes = actifs
     .filter((p) => quantites[p.id] > 0)
@@ -27,7 +32,7 @@ export default function PrisesAbonnement({ abonnement: a, produits, setDonnees, 
   const total = lignes.reduce((t, l) => t + l.quantite * l.prix, 0)
   const resteApres = solde.reste - total
   const depasse = resteApres < 0
-  const dateValide = date >= a.debut && date <= dernierJour
+  const dateValide = date >= a.debut && date <= dateMax
   const valide = lignes.length > 0 && !depasse && dateValide
 
   function fixer(id, n) {
@@ -38,9 +43,11 @@ export default function PrisesAbonnement({ abonnement: a, produits, setDonnees, 
     e.preventDefault()
     if (!valide) return
     const prise = { id: nouvelId(), date, le: new Date().toISOString(), lignes }
+    // Ancien abonnement sans type choisi : on fixe celui reconnu d'après les prises
+    const fixerType = !a.produitId && type ? { produitId: type.produitId, produitNom: type.nom, prixPain: type.prix } : {}
     setDonnees((d) => ({
       ...d,
-      abonnements: (d.abonnements || []).map((x) => (x.id === a.id ? { ...x, prises: [...(x.prises || []), prise] } : x)),
+      abonnements: (d.abonnements || []).map((x) => (x.id === a.id ? { ...x, ...fixerType, prises: [...(x.prises || []), prise] } : x)),
     }))
     setQuantites({})
   }
@@ -49,7 +56,7 @@ export default function PrisesAbonnement({ abonnement: a, produits, setDonnees, 
     const ok = await demander({
       titre: 'Supprimer ces pains pris',
       message: `Supprimer « ${resume(p)} » du ${formatDateFr(p.date)} (${formatFCFA(totalPrise(p))}) ?`,
-      details: 'La somme sera rendue au reste de l’abonnement.',
+      details: 'Ces pains seront rendus à l’abonnement.',
       confirmer: 'Supprimer',
       danger: true,
     })
@@ -78,20 +85,20 @@ export default function PrisesAbonnement({ abonnement: a, produits, setDonnees, 
       }
     >
       <div className="prises-solde">
-        <div><span className="discret">Payé</span><strong>{formatFCFA(solde.budget)}</strong></div>
-        <div><span className="discret">Utilisé ({formatNombre(solde.pains)} pain{solde.pains > 1 ? 's' : ''})</span><strong>{formatFCFA(solde.utilise)}</strong></div>
-        <div><span className="discret">Reste</span><strong className={solde.reste <= 0 ? 'texte-danger' : 'texte-succes'}>{formatFCFA(solde.reste)}</strong></div>
+        <div><span className="discret">Payé{type && ` (${formatFCFA(solde.budget)})`}</span><strong>{type ? `${formatNombre(solde.painsPayes)} ${type.nom}` : formatFCFA(solde.budget)}</strong></div>
+        <div><span className="discret">Pris ({formatFCFA(solde.utilise)})</span><strong>{formatNombre(solde.pains)} pain{solde.pains > 1 ? 's' : ''}</strong></div>
+        <div><span className="discret">Reste{type && ` (${formatFCFA(solde.reste)})`}</span><strong className={(type ? solde.painsRestants : solde.reste) <= 0 ? 'texte-danger' : 'texte-succes'}>{type ? `${formatNombre(solde.painsRestants)} ${type.nom}` : formatFCFA(solde.reste)}</strong></div>
         <div className="progression prises-progression" aria-hidden="true">
           <span style={{ width: `${part * 100}%` }} className={part >= 0.8 ? 'avert' : ''} />
         </div>
-        <p className="discret prises-periode">Période du {formatDateFr(a.debut)} au {formatDateFr(dernierJour)} · prix de vente de chaque pain · le stock et la caisse ne changent pas.</p>
+        <p className="discret prises-periode">Depuis le {formatDateFr(a.debut)} · les jours sautés ne comptent pas · le stock et la caisse ne changent pas.</p>
       </div>
 
       {solde.reste > 0 ? (
         <form id="form-prises" className="formulaire" onSubmit={enregistrer}>
           <label className="champ prises-date">
             <span>Date</span>
-            <input type="date" value={date} min={a.debut} max={dernierJour} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" value={date} min={a.debut} max={dateMax} onChange={(e) => setDate(e.target.value)} />
           </label>
           <ul className="prises-produits">
             {actifs.map((p) => {
@@ -117,15 +124,15 @@ export default function PrisesAbonnement({ abonnement: a, produits, setDonnees, 
           </ul>
           <p className={`prises-total ${depasse ? 'texte-danger' : ''}`}>
             <span>Ces pains : <strong>{formatFCFA(total)}</strong></span>
-            <span>{depasse ? `Dépasse de ${formatFCFA(-resteApres)} la somme restante` : `Reste après : ${formatFCFA(resteApres)}`}</span>
+            <span>{depasse ? `Dépasse de ${formatFCFA(-resteApres)} la somme restante` : `Reste après : ${type ? `${formatNombre(Math.floor(resteApres / type.prix))} ${type.nom}` : formatFCFA(resteApres)}`}</span>
           </p>
-          {!dateValide && <p className="message-erreur" role="alert">La date doit être dans la période de l’abonnement.</p>}
+          {!dateValide && <p className="message-erreur" role="alert">La date doit être entre le début de l’abonnement et aujourd’hui.</p>}
         </form>
       ) : (
-        <p className="message-erreur" role="status">La somme payée est entièrement utilisée : renouvelez l’abonnement pour prendre d’autres pains.</p>
+        <p className="message-erreur" role="status">Tous les pains payés sont pris : renouvelez l’abonnement pour prendre d’autres pains.</p>
       )}
 
-      <h3 className="prises-titre">Historique de la période</h3>
+      <h3 className="prises-titre">Historique des pains pris</h3>
       {solde.prises.length === 0 ? (
         <p className="discret">Aucun pain pris pour l’instant.</p>
       ) : (

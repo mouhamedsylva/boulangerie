@@ -89,8 +89,7 @@ export default function App() {
     setDeverrouille(false)
   }), [])
 
-  // Nouveau rendu chaque minute : le compte à rebours des abonnements
-  // et la date du jour se mettent à jour même si l'appli reste ouverte.
+  // Nouveau rendu chaque minute : la date du jour se met à jour même si l'appli reste ouverte.
   const [activite, setActiviteBrut] = useState(() => {
     const a = localStorage.getItem(CLE_ACTIVITE)
     return VUES.some((v) => v.id === a) ? a : 'boulangerie'

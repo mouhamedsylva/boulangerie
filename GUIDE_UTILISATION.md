@@ -20,7 +20,7 @@ La boulangerie et la pâtisserie sont **deux activités séparées**. En haut du
 - La **clôture de la journée** et les **rapports WhatsApp** portent sur les deux activités : ventes, caisse et dépenses de chacune, dépenses communes, puis le résultat global.
 
 ## 2. Tableau de bord
-Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendus, stock restant, chiffre d'affaires du mois, graphique des 7 derniers jours et ventes par produit. Une carte **Bilan du mois** indique les ventes, les dépenses et le résultat (ventes − dépenses). Les alertes de stock y apparaissent, ainsi que les messages d’abonnement : **abonnement terminé** (rouge) et **abonnement bientôt terminé** (orange, 3 jours ou moins). Les **livraisons à faire aujourd’hui** (bleu) et les **livraisons en retard** (rouge) y sont aussi signalées.
+Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendus, stock restant, chiffre d'affaires du mois, graphique des 7 derniers jours et ventes par produit. Une carte **Bilan du mois** indique les ventes, les dépenses et le résultat (ventes − dépenses). Les alertes de stock y apparaissent, ainsi que les messages d’abonnement : **abonnement terminé** (rouge) et **abonnement bientôt terminé** (orange, 3 pains restants ou moins). Les **livraisons à faire aujourd’hui** (bleu) et les **livraisons en retard** (rouge) y sont aussi signalées.
 
 **Changer de jour** : en haut à droite, les flèches ‹ › et le calendrier permettent d’afficher un autre jour (par exemple hier). Les chiffres du jour, le total de caisse, le graphique (7 jours jusqu’au jour choisi), les ventes par produit et le mois du jour choisi s’adaptent. Le bouton **Aujourd’hui** revient au jour en cours. On ne peut pas remonter avant le **02/12/2026**, premier jour d’activité (de même dans la Saisie journalière). Les alertes (abonnements, livraisons) restent toujours celles d’aujourd’hui.
 
@@ -105,10 +105,10 @@ Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une d
 - **Supprimer** : corbeille, avec confirmation.
 
 ## 5. Abonnements
-- **Nouvel abonnement** : nom complet de l’abonné, somme (FCFA), durée (en jours, semaines ou mois) et date de début. Le dernier jour couvert s’affiche avant validation.
-- La colonne **Jours restants** diminue automatiquement chaque jour. Statuts : *En cours*, *Bientôt terminé* (3 jours ou moins), *À venir*, *Terminé*, *Archivé*.
-- **Pains pris** (panier) : notez les pains que l’abonné emporte. Choisissez la date, puis le nombre de pains par produit avec − / + ; chaque pain vaut son prix de vente (Pain Long 150, Petit Pain 50…). L’application affiche la somme payée, la somme utilisée et le **reste**, et refuse d’enregistrer si les pains dépassent la somme restante. L’historique de la période permet de supprimer une saisie erronée. La colonne **Pains pris** du tableau montre le reste en un coup d’œil. C’est un simple suivi : le stock de la saisie journalière et la caisse ne changent pas. Après un renouvellement, la nouvelle somme s’ajoute au reste si l’abonnement était encore en cours, sinon le compteur repart de zéro.
-- **Renouveler** (flèches circulaires) : ajoute une nouvelle période de même durée, à la suite de la période en cours, ou à partir d’aujourd’hui si l’abonnement est terminé.
+- **Nouvel abonnement** : nom complet de l’abonné, somme (FCFA), type de pain et date de début. Le nombre de pains se calcule tout seul (1 500 FCFA ÷ 150 = 10 Pains Longs) et garde le prix du jour de la création.
+- L’abonnement se compte **en pains, pas en jours** : il n’y a pas de date de fin, l’abonné peut sauter des jours sans rien perdre. Il est *Terminé* quand tous les pains payés sont pris. La colonne **Pains restants** diminue à chaque prise ; **Dernière prise** montre depuis quand l’abonné n’est pas venu. Statuts : *En cours*, *Bientôt terminé* (3 pains restants ou moins), *À venir*, *Terminé*, *Archivé*. Pour un ancien abonnement sans type de pain, choisissez-le avec **Modifier** (il est repris tout seul si l’abonné a toujours pris le même pain).
+- **Pains pris** (panier) : notez les pains que l’abonné emporte. Choisissez la date, puis le nombre de pains par produit avec − / + ; si l’abonné prend un autre pain que le sien, il est compté pour sa valeur (Petit Pain 50…). L’application affiche les pains payés, pris et **restants**, et refuse d’enregistrer si la somme restante est dépassée. L’historique permet de supprimer une saisie erronée. C’est un simple suivi : le stock de la saisie journalière et la caisse ne changent pas. Après un renouvellement, les nouveaux pains s’ajoutent à ceux qui restent si l’abonnement était encore en cours, sinon le compte repart de zéro.
+- **Renouveler** (flèches circulaires) : l’abonné paie à nouveau la même somme ; une confirmation indique le nombre de pains ajoutés.
 - **Archiver** (boîte) : range un abonnement terminé que vous ne renouvelez pas ; il n’apparaît plus dans le tableau de bord.
 - **Modifier** (crayon) ou **Supprimer** (corbeille) un abonnement.
 
@@ -182,7 +182,7 @@ En haut, à côté des indicateurs, la carte bleue **Total en caisse** reprend l
 1. Choisissez la période : **Jour**, **Semaine** (lundi à dimanche), **Mois** ou **Dates personnalisées**.
 2. Le bouton **Aperçu** montre le document tel qu'il sera exporté : en-tête de la boulangerie, référence, indicateurs, détail par produit, observations (anomalies de stock), total vendu et zones de signature.
    - Si des pains ont été **livrés**, une colonne **Livré** s’ajoute au détail par produit, un tableau **Calcul des lignes avec livraison** explique pour chaque produit livré comment sont obtenus le restant et le montant (ventes boutique + chaque livraison, [boutique] = pains pris dans le stock), et les **livraisons de la période** sont listées (n° de bon, client, pains, paiement, montant), avec le montant restant **à encaisser**.
-   - Si des **abonnements** sont en cours sur la période, ils sont listés (abonné, durée, période couverte, somme) avec leur total.
+   - Si des **abonnements** sont en cours sur la période, ils sont listés (abonné, pains pris sur pains payés, date de début, somme) avec leur total.
    - Si des **dépenses** ont été saisies sur la période, elles sont listées (article, quantité, somme) avec leur total, et le **résultat** (ventes − dépenses) s’ajoute à la synthèse.
    - Sans livraison, abonnement ni dépense sur la période, ces sections n’apparaissent pas.
 3. Cliquez sur **Télécharger le PDF** (en haut de la page ou depuis l’aperçu) : le fichier `inventaire_AAAA-MM-JJ.pdf` (format A4) est enregistré.
@@ -200,7 +200,7 @@ Menu **Statistiques** (sur téléphone : **Plus → Statistiques**). Tout est ca
   3. Production et farine (rendement, jours de farine restants) ;
   4. Invendus et pertes ;
   5. Livraisons et clients ;
-  6. Caisse (**Chronologie de la caisse** : total versé par le propriétaire, total emporté, dernière somme laissée, et le détail jour par jour depuis le 02/12/2026 jusqu'à aujourd'hui, quelle que soit la période choisie) ;
+  6. Caisse (**Chronologie de la caisse** : total versé par le propriétaire, total emporté, dernière somme laissée, et le détail jour par jour depuis le 02/12/2026, du plus récent au plus ancien, quelle que soit la période choisie) ;
   7. Dépenses et résultat ;
   8. Boulangerie et Pâtisserie (quand la pâtisserie a des produits).
 - **Graphiques** :

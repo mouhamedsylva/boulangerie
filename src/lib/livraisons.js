@@ -185,7 +185,8 @@ export function relevesMois(donnees, mois) {
   return [...parClient.values()]
     .map((r) => ({
       ...r,
-      livraisons: r.livraisons.sort((a, b) => a.date.localeCompare(b.date) || a.numero.localeCompare(b.numero)),
+      // du plus récent au plus ancien
+      livraisons: r.livraisons.sort((a, b) => b.date.localeCompare(a.date) || b.numero.localeCompare(a.numero)),
       reste: r.montant - r.regle,
       statut: r.regle === 0 ? 'a-encaisser' : r.regle === r.montant ? 'regle' : 'partiel',
     }))

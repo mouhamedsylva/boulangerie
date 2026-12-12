@@ -43,7 +43,7 @@ export function fondVeille(donnees, date, activite = null) {
   return { montant: details.reduce((t, x) => t + x.montant, 0), details }
 }
 
-// Retraits de la période (traçabilité), du plus ancien au plus récent
+// Retraits de la période (traçabilité), du plus récent au plus ancien
 export function retraitsPeriode(donnees, debut, fin) {
   const cles = new Set()
   for (const c of donnees.comptages || []) {
@@ -51,7 +51,7 @@ export function retraitsPeriode(donnees, debut, fin) {
   }
   const liste = [...cles]
     .map((k) => retraitDuJour(donnees, ...k.split('|')))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.activite.localeCompare(b.activite))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.activite.localeCompare(b.activite))
   return {
     liste,
     compte: liste.reduce((t, r) => t + r.compte, 0),
@@ -60,7 +60,7 @@ export function retraitsPeriode(donnees, debut, fin) {
   }
 }
 
-// Chronologie de la caisse entre deux dates (incluses), du plus ancien au plus récent :
+// Chronologie de la caisse entre deux dates (incluses), du plus récent au plus ancien :
 // une ligne par jour et par caisse, dès qu'elle a été comptée ou que le propriétaire y a versé de l'argent.
 // complet : données complètes (pas une vue filtrée) ; activite : 'tout' ou une seule caisse.
 // laisse / emporte = null : caisse comptée sans noter la somme laissée.
@@ -68,7 +68,7 @@ export function chronologieCaisse(complet, debut, fin, activite = 'tout') {
   const caisses = ACTIVITES.filter((a) => activite === 'tout' || a.id === activite)
   const dansPeriode = (x) => x.date >= debut && x.date <= fin
   const versements = (complet.versements || []).filter(dansPeriode)
-  const dates = [...new Set([...(complet.comptages || []).filter(dansPeriode), ...versements].map((x) => x.date))].sort()
+  const dates = [...new Set([...(complet.comptages || []).filter(dansPeriode), ...versements].map((x) => x.date))].sort().reverse()
   const lignes = []
   for (const date of dates) {
     for (const { id } of caisses) {
@@ -80,7 +80,7 @@ export function chronologieCaisse(complet, debut, fin, activite = 'tout') {
     }
   }
   // Dernière somme laissée dans chaque caisse (les « laissé » ne s'additionnent pas d'un jour à l'autre)
-  const derniers = caisses.map(({ id }) => lignes.filter((l) => l.activite === id && l.laisse !== null).at(-1)).filter(Boolean)
+  const derniers = caisses.map(({ id }) => lignes.find((l) => l.activite === id && l.laisse !== null)).filter(Boolean)
   return {
     debut,
     fin,

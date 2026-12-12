@@ -277,7 +277,6 @@
 .progression { height: 6px; margin-top: .45rem; border-radius: 99px; background: #f1eee9; overflow: hidden; }
 .progression-fine { height: 4px; margin-top: .3rem; max-width: 120px; }
 .progression span.avert { background: var(--avert); }
-.compte-a-rebours { min-width: 90px; }
 .texte-avert { color: var(--avert); }
 .texte-succes { color: var(--succes); }
 

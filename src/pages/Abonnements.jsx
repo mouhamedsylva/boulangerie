@@ -2,7 +2,7 @@ import { ACTIVITES, activiteAbonnement, activiteProduit } from '../lib/activite'
 import { useCallback, useMemo, useState } from 'react'
 import { Archive, Banknote, CalendarClock, Clock, Pencil, Plus, RefreshCw, Search, ShoppingBasket, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { aujourdhui, formatDateFr, formatFCFA, formatNombre } from '../lib/format'
-import { STATUTS, UNITES, ajouterDuree, etatAbonnement, libelleDuree, nombrePains, painsAbonnement, renouveler, soldeAbonnement } from '../lib/abonnements'
+import { SEUIL_BIENTOT, STATUTS, dureeSansEffet, etatAbonnement, nombrePains, renouveler, typePain } from '../lib/abonnements'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { demander } from '../lib/confirmation'
@@ -15,26 +15,9 @@ const FILTRES = [
   ['archives', 'Archivés'],
 ]
 
-const VIDE = { nom: '', montant: '', duree: '30', unite: 'jours', debut: '', produitId: '' }
+const VIDE = { nom: '', montant: '', debut: '', produitId: '' }
 
-function JoursRestants({ etat }) {
-  const { statut, joursRestants, progression } = etat
-  if (statut === 'termine' || statut === 'archive') {
-    return <span className="discret">0 jour</span>
-  }
-  return (
-    <div className="compte-a-rebours">
-      <span className={statut === 'bientot' ? 'fort texte-avert' : 'fort'}>
-        {statut === 'a-venir' ? 'Commence bientôt' : `${joursRestants} jour${joursRestants > 1 ? 's' : ''}`}
-      </span>
-      <div className="progression progression-fine" aria-hidden="true">
-        <span style={{ width: `${(1 - progression) * 100}%` }} className={statut === 'bientot' ? 'avert' : ''} />
-      </div>
-    </div>
-  )
-}
-
-// Abonnements clients : nom complet, durée et somme, avec compte à rebours
+// Abonnements clients : nom complet, somme et type de pain ; on compte les pains, pas les jours
 export default function Abonnements({ donnees, setDonnees }) {
   const [recherche, setRecherche] = useState('')
   const [filtre, setFiltre] = useState('tous')
@@ -63,13 +46,14 @@ export default function Abonnements({ donnees, setDonnees }) {
       return etat.statut !== 'archive'
     })
     .filter(({ a }) => a.nom.toLowerCase().includes(recherche.trim().toLowerCase()))
-    .sort((x, y) => ordre[x.etat.statut] - ordre[y.etat.statut] || x.etat.joursRestants - y.etat.joursRestants)
+    .sort((x, y) => ordre[x.etat.statut] - ordre[y.etat.statut] || (x.etat.solde.painsRestants ?? Infinity) - (y.etat.solde.painsRestants ?? Infinity) || x.a.nom.localeCompare(y.a.nom, 'fr'))
 
   function ouvrir(a) {
     setErreur('')
+    const type = a && typePain(a)
     setEdition(
       a
-        ? { id: a.id, nom: a.nom, montant: String(a.montant), duree: String(a.duree), unite: a.unite, debut: a.debut, activite: activiteAbonnement(a), produitId: a.produitId || '', produitIdInitial: a.produitId, prixPain: a.prixPain, produitNom: a.produitNom }
+        ? { id: a.id, nom: a.nom, montant: String(a.montant), debut: a.debut, activite: activiteAbonnement(a), produitId: type?.produitId || '', produitIdInitial: type?.produitId, prixPain: type?.prix, produitNom: type?.nom }
         : { ...VIDE, debut: jour, activite: donnees.activite === 'patisserie' ? 'patisserie' : 'boulangerie' },
     )
   }
@@ -90,36 +74,42 @@ export default function Abonnements({ donnees, setDonnees }) {
   const nomChoisi = produitChoisi?.nom || edition?.produitNom || ''
   const calculPains = prixChoisi ? nombrePains(edition.montant, prixChoisi) : null
 
-  const dureeSaisie = parseInt(edition?.duree, 10)
-  const finPrevue =
-    edition && edition.debut && dureeSaisie > 0 ? ajouterDuree(edition.debut, dureeSaisie, edition.unite) : null
-
   function enregistrer(e) {
     e.preventDefault()
     const nom = edition.nom.trim().replace(/\s+/g, ' ')
     const montant = parseInt(edition.montant, 10)
-    const duree = parseInt(edition.duree, 10)
     if (!nom) return setErreur('Indiquez le nom complet de l’abonné.')
     if (!Number.isInteger(montant) || montant <= 0) return setErreur('La somme doit être un nombre entier positif (FCFA).')
-    if (!Number.isInteger(duree) || duree <= 0) return setErreur('La durée doit être un nombre entier positif.')
+    if (!edition.produitId || !prixChoisi) return setErreur('Choisissez le type de pain : il sert à compter les pains de l’abonnement.')
     if (!edition.debut) return setErreur('Indiquez la date de début.')
-    if (edition.produitId && montant < prixChoisi) return setErreur(`La somme est inférieure au prix d’un ${nomChoisi} (${formatFCFA(prixChoisi)}).`)
-    const valeurs = { nom, montant, duree, unite: edition.unite, debut: edition.debut, fin: finPrevue, activite: edition.activite || 'boulangerie' }
-    // Type de pain : on garde le nom et le prix du moment (absent = pas de type choisi)
-    Object.assign(valeurs, edition.produitId
-      ? { produitId: edition.produitId, produitNom: nomChoisi, prixPain: prixChoisi }
-      : { produitId: undefined, produitNom: undefined, prixPain: undefined })
+    if (montant < prixChoisi) return setErreur(`La somme est inférieure au prix d’un ${nomChoisi} (${formatFCFA(prixChoisi)}).`)
+    // Type de pain : on garde le nom et le prix du moment
+    const valeurs = {
+      nom, montant, debut: edition.debut, activite: edition.activite || 'boulangerie',
+      produitId: edition.produitId, produitNom: nomChoisi, prixPain: prixChoisi,
+    }
     setDonnees((d) => ({
       ...d,
       abonnements: edition.id
         ? (d.abonnements || []).map((a) => (a.id === edition.id ? { ...a, ...valeurs } : a))
-        : [...(d.abonnements || []), { id: nouvelId(), ...valeurs, renouvellements: 0, archive: false }],
+        : [...(d.abonnements || []), { id: nouvelId(), ...valeurs, ...dureeSansEffet(edition.debut), renouvellements: 0, archive: false }],
     }))
     fermer()
   }
 
   function modifierAbonnement(id, maj) {
     setDonnees((d) => ({ ...d, abonnements: (d.abonnements || []).map((a) => (a.id === id ? maj(a) : a)) }))
+  }
+
+  async function demanderRenouvellement(a, { epuise, solde }) {
+    const ajout = solde.type ? nombrePains(a.montant, solde.type.prix) : null
+    const ok = await demander({
+      titre: 'Renouveler l’abonnement',
+      message: `${a.nom} paie à nouveau ${formatFCFA(a.montant)}${ajout ? `, soit ${formatNombre(ajout.nombre)} ${solde.type.nom}` : ''} ?`,
+      details: epuise ? 'L’abonnement est terminé : le compte des pains repart de zéro.' : 'Ces pains s’ajoutent à ceux qui restent.',
+      confirmer: 'Renouveler',
+    })
+    if (ok) modifierAbonnement(a.id, (x) => renouveler(x, jour))
   }
 
   async function supprimer(a) {
@@ -141,9 +131,10 @@ export default function Abonnements({ donnees, setDonnees }) {
       <div className="grille-kpi">
         <Kpi accent libelle="Abonnements en cours" valeur={formatNombre(montantEnCours)} unite="FCFA" icone={Banknote}
           detail={<span className="discret">Somme des abonnements en cours</span>} />
-        <Kpi libelle="Abonnés en cours" valeur={formatNombre(enCours.length)} icone={Users} />
+        <Kpi libelle="Abonnés en cours" valeur={formatNombre(enCours.length)} icone={Users}
+          detail={<span className="discret">{formatNombre(enCours.reduce((t, { etat }) => t + (etat.solde.painsRestants || 0), 0))} pains encore à donner</span>} />
         <Kpi libelle="Se terminent bientôt" valeur={formatNombre(bientot.length)} icone={Clock}
-          detail={<span className="discret">Dans 3 jours ou moins</span>} />
+          detail={<span className="discret">{SEUIL_BIENTOT} pains restants ou moins</span>} />
         <Kpi libelle="Terminés" valeur={formatNombre(termines.length)} icone={TriangleAlert}
           detail={<span className="discret">À renouveler ou archiver</span>} />
       </div>
@@ -165,7 +156,7 @@ export default function Abonnements({ donnees, setDonnees }) {
           <Vide
             icone={CalendarClock}
             titre={abonnements.length ? 'Aucun abonnement' : 'Aucun abonnement enregistré'}
-            texte={abonnements.length ? 'Aucun abonnement ne correspond à ce filtre.' : 'Ajoutez le premier abonné : nom complet, durée et somme.'}
+            texte={abonnements.length ? 'Aucun abonnement ne correspond à ce filtre.' : 'Ajoutez le premier abonné : nom complet, somme et type de pain.'}
             action={!abonnements.length && <button className="btn btn-principal" onClick={() => ouvrir(null)}><Plus size={16} /> Nouvel abonnement</button>}
           />
         ) : (
@@ -175,10 +166,9 @@ export default function Abonnements({ donnees, setDonnees }) {
                 <tr>
                   <th>Abonné</th>
                   <th className="num">Somme</th>
-                  <th>Durée</th>
-                  <th>Période</th>
-                  <th>Jours restants</th>
-                  <th>Pains pris</th>
+                  <th>Début</th>
+                  <th>Pains restants</th>
+                  <th>Dernière prise</th>
                   <th>Statut</th>
                   <th className="col-actions"><span className="visuellement-cache">Actions</span></th>
                 </tr>
@@ -186,8 +176,7 @@ export default function Abonnements({ donnees, setDonnees }) {
               <tbody>
                 {liste.map(({ a, etat }) => {
                   const s = STATUTS[etat.statut]
-                  const solde = soldeAbonnement(a)
-                  const enCoursAbo = ['actif', 'bientot', 'a-venir'].includes(etat.statut)
+                  const { solde } = etat
                   return (
                     <tr key={a.id} className={etat.statut === 'archive' ? 'ligne-inactive' : ''}>
                       <td className="col-produit">
@@ -203,38 +192,41 @@ export default function Abonnements({ donnees, setDonnees }) {
                       </td>
                       <td className="num" data-label="Somme">
                         <span className="fort">{formatFCFA(a.montant)}</span>
-                        {painsAbonnement(a) && (
-                          <span className="sous-texte discret">{formatNombre(painsAbonnement(a).nombre)} {painsAbonnement(a).nom}</span>
+                        {solde.type && (
+                          <span className="sous-texte discret">{formatNombre(nombrePains(a.montant, solde.type.prix).nombre)} {solde.type.nom}</span>
                         )}
                       </td>
-                      <td data-label="Durée">{libelleDuree(a)}</td>
-                      <td data-label="Période">
-                        {formatDateFr(a.debut)} → {formatDateFr(etat.dernierJour)}
-                      </td>
-                      <td data-label="Jours restants"><JoursRestants etat={etat} /></td>
-                      <td data-label="Pains pris">
+                      <td data-label="Début">{formatDateFr(a.debut)}</td>
+                      <td data-label="Pains restants">
                         <div className="solde-abonnement">
-                          <span className={solde.reste <= 0 ? 'fort texte-danger' : 'fort'}>Reste {formatFCFA(solde.reste)}</span>
+                          <span className={etat.epuise ? 'fort texte-danger' : etat.statut === 'bientot' ? 'fort texte-avert' : 'fort'}>
+                            {solde.type ? `${formatNombre(solde.painsRestants)} ${solde.type.nom}` : `Reste ${formatFCFA(solde.reste)}`}
+                          </span>
                           <div className="progression progression-fine" aria-hidden="true">
                             <span style={{ width: `${Math.min(100, (solde.utilise / Math.max(1, solde.budget)) * 100)}%` }} className={solde.utilise >= solde.budget * 0.8 ? 'avert' : ''} />
                           </div>
-                          <span className="sous-texte discret">{formatNombre(solde.pains)}{painsAbonnement(a) ? ` sur ${formatNombre(painsAbonnement(a).nombre)}` : ''} pain{solde.pains > 1 ? 's' : ''} · {formatFCFA(solde.utilise)} sur {formatFCFA(solde.budget)}</span>
+                          <span className="sous-texte discret">{solde.type ? `${formatNombre(solde.pains)} pris sur ${formatNombre(solde.painsPayes)}` : 'Type de pain à choisir (Modifier)'}</span>
                         </div>
+                      </td>
+                      <td data-label="Dernière prise">
+                        {etat.dernierePrise ? (
+                          <div>
+                            {formatDateFr(etat.dernierePrise)}
+                            <span className="sous-texte discret">{etat.joursDepuisPrise === 0 ? 'aujourd’hui' : `il y a ${etat.joursDepuisPrise} jour${etat.joursDepuisPrise > 1 ? 's' : ''}`}</span>
+                          </div>
+                        ) : <span className="discret">Aucune</span>}
                       </td>
                       <td data-label="Statut">
                         <Badge ton={s.ton}>{s.libelle}</Badge>
-                        {etat.statut === 'termine' && etat.joursDepuisFin > 0 && (
-                          <span className="sous-texte discret">depuis {etat.joursDepuisFin} j</span>
-                        )}
                       </td>
                       <td className="col-actions">
-                        {enCoursAbo && (
+                        {etat.statut !== 'archive' && (
                           <button className="btn-icone" title="Pains pris" aria-label={`Noter les pains pris par ${a.nom}`} onClick={() => setPrisesDe(a.id)}>
                             <ShoppingBasket size={16} />
                           </button>
                         )}
                         <button className="btn-icone" title="Renouveler" aria-label={`Renouveler ${a.nom}`}
-                          onClick={() => modifierAbonnement(a.id, (x) => renouveler(x, jour))}>
+                          onClick={() => demanderRenouvellement(a, etat)}>
                           <RefreshCw size={16} />
                         </button>
                         <button className="btn-icone" title="Modifier" aria-label={`Modifier ${a.nom}`} onClick={() => ouvrir(a)}>
@@ -301,8 +293,8 @@ export default function Abonnements({ donnees, setDonnees }) {
               </div>
             </label>
             <label className="champ">
-              <span>Type de {edition.activite === 'patisserie' ? 'produit' : 'pain'} <em className="discret">(facultatif)</em></span>
-              <select value={edition.produitId} onChange={(e) => setEdition({ ...edition, produitId: e.target.value })}>
+              <span>Type de {edition.activite === 'patisserie' ? 'produit' : 'pain'}</span>
+              <select value={edition.produitId} onChange={(e) => { setErreur(''); setEdition({ ...edition, produitId: e.target.value }) }}>
                 <option value="">— Choisir —</option>
                 {typesPain.map((p) => <option key={p.id} value={p.id}>{p.nom} · {formatFCFA(p.prix)}</option>)}
                 {edition.produitId && !typesPain.some((p) => p.id === edition.produitId) && (
@@ -316,28 +308,11 @@ export default function Abonnements({ donnees, setDonnees }) {
                 {calculPains.reste > 0 && <> · reste {formatFCFA(calculPains.reste)}</>}
               </p>
             )}
-            <div className="champs-2">
-              <label className="champ">
-                <span>Durée</span>
-                <div className="champ-groupe">
-                  <input type="number" inputMode="numeric" min="1" step="1" value={edition.duree}
-                    onChange={(e) => setEdition({ ...edition, duree: e.target.value })} />
-                  <select value={edition.unite} onChange={(e) => setEdition({ ...edition, unite: e.target.value })} aria-label="Unité de durée">
-                    {UNITES.map(([v, , pl]) => <option key={v} value={v}>{pl}</option>)}
-                  </select>
-                </div>
-              </label>
-              <label className="champ">
-                <span>Date de début</span>
-                <input type="date" value={edition.debut} onChange={(e) => setEdition({ ...edition, debut: e.target.value })} />
-              </label>
-            </div>
-            {finPrevue && (
-              <p className="aide">
-                Dernier jour couvert : <strong>{formatDateFr(etatAbonnement({ debut: edition.debut, fin: finPrevue }).dernierJour)}</strong>
-                {' '}· le compteur de jours restants diminue chaque jour.
-              </p>
-            )}
+            <label className="champ">
+              <span>Date de début</span>
+              <input type="date" value={edition.debut} onChange={(e) => setEdition({ ...edition, debut: e.target.value })} />
+            </label>
+            <p className="aide">Pas de date de fin : l’abonnement se termine quand tous les pains sont pris, même si l’abonné saute des jours.</p>
             {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
           </form>
         )}

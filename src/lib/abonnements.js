@@ -1,46 +1,11 @@
-import { ajouterJours, ajouterMois, aujourdhui, ecartJours } from './format'
+import { ajouterJours, aujourdhui, ecartJours } from './format'
 
-// Un abonnement : { id, nom, montant, duree, unite, debut, fin, renouvellements, archive }
-// `fin` est exclusive : premier jour qui n'est plus couvert.
-// Jours restants = fin − aujourd'hui : le compteur diminue chaque jour.
+// Un abonnement : { id, nom, montant, debut, produitId, produitNom, prixPain, prises, periodes, report, depuis, renouvellements, archive }
+// Il se compte en PAINS, pas en jours : l'abonné peut sauter des jours, rien n'est perdu.
+// L'abonnement se termine quand tous les pains payés ont été pris.
+// (`duree`, `unite` et `fin` sont encore enregistrés car l'API les exige, mais ne servent plus au calcul.)
 
-export const UNITES = [
-  ['jours', 'jour', 'jours'],
-  ['semaines', 'semaine', 'semaines'],
-  ['mois', 'mois', 'mois'],
-]
-
-export const SEUIL_BIENTOT = 3 // jours
-
-export function ajouterDuree(iso, duree, unite) {
-  if (unite === 'mois') return ajouterMois(iso, duree)
-  if (unite === 'semaines') return ajouterJours(iso, duree * 7)
-  return ajouterJours(iso, duree)
-}
-
-export function libelleDuree({ duree, unite }) {
-  const [, un, plusieurs] = UNITES.find(([u]) => u === unite) || UNITES[0]
-  return `${duree} ${duree > 1 ? plusieurs : un}`
-}
-
-export function etatAbonnement(a, jour = aujourdhui()) {
-  const total = Math.max(1, ecartJours(a.debut, a.fin))
-  const restants = Math.max(0, ecartJours(jour, a.fin))
-  const commence = jour >= a.debut
-  let statut = 'actif'
-  if (a.archive) statut = 'archive'
-  else if (restants === 0) statut = 'termine'
-  else if (!commence) statut = 'a-venir'
-  else if (restants <= SEUIL_BIENTOT) statut = 'bientot'
-  return {
-    statut,
-    joursRestants: commence ? restants : total,
-    total,
-    progression: commence ? Math.min(1, 1 - restants / total) : 0,
-    dernierJour: ajouterJours(a.fin, -1),
-    joursDepuisFin: restants === 0 ? ecartJours(a.fin, jour) : 0,
-  }
-}
+export const SEUIL_BIENTOT = 3 // pains restants
 
 export const STATUTS = {
   actif: { libelle: 'En cours', ton: 'succes' },
@@ -50,63 +15,10 @@ export const STATUTS = {
   archive: { libelle: 'Archivé', ton: 'neutre' },
 }
 
-// Renouvellement : la nouvelle période démarre à la fin de l'actuelle,
-// ou aujourd'hui si l'abonnement est déjà terminé.
-// periodes : nombre de paiements qui couvrent la période en cours [debut, fin)
-// (un renouvellement avant la fin s'ajoute à la période ; après la fin, on repart de 1).
-export function renouveler(a, jour = aujourdhui()) {
-  const termine = a.fin <= jour
-  const depart = termine ? jour : a.fin
-  return {
-    ...a,
-    debut: termine ? jour : a.debut,
-    fin: ajouterDuree(depart, a.duree, a.unite),
-    renouvellements: (a.renouvellements || 0) + 1,
-    periodes: termine ? 1 : (a.periodes || 1) + 1,
-    archive: false,
-  }
-}
+// Champs de durée exigés par l'API pour un nouvel abonnement (sans effet)
+export const dureeSansEffet = (debut) => ({ duree: 1, unite: 'jours', fin: ajouterJours(debut, 1) })
 
-// ---------- Pains pris avec l'abonnement (simple suivi, sans effet sur le stock ni la caisse) ----------
-// a.prises : [{ id, date, le, lignes: [{ produitId, nom, quantite, prix }] }]
-// Valeur d'un pain = prix du produit au moment de la prise.
-export const totalPrise = (p) => (p.lignes || []).reduce((t, l) => t + l.quantite * l.prix, 0)
-export const painsPrise = (p) => (p.lignes || []).reduce((t, l) => t + l.quantite, 0)
-
-// Prises de la période en cours (les périodes précédentes ne comptent plus)
-export function prisesEnCours(a) {
-  return (a.prises || []).filter((p) => p.date >= a.debut && p.date < a.fin).sort((x, y) => y.le.localeCompare(x.le))
-}
-
-// Somme payée pour la période en cours, utilisée, restante
-export function soldeAbonnement(a) {
-  const budget = a.montant * (a.periodes || 1)
-  const prises = prisesEnCours(a)
-  const utilise = prises.reduce((t, p) => t + totalPrise(p), 0)
-  const pains = prises.reduce((t, p) => t + painsPrise(p), 0)
-  return { budget, utilise, reste: budget - utilise, pains, prises }
-}
-
-// Abonnements actifs pendant la période [debut, fin] (dates incluses),
-// y compris ceux archivés depuis : ils couvraient bien ces jours-là.
-export function abonnementsPeriode(donnees, debut, fin) {
-  return (donnees.abonnements || [])
-    .filter((a) => a.debut <= fin && a.fin > debut)
-    .map((a) => ({
-      id: a.id,
-      nom: a.nom,
-      duree: libelleDuree(a),
-      debut: a.debut,
-      dernierJour: ajouterJours(a.fin, -1),
-      montant: a.montant,
-    }))
-    .sort((x, y) => x.nom.localeCompare(y.nom, 'fr'))
-}
-
-// Type de pain choisi à la création : nombre de pains couverts par la somme payée.
-// Le prix est gardé tel qu'il était à la création (a.prixPain) : un changement de prix
-// du produit ne modifie pas les abonnements déjà faits.
-// Ex. : 1 500 FCFA de Pains Longs à 150 FCFA → 10 pains.
+// Nombre de pains couverts par une somme. Ex. : 1 500 FCFA à 150 FCFA le pain → 10 pains.
 export function nombrePains(montant, prix) {
   const m = Math.max(0, Math.round(Number(montant) || 0))
   const p = Math.round(Number(prix) || 0)
@@ -114,8 +26,100 @@ export function nombrePains(montant, prix) {
   return { nombre: Math.floor(m / p), reste: m % p }
 }
 
-export function painsAbonnement(a) {
-  if (!a.produitId || !a.prixPain) return null
-  const r = nombrePains(a.montant * (a.periodes || 1), a.prixPain)
-  return r && { ...r, nom: a.produitNom || 'pains', prix: a.prixPain }
+// Type de pain de l'abonnement. Le prix est gardé tel qu'il était à la création :
+// un changement de prix du produit ne modifie pas le nombre de pains payés.
+// Anciens abonnements sans type choisi : si tous les pains pris sont du même type, c'est celui-là.
+export function typePain(a) {
+  if (a.produitId && a.prixPain) return { produitId: a.produitId, nom: a.produitNom || 'pains', prix: a.prixPain }
+  const lignes = (a.prises || []).flatMap((p) => p.lignes || [])
+  const l = lignes.at(-1)
+  if (!l || !(l.prix > 0) || lignes.some((x) => x.produitId !== l.produitId)) return null
+  return { produitId: l.produitId, nom: l.nom, prix: l.prix }
+}
+
+// ---------- Pains pris avec l'abonnement (simple suivi, sans effet sur le stock ni la caisse) ----------
+// a.prises : [{ id, date, le, lignes: [{ produitId, nom, quantite, prix }] }]
+export const totalPrise = (p) => (p.lignes || []).reduce((t, l) => t + l.quantite * l.prix, 0)
+export const painsPrise = (p) => (p.lignes || []).reduce((t, l) => t + l.quantite, 0)
+
+// Prises du compte en cours, la plus récente en premier.
+// a.depuis : moment du dernier renouvellement fait après la fin (le compte est reparti de zéro).
+export function prisesEnCours(a) {
+  return (a.prises || [])
+    .filter((p) => (a.depuis ? p.le > a.depuis : p.date >= a.debut))
+    .sort((x, y) => y.date.localeCompare(x.date) || y.le.localeCompare(x.le))
+}
+
+// Somme et pains : payés, pris, restants. `jusquau` : situation à la fin de ce jour-là.
+// Un autre pain que celui de l'abonnement compte pour sa valeur.
+export function soldeAbonnement(a, jusquau) {
+  const budget = a.montant * (a.periodes || 1) + (a.report || 0)
+  const prises = prisesEnCours(a).filter((p) => !jusquau || p.date <= jusquau)
+  const utilise = prises.reduce((t, p) => t + totalPrise(p), 0)
+  const reste = budget - utilise
+  const type = typePain(a)
+  return {
+    budget,
+    utilise,
+    reste,
+    prises,
+    type,
+    pains: prises.reduce((t, p) => t + painsPrise(p), 0),
+    painsPayes: type ? nombrePains(budget, type.prix).nombre : null,
+    painsRestants: type ? nombrePains(reste, type.prix).nombre : null,
+  }
+}
+
+export function etatAbonnement(a, jour = aujourdhui()) {
+  const solde = soldeAbonnement(a)
+  const { painsRestants, reste, prises } = solde
+  const dernierePrise = prises[0]?.date || null
+  const epuise = painsRestants === null ? reste <= 0 : painsRestants === 0
+  let statut = 'actif'
+  if (a.archive) statut = 'archive'
+  else if (epuise) statut = 'termine'
+  else if (jour < a.debut) statut = 'a-venir'
+  else if (painsRestants !== null && painsRestants <= SEUIL_BIENTOT && prises.length > 0) statut = 'bientot'
+  return {
+    statut,
+    solde,
+    epuise,
+    dernierePrise,
+    joursDepuisPrise: dernierePrise ? Math.max(0, ecartJours(dernierePrise, jour)) : null,
+  }
+}
+
+// Renouvellement : une nouvelle somme est payée.
+// Encore en cours : elle s'ajoute à ce qui reste. Terminé : le compte repart de zéro aujourd'hui
+// (la petite somme restante, inférieure à un pain, est gardée).
+export function renouveler(a, jour = aujourdhui(), maintenant = new Date().toISOString()) {
+  const { epuise, solde } = etatAbonnement(a, jour)
+  const commun = { ...a, renouvellements: (a.renouvellements || 0) + 1, archive: false }
+  if (!epuise) return { ...commun, periodes: (a.periodes || 1) + 1 }
+  return { ...commun, debut: jour, depuis: maintenant, periodes: 1, report: Math.max(0, solde.reste) }
+}
+
+// « 10 pris sur 20 Pains Longs », ou la somme si le type de pain n'est pas connu
+export function resumePains({ type, pains, painsPayes }) {
+  const pris = pains.toLocaleString('fr-FR')
+  return type ? `${pris} pris sur ${painsPayes.toLocaleString('fr-FR')} ${type.nom}` : `${pris} pain${pains > 1 ? 's' : ''} pris`
+}
+
+// Abonnements en cours pendant la période [debut, fin] (dates incluses), situation au dernier jour.
+// Un abonnement couvre du premier jour à la prise du dernier pain.
+export function abonnementsPeriode(donnees, debut, fin) {
+  return (donnees.abonnements || [])
+    .filter((a) => {
+      const { epuise, dernierePrise } = etatAbonnement(a)
+      const dernierJour = epuise || a.archive ? dernierePrise || a.debut : null
+      return a.debut <= fin && (!dernierJour || dernierJour >= debut)
+    })
+    .map((a) => ({
+      id: a.id,
+      nom: a.nom,
+      pains: resumePains(soldeAbonnement(a, fin)),
+      debut: a.debut,
+      montant: a.montant,
+    }))
+    .sort((x, y) => x.nom.localeCompare(y.nom, 'fr'))
 }

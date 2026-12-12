@@ -129,15 +129,15 @@ function TableauAbonnements({ abonnements, total, className = 'tableau' }) {
     <table className={className}>
       <thead>
         <tr>
-          <th>Abonné</th><th>Durée</th><th>Période couverte</th><th className="num">Somme (FCFA)</th>
+          <th>Abonné</th><th>Pains</th><th>Depuis le</th><th className="num">Somme (FCFA)</th>
         </tr>
       </thead>
       <tbody>
         {abonnements.map((a) => (
           <tr key={a.id}>
             <td className="nom fort">{a.nom}</td>
-            <td>{a.duree}</td>
-            <td>{formatDateFr(a.debut)} → {formatDateFr(a.dernierJour)}</td>
+            <td>{a.pains}</td>
+            <td>{formatDateFr(a.debut)}</td>
             <td className="num fort">{formatNombre(a.montant)}</td>
           </tr>
         ))}
@@ -497,7 +497,8 @@ export default function Inventaire({ donnees }) {
     [donnees, debut, fin],
   )
   const livraisons = useMemo(
-    () => livraisonsPeriode(donnees, debut, fin).filter((l) => l.statut === 'livree'),
+    // du plus récent au plus ancien, comme les dépenses et les fermetures de caisse
+    () => livraisonsPeriode(donnees, debut, fin).filter((l) => l.statut === 'livree').reverse(),
     [donnees, debut, fin],
   )
   const sup = sectionsComplementaires(abonnements, depenses, livraisons)

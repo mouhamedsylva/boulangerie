@@ -101,7 +101,8 @@ export default function Depenses({ donnees, setDonnees }) {
         telephone: donnees.parametres.telephone,
         mois,
         // Somme payée ; le statut est précisé quand la dépense n'est pas entièrement achetée
-        depenses: [...liste].sort((a, b) => a.date.localeCompare(b.date)).map((d) => {
+        // Même ordre que la page : du plus récent au plus ancien
+        depenses: liste.map((d) => {
           const s = statutDepense(d)
           if (s === 'achete') return d
           const detail = s === 'partiel' ? `acheté(e) partiellement, prévu ${formatNombre(d.montant)}` : `à acheter, prévu ${formatNombre(d.montant)}`

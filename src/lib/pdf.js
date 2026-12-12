@@ -382,8 +382,8 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     tableauAnnexe(
       'Abonnements en cours',
       'Somme payée par abonnement, en FCFA',
-      ['Abonné', 'Durée', 'Période couverte', 'Somme'],
-      sup.abonnements.map((a) => [a.nom, a.duree, `${formatDateFr(a.debut)} au ${formatDateFr(a.dernierJour)}`, formatNombre(a.montant)]),
+      ['Abonné', 'Pains', 'Depuis le', 'Somme'],
+      sup.abonnements.map((a) => [a.nom, a.pains, formatDateFr(a.debut), formatNombre(a.montant)]),
       [`Total (${sup.abonnements.length} abonnement${sup.abonnements.length > 1 ? 's' : ''})`, '', '', formatNombre(sup.totalAbonnements)],
       [3],
       { 3: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },

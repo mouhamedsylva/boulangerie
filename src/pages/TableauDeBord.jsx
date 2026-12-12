@@ -112,7 +112,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
   const abosTermines = abonnements.filter(({ etat }) => etat.statut === 'termine')
   const abosBientot = abonnements
     .filter(({ etat }) => etat.statut === 'bientot')
-    .sort((x, y) => x.etat.joursRestants - y.etat.joursRestants)
+    .sort((x, y) => x.etat.solde.painsRestants - y.etat.solde.painsRestants)
   const nomsAbonnes = (liste) => liste.map(({ a }) => a.nom).join(', ')
 
   return (
@@ -174,7 +174,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
             </strong>
             <p>
               {abosTermines.length === 1
-                ? `Terminé le ${formatDateLongue(abosTermines[0].etat.dernierJour).toLowerCase()}. Pensez à le renouveler.`
+                ? `Tous les pains payés sont pris${abosTermines[0].etat.dernierePrise ? ` (dernier pris le ${formatDateLongue(abosTermines[0].etat.dernierePrise).toLowerCase()})` : ''}. Pensez à le renouveler.`
                 : `${nomsAbonnes(abosTermines)}. Pensez à les renouveler.`}
             </p>
           </div>
@@ -189,7 +189,7 @@ export default function TableauDeBord({ donnees, setDonnees, allerA }) {
             <strong>Abonnement{abosBientot.length > 1 ? 's' : ''} bientôt terminé{abosBientot.length > 1 ? 's' : ''}</strong>
             <p>
               {abosBientot
-                .map(({ a, etat }) => `${a.nom} (${etat.joursRestants} jour${etat.joursRestants > 1 ? 's' : ''} restant${etat.joursRestants > 1 ? 's' : ''})`)
+                .map(({ a, etat }) => `${a.nom} (reste ${etat.solde.painsRestants} ${etat.solde.type.nom})`)
                 .join(' · ')}
             </p>
           </div>

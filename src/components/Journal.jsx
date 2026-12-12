@@ -41,7 +41,7 @@ export function ListeJournal({ entrees, avecJour = false }) {
 
 // Historique d'une journée (Saisie journalière) : affiché dès qu'il y a une entrée
 export function JournalJour({ donnees, date }) {
-  const entrees = journalDuJour(donnees, date)
+  const entrees = [...journalDuJour(donnees, date)].reverse() // la plus récente en premier
   if (!entrees.length) return null
   return (
     <details className="carte journal-jour">
