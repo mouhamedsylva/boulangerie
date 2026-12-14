@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Store, Truck, TriangleAlert, Wheat } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
-import { ORIGINES_LIVRAISON, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, resumeLignes, resumeSorties } from '../lib/livraisons'
+import { ORIGINES_LIVRAISON, calculLivraisons, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, montantBoutique, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
 import { avecFarine, farineDuJour, formatKg, kgActivite, libelleSacs } from '../lib/farine'
 import { avecPatisserie, motArticle } from '../lib/activite'
@@ -258,10 +258,11 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
       livre: t.livre + l.livre,
       restant: t.restant + l.restant,
       montant: t.montant + l.montant,
+      montantLivre: t.montantLivre + l.montantLivre,
       revendu: t.revendu + l.revendu,
       montantRevente: t.montantRevente + l.montantRevente,
     }),
-    { fabrique: 0, vendu: 0, livre: 0, restant: 0, montant: 0, revendu: 0, montantRevente: 0 },
+    { fabrique: 0, vendu: 0, livre: 0, restant: 0, montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0 },
   )
   const alertes = lignes.filter((l) => l.depassement)
   const peutReprendre = !verrouille && produits.some((p) => veille[p.id]?.fabrique > 0 && !(duJour[p.id]?.fabrique > 0))
@@ -426,7 +427,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                 </tr>
               </thead>
               <tbody>
-                {lignes.map(({ p, s, prix, livre, livreBoutique, depassement, restant, montant }) => (
+                {lignes.map(({ p, s, prix, livre, livreBoutique, depassement, restant, montant, montantLivre }) => (
                   <tr key={p.id} className={depassement ? 'ligne-alerte' : ''}>
                     <td className="col-produit">
                       <div className="cellule-produit">
@@ -467,20 +468,30 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                     {avecLivraisons && (
                       <td className="num" data-label="Livré">{livre ? formatNombre(livre) : <span className="discret">—</span>}</td>
                     )}
-                    <td className="num fort" data-label="Montant">{formatFCFA(montant)}</td>
+                    <td className="num fort" data-label="Montant">{formatFCFA(montantBoutique({ montant, montantLivre }))}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
-                  <td>Total</td>
+                  <td>{avecLivraisons ? 'Total boutique' : 'Total'}</td>
                   <td className="num masque-mobile"></td>
                   <td className="num" data-label="Boutique">{formatNombre(total.fabrique)}</td>
                   <td className="num" data-label="Vendu">{formatNombre(total.vendu)}</td>
                   <td className="num" data-label="Restant">{formatNombre(total.restant)}</td>
                   {avecLivraisons && <td className="num" data-label="Livré">{formatNombre(total.livre)}</td>}
-                  <td className="num" data-label="Montant">{formatFCFA(total.montant)}</td>
+                  <td className="num" data-label="Montant">{formatFCFA(montantBoutique(total))}</td>
                 </tr>
+                {avecLivraisons && <>
+                  <tr className="ligne-recap">
+                    <td colSpan={6}>+ Livraisons ({formatNombre(total.livre)} {motArticle(donnees)}{total.livre > 1 ? 's' : ''})</td>
+                    <td className="num">{formatFCFA(total.montantLivre)}</td>
+                  </tr>
+                  <tr className="ligne-recap">
+                    <td colSpan={6}>Total boutique + livraisons</td>
+                    <td className="num">{formatFCFA(total.montant)}</td>
+                  </tr>
+                </>}
               </tfoot>
             </table>
           </div>
@@ -494,7 +505,8 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                 <li key={l.p.id}>
                   <span className="nom">{l.p.nom}</span>
                   <span>Restant : {calculRestant({ fabrique: l.s.fabrique, vendu: l.s.vendu, sorties: l.sortiesLivraisons, restant: l.restant })}</span>
-                  <span>Montant : {calculMontant({ vendu: l.s.vendu || 0, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente, details: l.detailsLivraisons })}</span>
+                  <span>Montant : {calculMontant({ vendu: l.s.vendu || 0, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente })}</span>
+                  {l.livre > 0 && <span>Livraisons, comptées à part : {calculLivraisons({ montantLivre: l.montantLivre, details: l.detailsLivraisons })}</span>}
                 </li>
               ))}
             </ul>

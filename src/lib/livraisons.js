@@ -90,19 +90,21 @@ export function calculRestant({ fabrique, vendu, sorties = [], restant }) {
   return [`${fmt(fabrique)} en boutique`, `− ${fmt(vendu)} vendu${vendu > 1 ? 's' : ''}`, ...livres].join(' ') + ` = ${fmt(restant)}`
 }
 
-// Texte du calcul du montant d'une ligne :
-// « 9 vendus × 150 = 1 350 + livraisons 1 300 (10 × 130 Mame Berthé, 50 × 0 École) = 2 650 FCFA »
-export function calculMontant({ vendu, prix, montant, montantLivre = 0, montantRevente = 0, details = [] }) {
-  const fmt = fmtN
-  const boutique = montant - montantLivre - montantRevente
-  const ventes = prix != null && vendu ? `${fmt(vendu)} vendu${vendu > 1 ? 's' : ''} × ${fmt(prix)} = ${fmt(boutique)}` : `ventes boutique ${fmt(boutique)}`
-  const parts = [ventes]
-  if (details.length) {
-    const det = regrouper(details).map((d) => `${fmt(d.quantite)} × ${fmt(d.prix)} ${d.client}${d.boutique ? ' [boutique]' : ''}`).join(', ')
-    parts.push(`livraisons ${fmt(montantLivre)} (${det})`)
-  }
-  if (montantRevente) parts.push(`revente ${fmt(montantRevente)}`)
-  return `${parts.join(' + ')} = ${fmt(montant)} FCFA`
+// Montant d'une ligne de produit = ventes de la boutique (et revente des invendus).
+// Les livraisons n'y sont pas : elles ont leur propre ligne, sous le total du tableau.
+export const montantBoutique = (l) => l.montant - l.montantLivre
+
+// Texte du calcul du montant d'une ligne : « 32 vendus × 150 = 4 800 FCFA »
+export function calculMontant({ vendu, prix, montant, montantLivre = 0, montantRevente = 0 }) {
+  const ventes = montant - montantLivre - montantRevente
+  const detail = prix != null && vendu ? `${fmtN(vendu)} vendu${vendu > 1 ? 's' : ''} × ${fmtN(prix)} = ${fmtN(ventes)}` : fmtN(ventes)
+  return montantRevente ? `${detail} + revente ${fmtN(montantRevente)} = ${fmtN(montant - montantLivre)} FCFA` : `${detail} FCFA`
+}
+
+// Texte des livraisons d'une ligne : « 70 × 110 Aliou, 10 × 130 Mame Berthé [boutique] = 9 000 FCFA »
+export function calculLivraisons({ montantLivre = 0, details = [] }) {
+  const det = regrouper(details).map((d) => `${fmtN(d.quantite)} × ${fmtN(d.prix)} ${d.client}${d.boutique ? ' [boutique]' : ''}`).join(', ')
+  return `${det} = ${fmtN(montantLivre)} FCFA`
 }
 
 // Livraisons effectuées : quantités et montants par produit (pour l'inventaire)

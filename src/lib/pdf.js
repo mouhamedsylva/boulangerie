@@ -1,8 +1,9 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { formatNombre, formatFCFA, formatDateFr, formatPourcent, libellePeriode, aujourdhui } from './format'
-import { estPayee, montantLivraison, resumeLignes } from './livraisons'
+import { formatNombre, formatFCFA, formatDateFr, formatDateLongue, formatPourcent, libellePeriode, aujourdhui } from './format'
+import { estPayee, montantBoutique, montantLivraison, resumeLignes } from './livraisons'
 import { Mots, activiteDepense, libelleActivite, titreActivite } from './activite'
+import { depensesParJour } from './depenses'
 import { heureTicket as heureCourte } from './caisse'
 import { libelleRestant, texteFarineUtilisee } from './farine'
 import { RAPPEL_CALCUL, calculsLivraisons, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from './document'
@@ -219,18 +220,23 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
       formatNombre(l.restant),
       formatNombre(l.livre),
       formatPourcent(taux(l.vendu, l.fabrique)),
-      formatNombre(l.montant),
+      formatNombre(montantBoutique(l)),
     ])),
     foot: [sansLivre([
-      '', 'Total',
+      '', avecLivre ? 'Total boutique' : 'Total',
       '',
       formatNombre(total.fabrique),
       formatNombre(total.vendu),
       formatNombre(total.restant),
       formatNombre(total.livre),
       formatPourcent(taux(total.vendu, total.fabrique)),
-      formatNombre(total.montantBrut),
-    ])],
+      formatNombre(total.montantBrut - total.montantLivre),
+    ]),
+    // Les livraisons ne sont pas dans les lignes des produits : ajoutées sous le total
+    ...(avecLivre ? [
+      ['', { content: '+ Livraisons', colSpan: 7 }, formatNombre(total.montantLivre)],
+      ['', { content: 'Total boutique + livraisons', colSpan: 7 }, formatNombre(total.montantBrut)],
+    ] : [])],
     showFoot: 'lastPage',
     theme: 'plain',
     styles: {
@@ -248,6 +254,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     },
     didParseCell: (data) => {
       if (data.column.index >= 2) data.cell.styles.halign = 'right'
+      if (data.section === 'foot' && data.row.index > 0) data.cell.styles.cellPadding = { top: 1.2, bottom: 3.2, left: 2.6, right: 2.6 }
       if (data.section === 'head' && data.column.index === 0) data.cell.styles.textColor = [200, 195, 190]
       // Vue « Tout » : produits de pâtisserie aux couleurs de la Pâtisserie
       if (data.section === 'body' && patisserie?.has(lignes[data.row.index]?.id)) {
@@ -264,7 +271,7 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
 
   // Filet continu au-dessus de la ligne Total
   const tableau = doc.lastAutoTable
-  const hTotal = tableau.foot?.[0]?.height || 0
+  const hTotal = (tableau.foot || []).reduce((t, l) => t + l.height, 0)
   if (hTotal) {
     doc.setDrawColor(...ENCRE)
     doc.setLineWidth(0.5)
@@ -322,11 +329,11 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     tableauAnnexe(
       'Calcul des lignes avec livraison',
       'Restant = boutique - vendu - livrés depuis la boutique',
-      ['Produit', 'Restant', 'Montant (FCFA)'],
-      calculs.map((c) => [c.nom, pdfTexte(c.restant), pdfTexte(c.montant)]),
+      ['Produit', 'Restant', 'Montant boutique', 'Livraisons (à part)'],
+      calculs.map((c) => [c.nom, pdfTexte(c.restant), pdfTexte(c.montant), pdfTexte(c.livraisons)]),
       null,
       [],
-      { 0: { cellWidth: 32, textColor: ENCRE, fontStyle: 'bold' }, 1: { cellWidth: 62 } },
+      { 0: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' }, 1: { cellWidth: 46 }, 2: { cellWidth: 52 } },
     )
   }
 
@@ -404,19 +411,65 @@ function construirePDF({ nomBoulangerie, adresse, telephone, debut, fin, inventa
     )
   }
 
-  // Dépenses du mois : toujours listées, avec leur total
+  // Dépenses du mois : toujours listées, regroupées par jour, avec leur total.
+  // Un petit tableau par jour, dont l'en-tête est la date : elle est répétée (« suite »)
+  // quand les achats du jour continuent sur la page suivante.
   if (depensesMois) {
-    const corps = depensesMois.liste.map((d) => [d.article, formatDateFr(d.date), d.quantite || '-', formatNombre(d.montant)])
-    tableauAnnexe(
-      depensesMois.titre,
-      'Sommes payées, en FCFA',
-      ['Article', 'Date', 'Quantité', 'Somme'],
-      corps.length ? corps : [[{ content: 'Aucune dépense ce mois-ci', colSpan: 4 }]],
-      ['Total des dépenses du mois', '', '', formatNombre(depensesMois.total)],
-      [3],
-      { 3: { cellWidth: 30, textColor: ENCRE, fontStyle: 'bold' } },
-      patisserie ? (i) => activiteDepense(depensesMois.liste[i] || {}) === 'patisserie' : null,
-    )
+    const jours = depensesParJour(depensesMois.liste)
+    const colonnes = { 0: { textColor: ENCRE }, 1: { cellWidth: 50 }, 2: { cellWidth: 30, textColor: ENCRE, halign: 'right' } }
+    const marges = { top: 2, bottom: 2 }
+    const bande = { fillColor: FOND, textColor: ACCENT, fontStyle: 'bold', fontSize: 8.4 }
+    const entete = { fillColor: [242, 238, 231], textColor: ENCRE, fontStyle: 'bold', fontSize: 7.4 }
+    const H_LIGNE = 8
+    let yt = yCourant + 10
+    const place = (hauteur) => {
+      if (yt + hauteur <= H - 24) return
+      doc.addPage()
+      yt = 20
+    }
+    place(3 + H_LIGNE * 5)
+    etiquette(doc, depensesMois.titre, M, yt)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.text('Sommes payées, en FCFA', L - M, yt, { align: 'right' })
+    yt += 3
+    const total = [['Total des dépenses du mois', '', formatNombre(depensesMois.total)]]
+    const groupes = jours.length ? jours : [null]
+    groupes.forEach((j, n) => {
+      const dernier = n === groupes.length - 1
+      // La date, au moins deux achats (et le total s'il suit) restent ensemble
+      if (j && n > 0) place(H_LIGNE * (1 + Math.min(2, j.depenses.length) + (dernier && j.depenses.length <= 2 ? 1 : 0)))
+      autoTable(doc, {
+        startY: yt,
+        margin: { left: M, right: M, top: 18, bottom: 24 },
+        theme: 'plain',
+        head: [
+          ...(n === 0 ? [['Article', 'Quantité', { content: 'Somme', styles: { halign: 'right' } }].map((c) => ({ ...(c.content ? c : { content: c }), styles: { ...entete, ...(c.styles || {}) } }))] : []),
+          ...(j ? [[{ content: formatDateLongue(j.date), colSpan: 2, styles: bande }, { content: formatNombre(j.paye), styles: { ...bande, textColor: ENCRE, halign: 'right' } }]] : []),
+        ],
+        body: j ? j.depenses.map((d) => [d.article, d.quantite || '-', formatNombre(d.montant)]) : [[{ content: 'Aucune dépense ce mois-ci', colSpan: 3 }]],
+        foot: dernier ? total : undefined,
+        showFoot: 'lastPage',
+        styles: { font: 'helvetica', fontSize: 8.6, textColor: TEXTE, valign: 'middle', cellPadding: { ...marges, left: 2.6, right: 2.6 } },
+        bodyStyles: { lineWidth: { bottom: 0.2 }, lineColor: BORD },
+        footStyles: { fillColor: [242, 238, 231], textColor: ENCRE, fontStyle: 'bold' },
+        columnStyles: colonnes,
+        didParseCell: (data) => {
+          if (data.section === 'foot' && data.column.index === 2) data.cell.styles.halign = 'right'
+          if (data.section !== 'body' || !j) return
+          if (data.column.index === 0) data.cell.styles.cellPadding = { ...marges, left: 6, right: 2.6 }
+          if (patisserie && activiteDepense(j.depenses[data.row.index]) === 'patisserie') {
+            data.cell.styles.fillColor = PAT_FOND
+            if (data.column.index === 0) data.cell.styles.textColor = PAT_ENCRE
+          }
+        },
+        willDrawCell: (data) => {
+          if (j && data.section === 'head' && data.pageNumber > 1 && data.cell.colSpan === 2) data.cell.text = [`${formatDateLongue(j.date)} (suite)`]
+        },
+      })
+      yt = doc.lastAutoTable.finalY
+    })
+    yCourant = yt
   }
 
   // ---------- Observations + total ----------
@@ -501,13 +554,14 @@ export function resumeTexte({ nomBoulangerie, debut, fin, inventaire, abonnement
   const sup = sectionsComplementaires(abonnements, depenses, livraisons)
   const lignes = inventaire.lignes
     .filter((l) => l.fabrique || l.sortis)
-    .map((l) => `• ${l.nom} : ${formatNombre(l.vendu)} vendus${l.livre ? ` + ${formatNombre(l.livre)} livrés` : ''} / ${formatNombre(l.fabrique)} · ${formatFCFA(l.montant)}`)
+    .map((l) => `• ${l.nom} : ${formatNombre(l.vendu)} vendus${l.livre ? ` + ${formatNombre(l.livre)} livrés` : ''} / ${formatNombre(l.fabrique)} · ${formatFCFA(montantBoutique(l))}`)
   return [
     `*Inventaire ${nomBoulangerie} · ${titreActivite(activite)}*`,
     `Période : ${libellePeriode(debut, fin)}`,
     '',
     ...lignes,
     '',
+    ...(inventaire.total.livre > 0 ? [`Livraisons (${formatNombre(inventaire.total.livre)}) : ${formatFCFA(inventaire.total.montantLivre)}`] : []),
     `Stock restant : ${formatNombre(inventaire.total.restant)}`,
     ...(inventaire.total.repas > 0 ? [`Repas du personnel : - ${formatFCFA(inventaire.total.repas)}`] : []),
     ...(inventaire.total.wave > 0 ? [`Dont payé par Wave : ${formatFCFA(inventaire.total.wave)}`] : []),

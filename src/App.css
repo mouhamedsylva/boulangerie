@@ -1542,3 +1542,19 @@ button.photo-absente { cursor: pointer; }
   .saisie-articles .champ-suffixe input { padding-right: .6rem; }
   .saisie-articles .champ-suffixe span { display: none; }
 }
+
+/* Inventaire : dépenses du mois regroupées par jour */
+.tableau tbody tr.bande-jour > *, .doc-tableau tbody tr.bande-jour > * {
+  background: var(--accent-doux); color: var(--accent-fonce); font-weight: 700; text-align: left;
+  font-size: inherit; text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--bordure);
+}
+.tableau tbody tr.bande-jour > .num, .doc-tableau tbody tr.bande-jour > .num { color: var(--encre); text-align: right; }
+.bande-jour svg { vertical-align: -2px; margin-right: .3rem; }
+
+/* Livraisons ajoutées sous le total de la boutique */
+.tableau tfoot .ligne-recap td, .doc-tableau tfoot .ligne-recap td { border-top: 0; padding-top: 0; }
+.tableau tfoot .ligne-recap:not(:last-child) td, .doc-tableau tfoot .ligne-recap:not(:last-child) td { font-weight: 500; }
+@media (max-width: 760px) {
+  .tableau-saisie tfoot tr.ligne-recap { display: flex; justify-content: space-between; gap: 1rem; padding-top: 0; }
+  .tableau-saisie tfoot tr.ligne-recap td.num { white-space: nowrap; }
+}

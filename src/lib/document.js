@@ -1,4 +1,4 @@
-import { calculMontant, calculRestant } from './livraisons'
+import { calculLivraisons, calculMontant, calculRestant } from './livraisons'
 import { bornesPeriode, formatMois, formatNombre, formatPourcent, parseISODate } from './format'
 import { depensesPayees, depensesPeriode } from './depenses'
 import { estPayee } from './livraisons'
@@ -42,7 +42,7 @@ export function observations(lignes) {
 }
 
 export const RAPPEL_CALCUL =
-  'Stock restant = boutique - vendu - livraisons prises dans le stock de la boutique ; les livraisons « produits à part » ne touchent pas ce stock. Montants calculés au prix en vigueur au moment de chaque vente ou livraison.'
+  'Stock restant = boutique - vendu - livraisons prises dans le stock de la boutique ; les livraisons « produits à part » ne touchent pas ce stock. Le montant d’un produit = ventes de la boutique ; les livraisons sont ajoutées sous le total. Montants calculés au prix en vigueur au moment de chaque vente ou livraison.'
 
 // Détail du calcul des lignes ayant des livraisons (restant et montant)
 export function calculsLivraisons(lignes) {
@@ -52,7 +52,8 @@ export function calculsLivraisons(lignes) {
       id: l.id,
       nom: l.nom,
       restant: calculRestant({ fabrique: l.fabrique, vendu: l.vendu, sorties: l.sortiesLivraisons, restant: l.restant }),
-      montant: calculMontant({ vendu: l.vendu, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente, details: l.detailsLivraisons }),
+      montant: calculMontant({ vendu: l.vendu, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente }),
+      livraisons: calculLivraisons({ montantLivre: l.montantLivre, details: l.detailsLivraisons }),
     }))
 }
 

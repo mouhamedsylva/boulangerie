@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Banknote, CalendarClock, Wheat, Warehouse, Download, Wallet, Eye, MessageCircle, Package, PackageX, Paperclip, Percent, ShoppingBasket, TriangleAlert, Truck, X } from 'lucide-react'
-import { aujourdhui, bornesPeriode, formatDateFr, formatFCFA, formatNombre, formatPourcent, libellePeriode } from '../lib/format'
+import { Banknote, CalendarClock, CalendarDays, Wheat, Warehouse, Download, Wallet, Eye, MessageCircle, Package, PackageX, Paperclip, Percent, ShoppingBasket, TriangleAlert, Truck, X } from 'lucide-react'
+import { aujourdhui, bornesPeriode, formatDateFr, formatDateLongue, formatFCFA, formatNombre, formatPourcent, libellePeriode } from '../lib/format'
 import { RAPPEL_CALCUL, calculsLivraisons, depensesDuMois, indicateurs, capitaliser, coordonnees, initiales, nbJours, observations, reference, sectionsComplementaires, taux } from '../lib/document'
 import { calculerInventaire } from '../lib/inventaire'
 import { abonnementsPeriode } from '../lib/abonnements'
-import { depensesPayees, depensesPeriode } from '../lib/depenses'
-import { estPayee, livraisonsPeriode, montantLivraison, resumeLignes } from '../lib/livraisons'
+import { depensesParJour, depensesPayees, depensesPeriode } from '../lib/depenses'
+import { estPayee, livraisonsPeriode, montantBoutique, montantLivraison, resumeLignes } from '../lib/livraisons'
 import { EnTetePage, Kpi, Modale } from '../components/ui'
 import { heureTicket, totalEnCaisse } from '../lib/caisse'
 import { wavePeriode } from '../lib/wave'
@@ -27,11 +27,11 @@ function TableauCalculs({ calculs, className = 'tableau' }) {
   return (
     <table className={`${className} tableau-calculs`}>
       <thead>
-        <tr><th>Produit</th><th>Restant</th><th>Montant (FCFA)</th></tr>
+        <tr><th>Produit</th><th>Restant</th><th>Montant boutique</th><th>Livraisons (à part)</th></tr>
       </thead>
       <tbody>
         {calculs.map((c) => (
-          <tr key={c.id}><td className="nom fort">{c.nom}</td><td>{c.restant}</td><td>{c.montant}</td></tr>
+          <tr key={c.id}><td className="nom fort">{c.nom}</td><td>{c.restant}</td><td>{c.montant}</td><td>{c.livraisons}</td></tr>
         ))}
       </tbody>
     </table>
@@ -71,20 +71,24 @@ function TableauInventaire({ lignes, total, avecLivre, patisserie = null }) {
             <td className="num">{formatNombre(l.vendu)}</td>
             <td className={`num${l.restant < 0 ? ' texte-danger' : ''}`}>{formatNombre(l.restant)}</td>
             {avecLivre && <td className="num">{formatNombre(l.livre)}</td>}
-            <td className="num fort">{formatNombre(l.montant)}</td>
+            <td className="num fort">{formatNombre(montantBoutique(l))}</td>
           </tr>
         ))}
       </tbody>
       <tfoot>
         <tr>
-          <td>Total</td>
+          <td>{avecLivre ? 'Total boutique' : 'Total'}</td>
           <td></td>
           <td className="num">{formatNombre(total.fabrique)}</td>
           <td className="num">{formatNombre(total.vendu)}</td>
           <td className="num">{formatNombre(total.restant)}</td>
           {avecLivre && <td className="num">{formatNombre(total.livre)}</td>}
-          <td className="num">{formatNombre(total.montantBrut)}</td>
+          <td className="num">{formatNombre(total.montantBrut - total.montantLivre)}</td>
         </tr>
+        {avecLivre && <>
+          <tr className="ligne-recap"><td colSpan={6}>+ Livraisons</td><td className="num">{formatNombre(total.montantLivre)}</td></tr>
+          <tr className="ligne-recap"><td colSpan={6}>Total boutique + livraisons</td><td className="num">{formatNombre(total.montantBrut)}</td></tr>
+        </>}
       </tfoot>
     </table>
   )
@@ -213,30 +217,36 @@ function TableauInvendus({ invendus, className = 'tableau' }) {
   )
 }
 
-function TableauDepenses({ depenses, total, avecDate, className = 'tableau', libelleTotal = 'Total des dépenses', colorer = false }) {
+// Dépenses regroupées par jour : une bande avec la date et la somme du jour, puis les achats
+function TableauDepenses({ depenses, total, className = 'tableau', libelleTotal = 'Total des dépenses', colorer = false }) {
   return (
     <table className={className}>
       <thead>
         <tr>
-          <th>Article</th>{avecDate && <th>Date</th>}<th>Quantité</th><th className="num">Somme (FCFA)</th>
+          <th>Article</th><th>Quantité</th><th className="num">Somme (FCFA)</th>
         </tr>
       </thead>
-      <tbody>
-        {depenses.length === 0 && (
-          <tr><td colSpan={avecDate ? 4 : 3} className="cellule-vide">Aucune dépense ce mois-ci.</td></tr>
-        )}
-        {depenses.map((d) => (
-          <tr key={d.id} className={colorer && activiteDepense(d) === 'patisserie' ? 'ligne-patisserie' : undefined}>
-            <td className="nom fort">{colorer && activiteDepense(d) === 'patisserie' && <Pastille />}{d.article}</td>
-            {avecDate && <td>{formatDateFr(d.date)}</td>}
-            <td>{d.quantite || '—'}</td>
-            <td className="num fort">{formatNombre(d.montant)}</td>
+      {depenses.length === 0 && (
+        <tbody><tr><td colSpan={3} className="cellule-vide">Aucune dépense ce mois-ci.</td></tr></tbody>
+      )}
+      {depensesParJour(depenses).map((j) => (
+        <tbody key={j.date}>
+          <tr className="bande-jour">
+            <th colSpan={2} scope="rowgroup"><CalendarDays size={14} aria-hidden="true" /> {formatDateLongue(j.date)}</th>
+            <td className="num">{formatNombre(j.paye)}</td>
           </tr>
-        ))}
-      </tbody>
+          {j.depenses.map((d) => (
+            <tr key={d.id} className={colorer && activiteDepense(d) === 'patisserie' ? 'ligne-patisserie' : undefined}>
+              <td className="nom fort">{colorer && activiteDepense(d) === 'patisserie' && <Pastille />}{d.article}</td>
+              <td>{d.quantite || '—'}</td>
+              <td className="num">{formatNombre(d.montant)}</td>
+            </tr>
+          ))}
+        </tbody>
+      ))}
       <tfoot>
         <tr>
-          <td>{libelleTotal}</td>{avecDate && <td></td>}<td></td>
+          <td>{libelleTotal}</td><td></td>
           <td className="num">{formatNombre(total)}</td>
         </tr>
       </tfoot>
@@ -346,20 +356,24 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
               <td className={`num${l.restant < 0 ? ' texte-danger fort' : ''}`}>{formatNombre(l.restant)}</td>
               {avecLivre && <td className="num">{formatNombre(l.livre)}</td>}
               <td className="num">{formatPourcent(taux(l.vendu, l.fabrique))}</td>
-              <td className="num fort">{formatNombre(l.montant)}</td>
+              <td className="num fort">{formatNombre(montantBoutique(l))}</td>
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
-            <td></td><td>Total</td><td></td>
+            <td></td><td>{avecLivre ? 'Total boutique' : 'Total'}</td><td></td>
             <td className="num">{formatNombre(total.fabrique)}</td>
             <td className="num">{formatNombre(total.vendu)}</td>
             <td className="num">{formatNombre(total.restant)}</td>
             {avecLivre && <td className="num">{formatNombre(total.livre)}</td>}
             <td className="num">{formatPourcent(taux(total.vendu, total.fabrique))}</td>
-            <td className="num">{formatNombre(total.montantBrut)}</td>
+            <td className="num">{formatNombre(total.montantBrut - total.montantLivre)}</td>
           </tr>
+          {avecLivre && <>
+            <tr className="ligne-recap"><td></td><td colSpan={7}>+ Livraisons</td><td className="num">{formatNombre(total.montantLivre)}</td></tr>
+            <tr className="ligne-recap"><td></td><td colSpan={7}>Total boutique + livraisons</td><td className="num">{formatNombre(total.montantBrut)}</td></tr>
+          </>}
         </tfoot>
       </table>
 
@@ -402,7 +416,7 @@ function ApercuDocument({ nomBoulangerie, adresse, telephone, debut, fin, invent
       {depensesMois && (
         <>
           <div className="doc-section doc-section-suite"><span className="doc-etiquette">{depensesMois.titre}</span><small>Sommes payées, en FCFA</small></div>
-          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" className="doc-tableau" colorer={!!patisserie} />
+          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} libelleTotal="Total des dépenses du mois" className="doc-tableau" colorer={!!patisserie} />
         </>
       )}
 
@@ -657,7 +671,7 @@ export default function Inventaire({ donnees }) {
             <h2>Détail par produit</h2>
             <p>
               {avecLivre
-                ? `Stock restant = boutique − vendu − livraisons prises dans la boutique · Livré = ${mot}s livrés aux clients · Montant = ventes + livraisons`
+                ? `Stock restant = boutique − vendu − livraisons prises dans la boutique · Livré = ${mot}s livrés aux clients · Montant = ventes de la boutique ; les livraisons sont ajoutées sous le total`
                 : 'Stock restant = boutique − vendu · Montant = vendu × prix au moment de la vente'}
             </p>
           </div>
@@ -778,7 +792,7 @@ export default function Inventaire({ donnees }) {
           </div>
         </div>
         <div className="tableau-conteneur">
-          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} avecDate libelleTotal="Total des dépenses du mois" colorer={!!patisserie} />
+          <TableauDepenses depenses={depensesMois.liste} total={depensesMois.total} libelleTotal="Total des dépenses du mois" colorer={!!patisserie} />
         </div>
       </section>
 
