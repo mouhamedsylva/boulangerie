@@ -24,7 +24,7 @@ Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendu
 
 **Changer de jour** : en haut à droite, les flèches ‹ › et le calendrier permettent d’afficher un autre jour (par exemple hier). Les chiffres du jour, le total de caisse, le graphique (7 jours jusqu’au jour choisi), les ventes par produit et le mois du jour choisi s’adaptent. Le bouton **Aujourd’hui** revient au jour en cours. On ne peut pas remonter avant le **02/12/2026**, premier jour d’activité (de même dans la Saisie journalière). Les alertes (abonnements, livraisons) restent toujours celles d’aujourd’hui.
 
-**Vendre (caisse)** : le bouton **Vendre** ouvre la caisse.
+**Vendre (caisse)** : le bouton **Vendre**, sur le Tableau de bord et dans la **Saisie journalière**, ouvre la caisse. La vente est toujours enregistrée à la date d’aujourd’hui.
 - Touchez un produit pour l’ajouter au ticket (chaque toucher ajoute 1). Ajustez avec − / + ou tapez la quantité ; la corbeille retire la ligne. Le stock restant du jour s’affiche sur chaque produit (« Stock dépassé » en rouge).
 - Choisissez le paiement : **Espèces**, **Wave** ou **Orange Money**. En espèces, indiquez le montant reçu (ou un montant rapide) : la **monnaie à rendre** s’affiche.
 - **Encaisser** enregistre un ticket numéroté (T-AAAAMMJJ-001…) et ajoute les quantités à la colonne **Vendu** de la saisie du jour : inventaire, tableau de bord et PDF sont mis à jour.

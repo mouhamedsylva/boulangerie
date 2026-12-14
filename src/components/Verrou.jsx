@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CloudOff, Croissant, Delete, Lock } from 'lucide-react'
+import { CloudOff, Delete, Lock } from 'lucide-react'
 import { ErreurReseau, auth } from '../lib/api'
 import { enregistrerJeton, memoriserPinLocal, pinLocalDisponible, verifierPinLocal } from '../lib/auth'
 
 const TOUCHES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'effacer', '0', 'valider']
+
+// Nom de la boulangerie en lignes courtes, comme sur une enseigne :
+// « MALAFI & ABY » → « MALAFI » / « & ABY ». « & » et « et » restent avec le mot suivant.
+function lignesEnseigne(nom) {
+  const mots = nom.trim().replace(/\s+/g, ' ').replace(/(^| )(&|et|de|du|des|la|le|les) /gi, '$1$2\u00a0').split(' ')
+  const max = Math.max(8, ...mots.map((m) => m.length))
+  const lignes = []
+  for (const m of mots) {
+    const derniere = lignes.at(-1)
+    if (derniere && derniere.length + 1 + m.length <= max) lignes[lignes.length - 1] = `${derniere} ${m}`
+    else lignes.push(m)
+  }
+  return lignes
+}
 
 // Écran de code PIN, vérifié par le serveur : création du premier code, puis connexion.
 // Serveur injoignable : déverrouillage sur cet appareil (si une connexion y a déjà réussi) ;
@@ -109,20 +123,20 @@ export default function Verrou({ nomBoulangerie, onDeverrouiller }) {
       ? premier == null ? 'Choisissez un code PIN de 4 à 6 chiffres' : 'Confirmez votre code PIN'
       : 'Saisissez votre code PIN'
 
+  const enseigne = lignesEnseigne(nomBoulangerie || 'Boulangerie')
+
   return (
     <div className="verrou">
-      <aside className="verrou-marque">
-        <div className="logo logo-grand"><Croissant size={28} /></div>
-        <div>
-          <h1>{nomBoulangerie}</h1>
-          <p>Suivi de la production, des ventes et des stocks de pains, en temps réel.</p>
+      <header className="verrou-marque">
+        <div className="verrou-enseigne" style={{ '--lettres': Math.max(6, ...enseigne.map((l) => l.length)) }}>
+          <h1>{enseigne.map((l, i) => <span key={i}>{l} </span>)}</h1>
+          <p>Boulangerie et pâtisserie</p>
         </div>
-        <ul>
-          <li>Saisie journalière en quelques secondes</li>
-          <li>Inventaire par jour, semaine ou mois</li>
-          <li>Export PDF prêt à imprimer</li>
-        </ul>
-      </aside>
+        <div className="verrou-pains" aria-hidden="true">
+          <img src="/pain-long.png" alt="" className="verrou-pain-long" />
+          <img src="/pain-gassama.png" alt="" className="verrou-pain-gassama" />
+        </div>
+      </header>
 
       <main className="verrou-panneau">
         <div className="verrou-boite">

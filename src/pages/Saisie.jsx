@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Truck, TriangleAlert, Wheat } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Store, Truck, TriangleAlert, Wheat } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
 import { ORIGINES_LIVRAISON, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
@@ -10,6 +10,7 @@ import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { estCloture } from '../lib/cloture'
 import { reventeParProduit } from '../lib/invendus'
+import Caisse from '../components/Caisse'
 import CarteInvendus from '../components/Invendus'
 import ChampRepas from '../components/Repas'
 import { repasDuJour, totalRepas } from '../lib/repas'
@@ -207,6 +208,8 @@ function FormStockFarine({ complet, setDonnees, date, apres, utilise, onFermer }
 export default function Saisie({ donnees, setDonnees, allerA }) {
   const [date, setDate] = useState(aujourdhui())
   const [recap, setRecap] = useState(false)
+  const [caisse, setCaisse] = useState(false)
+  const fermerCaisse = useCallback(() => setCaisse(false), [])
   const verrouille = estCloture(donnees, date)
   // Invendus de la veille revendus aujourd’hui (prix réduit)
   const revente = reventeParProduit(donnees, date, date)
@@ -304,6 +307,13 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
     })
   }
 
+  // Caisse : une vente est toujours enregistrée aujourd'hui, on affiche donc ce jour-là
+  function vendre() {
+    setDate(aujourdhui())
+    if (estCloture(donnees, aujourdhui())) return window.alert('La journée d’aujourd’hui est clôturée : cliquez sur « Rouvrir » pour vendre.')
+    setCaisse(true)
+  }
+
   return (
     <>
       <EnTetePage titre="Saisie journalière" sousTitre="Production et ventes — enregistrement automatique">
@@ -332,11 +342,16 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
           )}
         </div>
         {!verrouille && (
-          <button className="btn btn-principal" onClick={() => setRecap(true)}>
+          <button className="btn btn-secondaire" onClick={() => setRecap(true)}>
             <Lock size={15} /> Clôturer la journée
           </button>
         )}
+        <button className="btn btn-principal btn-vendre" onClick={vendre}>
+          <Store size={17} /> Vendre
+        </button>
       </EnTetePage>
+
+      {caisse && <Caisse donnees={donnees} setDonnees={setDonnees} onFermer={fermerCaisse} />}
 
       <div className="grille-kpi grille-kpi-compacte">
         <Kpi libelle="Fabriqué" valeur={formatNombre(total.fabrique)} />
