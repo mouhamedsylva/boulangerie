@@ -2,6 +2,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre, aujourdhui } from './format'
+import { articlesDe } from './depenses'
 import { ACCENT, BORD, ENCRE, FOND, GRIS, M, TEXTE, enTeteDocument, etiquette, piedDePage, signatures } from './pdf'
 
 export const nomFichierDepenses = (mois) => `depenses_${mois.slice(0, 7)}.pdf`
@@ -89,7 +90,16 @@ export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois
       { content: formatDateLongue(j.date), colSpan: colSomme, styles: { jour: true } },
       { content: formatNombre(sousTotal), styles: { jour: true } },
     ])
-    for (const d of j.lignes) body.push([d.article, d.quantite || '-', ...(avecFactures ? [d.facture || '-'] : []), formatNombre(d.montant)])
+    for (const d of j.lignes) {
+      body.push([d.article, d.quantite || '-', ...(avecFactures ? [d.facture || '-'] : []), formatNombre(d.montant)])
+      // Achat de plusieurs articles : le détail, sous la ligne
+      for (const a of articlesDe(d) || []) {
+        body.push([
+          { content: a.achete ? a.nom : `${a.nom} (à acheter)`, colSpan: colSomme, styles: { detail: true } },
+          { content: formatNombre(a.montant), styles: { detail: true } },
+        ])
+      }
+    }
   }
   if (!body.length) body.push([{ content: 'Aucune dépense ce mois-ci', colSpan: colSomme + 1 }])
 
@@ -124,6 +134,12 @@ export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois
         data.cell.styles.textColor = data.column.index === 0 ? ACCENT : GRIS
         data.cell.styles.cellPadding = { top: 2.4, bottom: 2.4, left: 4, right: 3 }
         data.cell.styles.lineWidth = 0
+      }
+      if (data.section === 'body' && data.cell.raw?.styles?.detail) {
+        data.cell.styles.fontStyle = 'normal'
+        data.cell.styles.fontSize = 7.6
+        data.cell.styles.textColor = GRIS
+        data.cell.styles.cellPadding = { top: 1.5, bottom: 1.5, left: data.column.index === 0 ? 12 : 4, right: data.column.index === 0 ? 3 : 14 }
       }
       if (data.section === 'foot' && data.column.index === 0) data.cell.styles.cellPadding = { top: 3.6, bottom: 3.6, left: 4, right: 3 }
     },

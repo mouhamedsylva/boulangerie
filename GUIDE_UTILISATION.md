@@ -87,6 +87,11 @@ Une livraison à 0 FCFA (réglée en fin de mois) n’est pas attendue dans la c
 Chaque dépense a un **statut** : **À acheter** (prévue, rien de payé), **Acheté(e) partiellement** (une partie payée) ou **Acheté(e)** (tout est payé). Les dépenses déjà enregistrées sont « Acheté(e) ».
 - Dans le formulaire, choisissez le statut ; pour « partiellement », indiquez la **somme déjà payée**. La **Somme** reste la somme prévue.
 - Dans le tableau, une dépense pas encore entièrement achetée a deux boutons : **Acheté(e)** (tout est payé) et **Partiellement** (noter ou corriger la somme déjà payée ; si elle atteint la somme prévue, la dépense passe à « Acheté(e) »). Le reste à acheter s’affiche sous le statut.
+- **Achat de plusieurs articles** : dans **Nouvelle dépense**, choisissez **Plusieurs articles**. Donnez un nom à l’achat (« Courses » par défaut), puis entrez chaque article avec sa somme et **cochez ceux déjà achetés**. Le total, la somme payée et le statut se calculent tout seuls.
+  - Ensuite, dans le tableau, cochez les autres articles au fur et à mesure sous la ligne de l’achat. **Tout acheté** les coche tous.
+  - Seuls les articles cochés comptent dans les dépenses. Ils comptent à la date de l’achat, même si vous les cochez plus tard.
+  - Dans la répartition, chaque article compte dans son propre poste (Sucre, Huile…). Le PDF des dépenses affiche le détail.
+  - Si la journée est clôturée, les cases sont bloquées : rouvrez la journée pour les changer.
 - En bas du tableau : **Total payé** (en vert) et **Total prévu** (en noir gras, avec le reste à acheter).
 - Les calculs (dépenses du mois, résultat, bilan, clôture, rapports WhatsApp, inventaire et PDF) comptent **ce qui est payé** : une dépense « à acheter » compte 0, une dépense partielle compte la somme déjà payée.
 

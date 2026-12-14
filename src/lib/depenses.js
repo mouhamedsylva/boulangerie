@@ -1,6 +1,8 @@
 // Dépenses : achats de matières premières et charges de la boulangerie
 // Une dépense : { id, date (AAAA-MM-JJ), article, quantite (texte libre, facultatif), montant (FCFA),
 //   statut ('a-acheter' | 'partiel' | 'achete' ; absent = achete), paye (FCFA déjà payés, si partiel) }
+// Achat de plusieurs articles : articles = [{ id, nom, montant, achete }]. montant, statut et paye
+// sont alors déduits des articles cochés (avecArticles) : tous les calculs restent les mêmes.
 // montant = somme prévue. Les totaux (dépenses, résultat, rapports) comptent ce qui est PAYÉ :
 // achetée = montant ; partiellement = paye ; à acheter = 0.
 
@@ -21,12 +23,34 @@ export function montantPaye(d) {
 }
 export const resteAAcheter = (d) => d.montant - montantPaye(d)
 
+// ---------- Achat de plusieurs articles ----------
+export const articlesDe = (d) => (Array.isArray(d.articles) && d.articles.length ? d.articles : null)
+export const sommeArticles = (articles) => articles.reduce((t, a) => t + (a.montant || 0), 0)
+
+// Dépense avec ces articles : somme, statut et somme payée recalculés d'après les cases cochées
+export function avecArticles(d, articles) {
+  const coches = articles.filter((a) => a.achete)
+  const suite = { ...d, articles, montant: sommeArticles(articles) }
+  suite.statut = coches.length === articles.length ? 'achete' : coches.length ? 'partiel' : 'a-acheter'
+  if (suite.statut === 'partiel') suite.paye = sommeArticles(coches)
+  else delete suite.paye
+  return suite
+}
+export const cocherArticle = (d, id, achete) => avecArticles(d, d.articles.map((a) => (a.id === id ? { ...a, achete } : a)))
+export const toutCocher = (d) => avecArticles(d, d.articles.map((a) => ({ ...a, achete: true })))
+
+// « Courses (Sucre, Huile) » : articles achetés, pour les documents
+function libellePaye(d) {
+  const noms = articlesDe(d)?.filter((a) => a.achete).map((a) => a.nom)
+  return noms?.length ? `${d.article} (${noms.join(', ')})` : d.article
+}
+
 // Somme prévue de toutes les dépenses (achetées ou non)
 export const totalPrevu = (liste) => liste.reduce((t, d) => t + d.montant, 0)
 
 // Dépenses payées (même partiellement), avec montant = somme payée : pour les documents et la clôture
 export function depensesPayees(liste) {
-  return liste.filter((d) => montantPaye(d) > 0).map((d) => ({ ...d, prevu: d.montant, montant: montantPaye(d) }))
+  return liste.filter((d) => montantPaye(d) > 0).map((d) => ({ ...d, article: libellePaye(d), prevu: d.montant, montant: montantPaye(d) }))
 }
 
 export const ARTICLES_COURANTS = [
@@ -78,13 +102,16 @@ export function depensesParJour(liste) {
 export function repartitionParArticle(liste) {
   const groupes = new Map()
   for (const d of liste) {
-    const paye = montantPaye(d)
-    if (paye <= 0) continue
-    const cle = d.article.toLowerCase()
-    const g = groupes.get(cle) || { article: d.article, montant: 0, achats: 0 }
-    g.montant += paye
-    g.achats += 1
-    groupes.set(cle, g)
+    // Achat de plusieurs articles : chaque article acheté compte dans son propre poste
+    const lignes = articlesDe(d)?.filter((a) => a.achete).map((a) => [a.nom, a.montant]) || [[d.article, montantPaye(d)]]
+    for (const [article, paye] of lignes) {
+      if (paye <= 0) continue
+      const cle = article.toLowerCase()
+      const g = groupes.get(cle) || { article, montant: 0, achats: 0 }
+      g.montant += paye
+      g.achats += 1
+      groupes.set(cle, g)
+    }
   }
   return [...groupes.values()].sort((a, b) => b.montant - a.montant)
 }
@@ -92,7 +119,7 @@ export function repartitionParArticle(liste) {
 // Suggestions : articles déjà utilisés puis articles courants
 export function suggestionsArticles(donnees) {
   const vus = new Map()
-  for (const d of donnees.depenses || []) vus.set(d.article.toLowerCase(), d.article)
+  for (const d of donnees.depenses || []) for (const nom of articlesDe(d)?.map((a) => a.nom) || [d.article]) vus.set(nom.toLowerCase(), nom)
   for (const a of ARTICLES_COURANTS) if (!vus.has(a.toLowerCase())) vus.set(a.toLowerCase(), a)
   return [...vus.values()]
 }

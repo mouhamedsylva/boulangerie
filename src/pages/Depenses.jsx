@@ -1,12 +1,12 @@
 import { AFFECTATIONS_DEPENSE, activiteDepense, libelleAffectation, motArticle } from '../lib/activite'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, ChevronLeft, Lock, CircleCheck, CircleDashed, CircleDot, Download, TriangleAlert, ChevronRight, Paperclip, Pencil, Plus, Receipt, Scale, ShoppingCart, Trash2, Wallet,
 } from 'lucide-react'
 import { PREMIER_MOIS, ajouterMois, aujourdhui, bornesPeriode, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre, formatPourcent } from '../lib/format'
 import { calculerInventaire } from '../lib/inventaire'
 import {
-  STATUTS_DEPENSE, depensesParJour, depensesPeriode, montantPaye, normaliserArticle, repartitionParArticle, resteAAcheter, statutDepense, suggestionsArticles, totalDepenses, totalPrevu,
+  STATUTS_DEPENSE, articlesDe, avecArticles, cocherArticle, depensesParJour, depensesPeriode, montantPaye, normaliserArticle, repartitionParArticle, resteAAcheter, statutDepense, suggestionsArticles, totalDepenses, totalPrevu, toutCocher,
 } from '../lib/depenses'
 import { nouvelId, useStatutSynchro } from '../lib/store'
 import { attendFacture, facturesParDepense, facturesVue } from '../lib/factures'
@@ -16,8 +16,32 @@ import { Badge, Carte, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { demander } from '../lib/confirmation'
 import { DetailFacture, FormFacture, ListeFactures } from '../components/Factures'
 
-const VIDE = { date: '', article: '', quantite: '', montant: '', statut: 'achete', paye: '' }
+const NOM_PAR_DEFAUT = 'Courses'
+const ligneVide = () => ({ id: nouvelId(), nom: '', montant: '', achete: true })
+const VIDE = { plusieurs: false, articles: [], date: '', article: '', quantite: '', montant: '', statut: 'achete', paye: '' }
 const ICONES_STATUT = { 'a-acheter': CircleDashed, partiel: CircleDot, achete: CircleCheck }
+
+// Achat de plusieurs articles : une case par article, cochée quand il est acheté
+function ArticlesDepense({ d, verrou, onCocher }) {
+  const articles = articlesDe(d)
+  const coches = articles.filter((a) => a.achete).length
+  return (
+    <fieldset className="articles-depense" disabled={verrou}>
+      <legend>{coches} article{coches > 1 ? 's' : ''} sur {articles.length} acheté{coches > 1 ? 's' : ''}</legend>
+      <ul>
+        {articles.map((a) => (
+          <li key={a.id}>
+            <label>
+              <input type="checkbox" checked={!!a.achete} onChange={(e) => onCocher(a.id, e.target.checked)} />
+              <span>{a.nom}</span>
+              <span className="num">{formatFCFA(a.montant)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  )
+}
 
 // Statut d'une dépense : badge, et pour un achat partiel la somme payée et le reste
 function StatutDepense({ d }) {
@@ -29,6 +53,20 @@ function StatutDepense({ d }) {
         <small className="discret">Payé {formatFCFA(montantPaye(d))} · reste {formatFCFA(resteAAcheter(d))}</small>
       )}
     </div>
+  )
+}
+
+// Total des lignes du formulaire : déjà acheté et reste
+function TotauxArticles({ articles }) {
+  const somme = (l) => l.reduce((t, a) => t + (parseInt(a.montant, 10) || 0), 0)
+  const paye = somme(articles.filter((a) => a.achete))
+  const total = somme(articles)
+  return (
+    <dl className="totaux-articles">
+      <div><dt>Déjà acheté</dt><dd className="texte-succes">{formatFCFA(paye)}</dd></div>
+      <div><dt>Reste à acheter</dt><dd>{formatFCFA(total - paye)}</dd></div>
+      <div><dt>Total</dt><dd>{formatFCFA(total)}</dd></div>
+    </dl>
   )
 }
 
@@ -123,6 +161,8 @@ export default function Depenses({ donnees, setDonnees }) {
           const d = f ? { ...x, facture: f.numero ? `${f.reference}\nn° ${f.numero}` : f.reference } : x
           const s = statutDepense(d)
           if (s === 'achete') return d
+          // Plusieurs articles : le détail est imprimé sous la ligne
+          if (articlesDe(d)) return { ...d, montant: montantPaye(d) }
           const detail = s === 'partiel' ? `acheté(e) partiellement, prévu ${formatNombre(d.montant)}` : `à acheter, prévu ${formatNombre(d.montant)}`
           return { ...d, article: `${d.article} (${detail})`, montant: montantPaye(d) }
         }),
@@ -148,6 +188,7 @@ export default function Depenses({ donnees, setDonnees }) {
             id: d.id, date: d.date, article: d.article, quantite: d.quantite || '', montant: String(d.montant),
             statut: statutDepense(d), paye: statutDepense(d) === 'partiel' ? String(montantPaye(d)) : '',
             activite: activiteDepense(d),
+            plusieurs: !!articlesDe(d), articles: (articlesDe(d) || []).map((a) => ({ ...a, montant: String(a.montant) })),
           }
         : { ...VIDE, activite: affectationParDefaut, date: estMoisCourant ? jour : debut },
     )
@@ -157,13 +198,52 @@ export default function Depenses({ donnees, setDonnees }) {
   // Statut et somme payée d'une dépense (paye seulement si partiel)
   const avecStatut = (x, statut, paye) => {
     const suivant = { ...x, statut }
+    delete suivant.articles // dépense d'un seul article
     if (statut === 'partiel') suivant.paye = paye
     else delete suivant.paye
     return suivant
   }
 
+  // Formulaire : un seul article, ou plusieurs articles à cocher
+  function choisirPlusieurs(plusieurs) {
+    if (plusieurs === !!edition.plusieurs) return
+    setErreur('')
+    if (!plusieurs) {
+      const total = lignesRemplies(edition.articles).reduce((t, a) => t + (parseInt(a.montant, 10) || 0), 0)
+      return setEdition({ ...edition, plusieurs, montant: total ? String(total) : edition.montant })
+    }
+    // L'article déjà tapé devient la première ligne
+    const premiere = edition.article.trim() && !edition.articles.length
+      ? [{ ...ligneVide(), nom: [edition.article.trim(), edition.quantite.trim()].filter(Boolean).join(' · '), montant: edition.montant, achete: edition.statut === 'achete' }]
+      : edition.articles
+    setEdition({ ...edition, plusieurs, article: premiere === edition.articles ? edition.article : '', articles: [...premiere, ...(premiere.length < 2 ? [ligneVide()] : [])] })
+  }
+  const lignesRemplies = (l) => l.filter((a) => a.nom.trim() || a.montant !== '')
+  const majLigne = (id, champs) => setEdition((x) => ({ ...x, articles: x.articles.map((a) => (a.id === id ? { ...a, ...champs } : a)) }))
+
+  function enregistrerPlusieurs(continuer) {
+    if (!edition.date) return setErreur('Indiquez la date de la dépense.')
+    const lignes = lignesRemplies(edition.articles).map((a) => ({ id: a.id, nom: normaliserArticle(a.nom), montant: Number(a.montant), achete: !!a.achete }))
+    if (!lignes.length) return setErreur('Ajoutez au moins un article.')
+    const sansNom = lignes.findIndex((a) => !a.nom)
+    if (sansNom >= 0) return setErreur(`Indiquez le nom de l’article à ${formatFCFA(lignes[sansNom].montant)}.`)
+    const sansSomme = lignes.find((a) => !Number.isInteger(a.montant) || a.montant <= 0)
+    if (sansSomme) return setErreur(`Indiquez la somme pour « ${sansSomme.nom} » (FCFA). Si elle n’est pas connue, mettez une estimation.`)
+    const valeurs = { date: edition.date, article: normaliserArticle(edition.article) || NOM_PAR_DEFAUT, activite: edition.activite || 'boulangerie' }
+    setDonnees((d) => ({
+      ...d,
+      depenses: edition.id
+        ? (d.depenses || []).map((x) => (x.id === edition.id ? avecArticles({ ...x, ...valeurs, quantite: '' }, lignes) : x))
+        : [...(d.depenses || []), avecArticles({ id: nouvelId(), ...valeurs, quantite: '' }, lignes)],
+    }))
+    if (!continuer) return fermer()
+    setErreur('')
+    setEdition({ ...VIDE, plusieurs: true, articles: [ligneVide(), ligneVide()], activite: edition.activite, date: edition.date })
+  }
+
   function enregistrer(e, continuer = false) {
     e.preventDefault()
+    if (edition.plusieurs) return enregistrerPlusieurs(continuer)
     const article = normaliserArticle(edition.article)
     const montant = parseInt(edition.montant, 10)
     if (!edition.date) return setErreur('Indiquez la date de la dépense.')
@@ -193,7 +273,10 @@ export default function Depenses({ donnees, setDonnees }) {
 
   // Boutons d'action : « Acheté(e) » et « Partiellement »
   function marquerAchete(d) {
-    setDonnees((x) => ({ ...x, depenses: (x.depenses || []).map((y) => (y.id === d.id ? avecStatut(y, 'achete') : y)) }))
+    setDonnees((x) => ({ ...x, depenses: (x.depenses || []).map((y) => (y.id === d.id ? (articlesDe(y) ? toutCocher(y) : avecStatut(y, 'achete')) : y)) }))
+  }
+  function cocher(d, articleId, achete) {
+    setDonnees((x) => ({ ...x, depenses: (x.depenses || []).map((y) => (y.id === d.id ? cocherArticle(y, articleId, achete) : y)) }))
   }
   const [partiel, setPartiel] = useState(null) // { d, paye }
   const [erreurPartiel, setErreurPartiel] = useState('')
@@ -353,7 +436,8 @@ export default function Depenses({ donnees, setDonnees }) {
                     </tr>
                   )}
                   {j.depenses.map((d) => (
-                    <tr key={d.id} className={vueTout && activiteDepense(d) === 'patisserie' ? 'ligne-patisserie' : undefined}>
+                    <Fragment key={d.id}>
+                    <tr className={vueTout && activiteDepense(d) === 'patisserie' ? 'ligne-patisserie' : undefined}>
                       <td className="col-produit">
                         <div className="cellule-produit">
                           <span className="avatar-produit" aria-hidden="true">{d.article.charAt(0).toUpperCase()}</span>
@@ -368,11 +452,11 @@ export default function Depenses({ donnees, setDonnees }) {
                         {statutDepense(d) !== 'achete' && (
                           <span className="actions-statut">
                             <button className="btn btn-compact btn-achete" onClick={() => marquerAchete(d)} title="Marquer comme acheté(e) en totalité">
-                              <CircleCheck size={14} /> Acheté(e)
+                              <CircleCheck size={14} /> {articlesDe(d) ? 'Tout acheté' : 'Acheté(e)'}
                             </button>
-                            <button className="btn btn-compact btn-secondaire" onClick={() => ouvrirPartiel(d)} title="Noter la somme déjà payée">
+                            {!articlesDe(d) && <button className="btn btn-compact btn-secondaire" onClick={() => ouvrirPartiel(d)} title="Noter la somme déjà payée">
                               <CircleDot size={14} /> Partiellement
-                            </button>
+                            </button>}
                           </span>
                         )}
                       </td>
@@ -397,6 +481,14 @@ export default function Depenses({ donnees, setDonnees }) {
                         </button>
                       </td>
                     </tr>
+                    {articlesDe(d) && (
+                      <tr className="ligne-articles">
+                        <td colSpan={affichage === 'liste' ? 7 : 6}>
+                          <ArticlesDepense d={d} verrou={estCloture(donnees, d.date)} onCocher={(id, v) => cocher(d, id, v)} />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
                 ))}
@@ -495,6 +587,48 @@ export default function Depenses({ donnees, setDonnees }) {
       >
         {edition && (
           <form id="form-depense" className="formulaire" onSubmit={enregistrer}>
+            <div className="segment" role="tablist" aria-label="Nombre d’articles">
+              <button type="button" role="tab" aria-selected={!edition.plusieurs} onClick={() => choisirPlusieurs(false)}>Un seul article</button>
+              <button type="button" role="tab" aria-selected={!!edition.plusieurs} onClick={() => choisirPlusieurs(true)}>Plusieurs articles</button>
+            </div>
+            <datalist id="articles-depense">
+              {suggestions.map((a) => <option key={a} value={a} />)}
+            </datalist>
+            {edition.plusieurs && <>
+              <div className="champs-2">
+                <label className="champ">
+                  <span>Nom de l’achat <em className="facultatif">facultatif</em></span>
+                  <input value={edition.article} maxLength={100} onChange={(e) => setEdition({ ...edition, article: e.target.value })} placeholder={NOM_PAR_DEFAUT} />
+                </label>
+                <label className="champ">
+                  <span>Date</span>
+                  <input type="date" value={edition.date} max={jour} onChange={(e) => setEdition({ ...edition, date: e.target.value })} />
+                </label>
+              </div>
+              <fieldset className="saisie-articles">
+                <legend>Articles</legend>
+                <p className="aide">Cochez ceux qui sont déjà achetés.</p>
+                <ul>
+                  {edition.articles.map((a, i) => (
+                    <li key={a.id}>
+                      <label className="case-achete" title="Déjà acheté">
+                        <input type="checkbox" checked={a.achete} onChange={(e) => majLigne(a.id, { achete: e.target.checked })} aria-label={`Article ${i + 1} déjà acheté`} />
+                      </label>
+                      <input list="articles-depense" value={a.nom} maxLength={100} onChange={(e) => majLigne(a.id, { nom: e.target.value })} placeholder="Article" aria-label={`Nom de l’article ${i + 1}`} />
+                      <div className="champ-suffixe">
+                        <input type="number" inputMode="numeric" min="1" step="1" value={a.montant} onChange={(e) => majLigne(a.id, { montant: e.target.value })} placeholder="Somme" aria-label={`Somme de l’article ${i + 1}`} />
+                        <span>FCFA</span>
+                      </div>
+                      <button type="button" className="btn-icone" aria-label={`Retirer l’article ${i + 1}`} title="Retirer" disabled={edition.articles.length === 1}
+                        onClick={() => setEdition((x) => ({ ...x, articles: x.articles.filter((y) => y.id !== a.id) }))}><Trash2 size={16} /></button>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className="btn btn-compact btn-secondaire" onClick={() => setEdition((x) => ({ ...x, articles: [...x.articles, ligneVide()] }))}><Plus size={14} /> Ajouter un article</button>
+                <TotauxArticles articles={edition.articles} />
+              </fieldset>
+            </>}
+            {!edition.plusieurs && <>
             <label className="champ">
               <span>Article</span>
               <input
@@ -504,9 +638,6 @@ export default function Depenses({ donnees, setDonnees }) {
                 onChange={(e) => setEdition({ ...edition, article: e.target.value })}
                 placeholder="ex. Farine, améliorant, sel, sucre…"
               />
-              <datalist id="articles-depense">
-                {suggestions.map((a) => <option key={a} value={a} />)}
-              </datalist>
             </label>
             <div className="puces-articles" aria-label="Articles courants">
               {suggestions.slice(0, 8).map((a) => (
@@ -528,6 +659,7 @@ export default function Depenses({ donnees, setDonnees }) {
                 <input type="date" value={edition.date} max={jour} onChange={(e) => setEdition({ ...edition, date: e.target.value })} />
               </label>
             </div>
+            </>}
             <div className="champ">
               <span>Activité</span>
               <div className="segment" role="tablist" aria-label="Activité de la dépense">
@@ -538,6 +670,7 @@ export default function Depenses({ donnees, setDonnees }) {
               </div>
               <small className="discret">« Commune » : loyer, électricité… partagés par les deux activités (comptés seulement dans la vue « Tout »).</small>
             </div>
+            {!edition.plusieurs && <>
             <div className="champ">
               <span>Statut</span>
               <div className="segment" role="tablist" aria-label="Statut de la dépense">
@@ -561,6 +694,7 @@ export default function Depenses({ donnees, setDonnees }) {
               <span>Quantité <em className="facultatif">facultatif</em></span>
               <input value={edition.quantite} onChange={(e) => setEdition({ ...edition, quantite: e.target.value })} placeholder="ex. 2 sacs de 50 kg" />
             </label>
+            </>}
             {erreur && <p className="message-erreur" role="alert">{erreur}</p>}
           </form>
         )}

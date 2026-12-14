@@ -6,7 +6,7 @@
 //               ajouter la facture d'une ancienne dépense sans rouvrir une journée clôturée.
 // Les images sont sur le serveur, lues à la demande (pas dans les données ni dans les exports).
 import { api } from './api'
-import { statutDepense } from './depenses'
+import { articlesDe, statutDepense } from './depenses'
 import { formatDateFr, formatFCFA } from './format'
 import { avecJournal, entreeJournal } from './journal'
 import { redimensionnerImage } from './produits'
@@ -79,7 +79,7 @@ export function facturesVue(donnees) {
 export function correspond(donnees, f, texte) {
   const q = sansAccents(texte)
   if (!q) return true
-  return [f.fournisseur, f.numero, f.reference, ...controleFacture(donnees, f).depenses.map((d) => d.article)].some((x) => sansAccents(x).includes(q))
+  return [f.fournisseur, f.numero, f.reference, ...controleFacture(donnees, f).depenses.flatMap((d) => [d.article, ...(articlesDe(d) || []).map((a) => a.nom)])].some((x) => sansAccents(x).includes(q))
 }
 
 // ---------- Écriture, avec une trace dans le journal ----------
