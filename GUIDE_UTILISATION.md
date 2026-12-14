@@ -90,6 +90,19 @@ Chaque dépense a un **statut** : **À acheter** (prévue, rien de payé), **Ach
 - En bas du tableau : **Total payé** (en vert) et **Total prévu** (en noir gras, avec le reste à acheter).
 - Les calculs (dépenses du mois, résultat, bilan, clôture, rapports WhatsApp, inventaire et PDF) comptent **ce qui est payé** : une dépense « à acheter » compte 0, une dépense partielle compte la somme déjà payée.
 
+### Factures des dépenses
+Chaque achat peut être relié à la facture papier correspondante, avec sa photo.
+- **Ajouter une facture** : dans le tableau des achats, colonne **Facture**, cliquez sur **Ajouter**. Prenez la facture en photo (6 photos au plus), puis indiquez le fournisseur, le montant écrit sur la facture, la date et, s’il existe, le numéro du fournisseur. On peut aussi partir de l’onglet **Factures** › **Nouvelle facture**.
+- **Numéro de classement** : l’application donne un numéro à chaque facture (**F-2026-001**, …). Écrivez-le sur le papier avant de le ranger. Le numéro d’une facture supprimée n’est jamais réutilisé.
+- **Une facture pour plusieurs achats** : cochez tous les achats qu’elle couvre. L’application compare leur total au montant de la facture : **Montant vérifié**, ou **Écart de …** s’il manque un achat ou si une somme est fausse.
+- **Doublon** : un avertissement s’affiche si le même fournisseur a déjà une facture avec ce numéro.
+- **Voir une facture** : cliquez sur son numéro dans le tableau (trombone). Touchez la photo pour l’agrandir ou la télécharger. L’**historique** garde chaque ajout, modification et suppression (aussi dans le journal des Paramètres).
+- **Achats sans facture** : la pastille **Sans facture** au-dessus du tableau n’affiche que ceux-là. Un achat « À acheter » n’est pas compté.
+- **Retrouver une facture** : onglet **Factures**, recherche par fournisseur, numéro ou article, sur tous les mois. **À vérifier** montre les factures sans achat relié ou avec un écart.
+- **Journée clôturée** : on peut toujours ajouter la facture d’un ancien achat, sans rouvrir la journée. Une facture datée d’un jour clôturé ne peut plus être corrigée ni supprimée ; on peut seulement la **compléter** (photo, achat relié).
+- Le PDF des dépenses affiche le numéro de la facture de chaque achat.
+- **Internet est nécessaire** pour envoyer ou voir une photo. Les photos restent sur le serveur : elles ne sont pas dans le fichier **Exporter**. Gardez les factures papier.
+
 ### Décharges (argent remis au propriétaire)
 Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une décharge trace chaque remise d’argent au propriétaire.
 - **Nouvelle décharge** :

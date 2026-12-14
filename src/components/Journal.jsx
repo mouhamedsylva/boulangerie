@@ -70,7 +70,7 @@ export function JournalComplet({ donnees }) {
         ))}
       </div>
       {entrees.length === 0 ? (
-        <p className="discret">Aucune entrée pour l’instant. Les clôtures, les réouvertures (avec leur motif) et les absences de livraison y sont inscrites automatiquement.</p>
+        <p className="discret">Aucune entrée pour l’instant. Les clôtures, les réouvertures (avec leur motif), les absences de livraison et les factures y sont inscrites automatiquement.</p>
       ) : (
         <>
           <ListeJournal entrees={entrees.slice(0, nombre)} avecJour />

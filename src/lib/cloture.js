@@ -172,6 +172,16 @@ const sansReglement = (l) => {
   return reste
 }
 
+// Facture d'un jour clôturé : on peut l'ajouter, puis la compléter (photo, achat relié),
+// mais ni la corriger, ni lui retirer quelque chose, ni la supprimer.
+function factureCompletee(a, b) {
+  if (!a) return true
+  if (!b) return false
+  const fixe = (f) => JSON.stringify([f.reference, f.numero ?? null, f.fournisseur, f.date, f.montant])
+  const photos = new Set((b.photos || []).map((p) => p.id))
+  return fixe(a) === fixe(b) && (a.depenses || []).every((id) => (b.depenses || []).includes(id)) && (a.photos || []).every((p) => photos.has(p.id))
+}
+
 // Dates clôturées touchées par le passage de `avant` à `apres` (liste vide = autorisé)
 export function joursVerrouillesModifies(avant, apres) {
   const fermes = new Set((avant.clotures || []).map((c) => c.date))
@@ -181,7 +191,7 @@ export function joursVerrouillesModifies(avant, apres) {
   const sb = apres.saisies || {}
   if (sa !== sb) for (const d of fermes) if (!egal(sa[d], sb[d])) touches.add(d)
 
-  const comparer = (col, normaliser = (x) => x) => {
+  const comparer = (col, normaliser = (x) => x, permis = () => false) => {
     const a = avant[col] || []
     const b = apres[col] || []
     if (a === b) return
@@ -192,11 +202,12 @@ export function joursVerrouillesModifies(avant, apres) {
       const xa = ma.get(id)
       const xb = mb.get(id)
       const dates = [xa?.date, xb?.date].filter((d) => fermes.has(d))
-      if (dates.length && !egal(normaliser(xa), normaliser(xb))) dates.forEach((d) => touches.add(d))
+      if (dates.length && !egal(normaliser(xa), normaliser(xb)) && !permis(xa, xb)) dates.forEach((d) => touches.add(d))
     }
   }
   COLLECTIONS_DATEES.forEach((col) => comparer(col))
   comparer('livraisons', sansReglement)
+  comparer('factures', undefined, factureCompletee)
   return [...touches].sort()
 }
 

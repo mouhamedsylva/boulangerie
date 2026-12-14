@@ -1453,3 +1453,57 @@ a.btn { text-decoration: none; }
 .stats-wave { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: 1rem 0 0; padding-top: .75rem; border-top: 1px solid var(--bordure); font-size: .82rem; color: var(--texte); }
 .stats-wave strong { color: var(--encre); }
 .stats-wave > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---------- Factures des dépenses ---------- */
+.onglets-depenses { align-self: flex-start; }
+.outils-depenses { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.lien-facture { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.lien-facture.discret { font-weight: 500; }
+.controle-facture { display: grid; justify-items: start; gap: .3rem; }
+.detail-facture-infos > .badge, #form-facture > .badge { justify-self: start; align-self: flex-start; }
+.reference-facture { padding: .7rem .85rem; border-radius: 8px; background: var(--accent-doux); color: var(--texte); font-size: .88rem; }
+.reference-facture strong { color: var(--accent-fonce); white-space: nowrap; }
+.photo-facture { display: block; width: 100%; padding: 0; border: 1px solid var(--bordure); border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+button.photo-facture { cursor: zoom-in; }
+button.photo-absente { cursor: pointer; }
+.photo-facture img { display: block; width: 100%; height: auto; }
+.photo-absente { display: grid; place-items: center; align-content: center; gap: .5rem; min-height: 160px; padding: 1rem; text-align: center; font-size: .84rem; color: var(--discret); }
+.photos-form { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+.photo-form { position: relative; width: 92px; height: 112px; }
+.photo-form .photo-facture { height: 100%; min-height: 0; padding: 0; font-size: .66rem; }
+.photo-form .photo-facture img { height: 100%; object-fit: cover; }
+.photo-retirer { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 2px solid var(--surface); border-radius: 50%; background: var(--encre); color: #fff; }
+.photos-ajout { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; }
+.choix-achats { margin: 0; padding: 0; border: 0; min-width: 0; }
+.choix-achats legend { padding: 0; margin-bottom: .35rem; font-size: .85rem; font-weight: 600; color: var(--encre); }
+.choix-achats ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--bordure); border-radius: 8px; max-height: 260px; overflow: auto; }
+.choix-achats li + li { border-top: 1px solid var(--bordure); }
+.choix-achats li label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .7rem; padding: .6rem .75rem; cursor: pointer; }
+.choix-achats li label:has(input:checked) { background: var(--accent-doux); }
+.choix-achats li input { width: 18px; height: 18px; accent-color: var(--accent); }
+.choix-achats li small { display: block; }
+.detail-facture { display: grid; gap: 1.25rem; }
+@media (min-width: 720px) { .detail-facture { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; } }
+.detail-facture-photos { display: grid; gap: .75rem; }
+.detail-facture-infos { display: grid; gap: .9rem; align-content: start; min-width: 0; }
+.detail-facture dl { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem 1rem; margin: 0; }
+.detail-facture dt { font-size: .78rem; color: var(--discret); }
+.detail-facture dd { margin: 0; font-weight: 650; color: var(--encre); overflow-wrap: anywhere; }
+.detail-facture h3 { font-size: .95rem; margin-top: .3rem; }
+.detail-facture summary { cursor: pointer; font-weight: 600; font-size: .88rem; }
+.achats-facture { margin: 0; padding: 0; list-style: none; }
+.achats-facture li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--bordure); }
+.achats-facture .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.achats-facture .achats-total { border-bottom: 0; font-weight: 700; color: var(--encre); }
+.visionneuse { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; background: #14110f; }
+.visionneuse-barre { display: flex; align-items: center; gap: .5rem; padding: .7rem 1rem; color: #fff; }
+.visionneuse-barre strong { margin-right: auto; }
+.visionneuse-image { flex: 1; min-height: 0; overflow: auto; display: flex; }
+.visionneuse-image img { margin: auto; max-width: 100%; max-height: calc(100dvh - 76px); cursor: zoom-in; }
+.visionneuse-image img.grand { max-width: none; max-height: none; width: max(150%, 1400px); cursor: zoom-out; }
+.tableau-factures tfoot td { font-weight: 700; }
+@media (max-width: 760px) {
+  .tableau-factures tfoot { display: block; }
+  .tableau-factures tfoot tr { display: flex; justify-content: space-between; padding: 1rem 1.1rem; }
+  .tableau-factures tfoot td { border: 0; padding: 0; }
+}

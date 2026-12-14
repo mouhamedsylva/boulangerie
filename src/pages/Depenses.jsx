@@ -1,18 +1,20 @@
 import { AFFECTATIONS_DEPENSE, activiteDepense, libelleAffectation, motArticle } from '../lib/activite'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, ChevronLeft, Lock, CircleCheck, CircleDashed, CircleDot, Download, TriangleAlert, ChevronRight, Pencil, Plus, Receipt, Scale, ShoppingCart, Trash2, Wallet,
+  ArrowDownRight, ArrowUpRight, Banknote, CalendarDays, ChevronLeft, Lock, CircleCheck, CircleDashed, CircleDot, Download, TriangleAlert, ChevronRight, Paperclip, Pencil, Plus, Receipt, Scale, ShoppingCart, Trash2, Wallet,
 } from 'lucide-react'
 import { PREMIER_MOIS, ajouterMois, aujourdhui, bornesPeriode, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre, formatPourcent } from '../lib/format'
 import { calculerInventaire } from '../lib/inventaire'
 import {
   STATUTS_DEPENSE, depensesParJour, depensesPeriode, montantPaye, normaliserArticle, repartitionParArticle, resteAAcheter, statutDepense, suggestionsArticles, totalDepenses, totalPrevu,
 } from '../lib/depenses'
-import { nouvelId } from '../lib/store'
+import { nouvelId, useStatutSynchro } from '../lib/store'
+import { attendFacture, facturesParDepense, facturesVue } from '../lib/factures'
 import { estCloture } from '../lib/cloture'
 import EtatCloture from '../components/EtatCloture'
 import { Badge, Carte, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { demander } from '../lib/confirmation'
+import { DetailFacture, FormFacture, ListeFactures } from '../components/Factures'
 
 const VIDE = { date: '', article: '', quantite: '', montant: '', statut: 'achete', paye: '' }
 const ICONES_STATUT = { 'a-acheter': CircleDashed, partiel: CircleDot, achete: CircleCheck }
@@ -80,6 +82,20 @@ export default function Depenses({ donnees, setDonnees }) {
   }, [donnees, debut, fin, precedent.debut, precedent.fin])
 
   const resultat = ventes - total
+
+  // Factures : onglet, achats du mois sans facture, fenêtre ouverte
+  const [onglet, setOnglet] = useState('achats')
+  const [seulementSans, setSeulementSans] = useState(false)
+  const [fenetreFacture, setFenetreFacture] = useState(null) // { mode: 'voir' | 'form', id?, depense? }
+  const fermerFacture = useCallback(() => setFenetreFacture(null), [])
+  const factureDe = useMemo(() => facturesParDepense(donnees), [donnees])
+  const factureOuverte = fenetreFacture?.id ? (donnees.factures || []).find((f) => f.id === fenetreFacture.id) : null
+  const sansFacture = liste.filter((d) => attendFacture(d) && !factureDe.has(d.id))
+  const filtreSans = seulementSans && sansFacture.length > 0
+  const affichees = filtreSans ? sansFacture : liste
+  const joursAffiches = filtreSans ? depensesParJour(sansFacture) : parJour
+  // L'API en ligne n'est pas encore à jour : une facture saisie maintenant serait refusée
+  const facturesPossibles = useStatutSynchro().factures !== false
   // Jours clôturés ayant des dépenses : elles ne peuvent être modifiées qu'après réouverture
   const joursClotures = parJour.filter((j) => estCloture(donnees, j.date)).map((j) => j.date)
   const [generation, setGeneration] = useState(false)
@@ -102,7 +118,9 @@ export default function Depenses({ donnees, setDonnees }) {
         mois,
         // Somme payée ; le statut est précisé quand la dépense n'est pas entièrement achetée
         // Même ordre que la page : du plus récent au plus ancien
-        depenses: liste.map((d) => {
+        depenses: liste.map((x) => {
+          const f = factureDe.get(x.id)
+          const d = f ? { ...x, facture: f.numero ? `${f.reference}\nn° ${f.numero}` : f.reference } : x
           const s = statutDepense(d)
           if (s === 'achete') return d
           const detail = s === 'partiel' ? `acheté(e) partiellement, prévu ${formatNombre(d.montant)}` : `à acheter, prévu ${formatNombre(d.montant)}`
@@ -194,7 +212,7 @@ export default function Depenses({ donnees, setDonnees }) {
   }
 
   async function supprimer(d) {
-    if (!(await demander({ titre: 'Supprimer la dépense', message: `Supprimer la dépense « ${d.article} » de ${formatFCFA(d.montant)} ?`, confirmer: 'Supprimer', danger: true }))) return
+    if (!(await demander({ titre: 'Supprimer la dépense', message: `Supprimer la dépense « ${d.article} » de ${formatFCFA(d.montant)} ?`, details: factureDe.has(d.id) ? `La facture ${factureDe.get(d.id).reference} est gardée : elle signalera que cet achat a été supprimé.` : null, confirmer: 'Supprimer', danger: true }))) return
     setDonnees((x) => ({ ...x, depenses: (x.depenses || []).filter((y) => y.id !== d.id) }))
   }
 
@@ -247,7 +265,27 @@ export default function Depenses({ donnees, setDonnees }) {
           } />
       </div>
 
-      <div className="grille-dashboard">
+      <div className="segment onglets-depenses" role="tablist" aria-label="Achats ou factures">
+        <button type="button" role="tab" aria-selected={onglet === 'achats'} onClick={() => setOnglet('achats')}>Achats</button>
+        <button type="button" role="tab" aria-selected={onglet === 'factures'} onClick={() => setOnglet('factures')}>Factures ({facturesVue(donnees).length})</button>
+      </div>
+
+      {!facturesPossibles && (
+        <div className="alerte alerte-avertissement" role="status">
+          <TriangleAlert size={18} />
+          <div>
+            <strong>Factures indisponibles pour l’instant</strong>
+            <p>Le serveur n’est pas encore à jour. Rechargez la page quand la mise à jour de l’API est terminée.</p>
+          </div>
+        </div>
+      )}
+
+      {onglet === 'factures' && (
+        <ListeFactures donnees={donnees} debut={debut} fin={fin} ajoutPossible={facturesPossibles}
+          onOuvrir={(f) => setFenetreFacture({ mode: 'voir', id: f.id })} onAjouter={() => setFenetreFacture({ mode: 'form' })} />
+      )}
+
+      {onglet === 'achats' && <div className="grille-dashboard">
         <section className="carte">
           <div className="carte-entete">
             <div>
@@ -255,9 +293,14 @@ export default function Depenses({ donnees, setDonnees }) {
               <p>{formatMois(mois)} · {liste.length} achat{liste.length > 1 ? 's' : ''}{parJour.length > 0 && ` sur ${parJour.length} jour${parJour.length > 1 ? 's' : ''}`}</p>
             </div>
             {liste.length > 0 && (
+              <div className="outils-depenses">
+              {sansFacture.length > 0 && (
+                <button type="button" className={`puce${filtreSans ? ' active' : ''}`} aria-pressed={filtreSans} onClick={() => setSeulementSans(!filtreSans)}>Sans facture ({sansFacture.length})</button>
+              )}
               <div className="segment" role="tablist" aria-label="Affichage des dépenses">
                 <button type="button" role="tab" aria-selected={affichage === 'jour'} onClick={() => choisirAffichage('jour')}>Par jour</button>
                 <button type="button" role="tab" aria-selected={affichage === 'liste'} onClick={() => choisirAffichage('liste')}>Liste</button>
+              </div>
               </div>
             )}
           </div>
@@ -285,15 +328,16 @@ export default function Depenses({ donnees, setDonnees }) {
                     {affichage === 'liste' && <th>Date</th>}
                     <th>Quantité</th>
                     <th>Statut</th>
+                    <th>Facture</th>
                     <th className="num">Somme</th>
                     <th className="col-actions"><span className="visuellement-cache">Actions</span></th>
                   </tr>
                 </thead>
-                {(affichage === 'jour' ? parJour : [{ date: null, depenses: liste }]).map((j) => (
+                {(affichage === 'jour' ? joursAffiches : [{ date: null, depenses: affichees }]).map((j) => (
                 <tbody key={j.date || 'liste'} className={j.date ? 'groupe-jour' : undefined}>
                   {j.date && (
                     <tr className="entete-jour">
-                      <td colSpan={5}>
+                      <td colSpan={6}>
                         <div className="entete-jour-contenu">
                           <span className="entete-jour-date">
                             <CalendarDays size={15} aria-hidden="true" /> {formatDateLongue(j.date)}
@@ -332,6 +376,17 @@ export default function Depenses({ donnees, setDonnees }) {
                           </span>
                         )}
                       </td>
+                      <td data-label="Facture">
+                        {factureDe.has(d.id) ? (
+                          <button type="button" className="btn-lien lien-facture" onClick={() => setFenetreFacture({ mode: 'voir', id: factureDe.get(d.id).id })} aria-label={`Voir la facture ${factureDe.get(d.id).reference}`}>
+                            <Paperclip size={14} /> {factureDe.get(d.id).reference}
+                          </button>
+                        ) : attendFacture(d) ? (
+                          <button type="button" className="btn-lien lien-facture discret" disabled={!facturesPossibles} onClick={() => setFenetreFacture({ mode: 'form', depense: d })} aria-label={`Ajouter la facture de ${d.article}`}>
+                            <Plus size={14} /> Ajouter
+                          </button>
+                        ) : <span className="discret">—</span>}
+                      </td>
                       <td className="num fort" data-label="Somme">{formatFCFA(d.montant)}</td>
                       <td className="col-actions">
                         <button className="btn-icone" title="Modifier" aria-label={`Modifier ${d.article}`} onClick={() => ouvrir(d)}>
@@ -345,18 +400,18 @@ export default function Depenses({ donnees, setDonnees }) {
                   ))}
                 </tbody>
                 ))}
-                <tfoot>
+                {!filtreSans && <tfoot>
                   <tr className="total-paye">
-                    <td colSpan={affichage === 'liste' ? 4 : 3}>Total payé</td>
+                    <td colSpan={affichage === 'liste' ? 5 : 4}>Total payé</td>
                     <td className="num texte-succes">{formatFCFA(total)}</td>
                     <td className="masque-mobile"></td>
                   </tr>
                   <tr className="total-prevu">
-                    <td colSpan={affichage === 'liste' ? 4 : 3}>Total prévu{prevu > total ? ` (reste à acheter ${formatFCFA(prevu - total)})` : ''}</td>
+                    <td colSpan={affichage === 'liste' ? 5 : 4}>Total prévu{prevu > total ? ` (reste à acheter ${formatFCFA(prevu - total)})` : ''}</td>
                     <td className="num">{formatFCFA(prevu)}</td>
                     <td className="masque-mobile"></td>
                   </tr>
-                </tfoot>
+                </tfoot>}
               </table>
             </div>
           )}
@@ -411,7 +466,16 @@ export default function Depenses({ donnees, setDonnees }) {
           )}
         </Carte>
         </div>
-      </div>
+      </div>}
+
+      {fenetreFacture?.mode === 'voir' && factureOuverte && (
+        <DetailFacture donnees={donnees} setDonnees={setDonnees} facture={factureOuverte} onFermer={fermerFacture}
+          onModifier={() => setFenetreFacture({ mode: 'form', id: factureOuverte.id })} />
+      )}
+      {fenetreFacture?.mode === 'form' && (
+        <FormFacture donnees={donnees} setDonnees={setDonnees} facture={factureOuverte} depense={fenetreFacture.depense}
+          onFermer={() => setFenetreFacture(factureOuverte ? { mode: 'voir', id: factureOuverte.id } : null)} />
+      )}
 
       <Modale
         ouverte={!!edition}

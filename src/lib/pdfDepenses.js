@@ -73,6 +73,9 @@ export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois
   doc.setFontSize(7.2)
   doc.text('Montants en FCFA', L - M, yT, { align: 'right' })
 
+  // Colonne « Facture » seulement si le mois en compte au moins une
+  const avecFactures = depenses.some((d) => d.facture)
+  const colSomme = avecFactures ? 3 : 2
   const jours = []
   for (const d of depenses) {
     const j = jours.at(-1)
@@ -83,23 +86,23 @@ export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois
   for (const j of jours) {
     const sousTotal = j.lignes.reduce((t, d) => t + d.montant, 0)
     body.push([
-      { content: formatDateLongue(j.date), colSpan: 2, styles: { jour: true } },
+      { content: formatDateLongue(j.date), colSpan: colSomme, styles: { jour: true } },
       { content: formatNombre(sousTotal), styles: { jour: true } },
     ])
-    for (const d of j.lignes) body.push([d.article, d.quantite || '-', formatNombre(d.montant)])
+    for (const d of j.lignes) body.push([d.article, d.quantite || '-', ...(avecFactures ? [d.facture || '-'] : []), formatNombre(d.montant)])
   }
-  if (!body.length) body.push([{ content: 'Aucune dépense ce mois-ci', colSpan: 3 }])
+  if (!body.length) body.push([{ content: 'Aucune dépense ce mois-ci', colSpan: colSomme + 1 }])
 
   autoTable(doc, {
     startY: yT + 3,
     margin: { left: M, right: M, top: 18, bottom: 24 },
     theme: 'plain',
     showFoot: 'lastPage',
-    head: [['Article', 'Quantité', 'Somme']],
+    head: [['Article', 'Quantité', ...(avecFactures ? ['Facture'] : []), 'Somme']],
     body,
     foot: [
-      [`Total payé du mois (${depenses.length} achat${depenses.length > 1 ? 's' : ''})`, '', formatFCFA(total)],
-      ...(totalPrevu > total ? [['Total prévu (dont reste à acheter ' + formatFCFA(totalPrevu - total) + ')', '', formatFCFA(totalPrevu)]] : []),
+      [{ content: `Total payé du mois (${depenses.length} achat${depenses.length > 1 ? 's' : ''})`, colSpan: colSomme }, formatFCFA(total)],
+      ...(totalPrevu > total ? [[{ content: 'Total prévu (dont reste à acheter ' + formatFCFA(totalPrevu - total) + ')', colSpan: colSomme }, formatFCFA(totalPrevu)]] : []),
     ],
     styles: { font: 'helvetica', fontSize: 8.6, textColor: TEXTE, valign: 'middle', cellPadding: { top: 2.6, bottom: 2.6, left: 4, right: 3 } },
     headStyles: { fillColor: ENCRE, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.4, cellPadding: { top: 3.2, bottom: 3.2, left: 4, right: 3 } },
@@ -107,11 +110,12 @@ export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois
     footStyles: { fillColor: [242, 238, 231], textColor: ENCRE, fontStyle: 'bold', fontSize: 9.4, cellPadding: { top: 3.6, bottom: 3.6, left: 4, right: 3 } },
     columnStyles: {
       0: { textColor: ENCRE, fontStyle: 'bold', cellPadding: { top: 2.6, bottom: 2.6, left: 8, right: 3 } },
-      1: { cellWidth: 62 },
-      2: { cellWidth: 32, halign: 'right', textColor: ENCRE },
+      1: { cellWidth: avecFactures ? 42 : 62 },
+      ...(avecFactures ? { 2: { cellWidth: 34 } } : {}),
+      [colSomme]: { cellWidth: 32, halign: 'right', textColor: ENCRE },
     },
     didParseCell: (data) => {
-      if (data.column.index === 2 || (data.section !== 'body' && data.column.index === 2)) data.cell.styles.halign = 'right'
+      if (data.column.index === colSomme) data.cell.styles.halign = 'right'
       // Ligne d'en-tête de jour : fond doux, date en accent, sous-total du jour
       if (data.section === 'body' && data.cell.raw?.styles?.jour) {
         data.cell.styles.fillColor = FOND
@@ -134,7 +138,7 @@ export function construirePDFDepenses({ nomBoulangerie, adresse, telephone, mois
 
   // Filet continu au-dessus du total
   const tableau = doc.lastAutoTable
-  const hTotal = tableau.foot?.[0]?.height || 0
+  const hTotal = (tableau.foot || []).reduce((t, l) => t + l.height, 0)
   if (hTotal) {
     doc.setDrawColor(...ENCRE)
     doc.setLineWidth(0.5)

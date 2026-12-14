@@ -4,6 +4,7 @@
 //   action 'cloture'           : journée clôturée ; details = { chiffres, modifications? (après réouverture), note? }
 //   action 'reouverture'       : journée rouverte ; details = { motif, avant (chiffres au moment de la clôture), clotureLe }
 //   action 'livraison-absente' : pas de livraison ce jour pour un client habituel ; details = { client, cle, motif? }
+//   action 'facture'           : facture ajoutée, modifiée ou supprimée ; details = { operation, factureId, reference, fournisseur, montant, numero?, modifications? }
 import { formatFCFA, formatNombre } from './format'
 
 const nouvelIdJournal = () => `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
@@ -12,6 +13,7 @@ export const ACTIONS_JOURNAL = {
   cloture: { libelle: 'Journée clôturée', ton: 'succes' },
   reouverture: { libelle: 'Journée rouverte', ton: 'avertissement' },
   'livraison-absente': { libelle: 'Pas de livraison', ton: 'neutre' },
+  facture: { libelle: 'Facture', ton: 'neutre' },
 }
 
 export function entreeJournal(action, date, details = {}) {
@@ -79,6 +81,7 @@ export function differences(avant, apres) {
 
 export function formatValeur(v, type) {
   if (v === null || v === undefined) return 'non saisi'
+  if (type === 'texte') return v
   return type === 'fcfa' ? formatFCFA(v) : formatNombre(v)
 }
 
@@ -93,6 +96,10 @@ export function reouvertureEnCours(donnees, date) {
 export function resumeEntree(e) {
   const d = e.details || {}
   if (e.action === 'reouverture') return `Motif : ${d.motif || 'non indiqué'}`
+  if (e.action === 'facture') {
+    const mot = { ajout: 'ajoutée', modification: 'modifiée', suppression: 'supprimée' }[d.operation] || ''
+    return `${d.reference} ${mot} · ${d.fournisseur} · ${formatFCFA(d.montant)}`
+  }
   if (e.action === 'livraison-absente') return `${d.client}${d.motif ? ` · ${d.motif}` : ''}`
   if (e.action === 'cloture') {
     const parts = []

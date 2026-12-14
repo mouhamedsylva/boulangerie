@@ -300,7 +300,8 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
     // Le code PIN n'est pas dans la sauvegarde (il reste sur le serveur) : un ancien hachage est ignoré
     const parametres = { ...(d.parametres || {}) }
     delete parametres.pinHash
-    setDonnees({ ...d, parametres }, { forcer: true })
+    // Sauvegarde faite avant les factures : celles d'aujourd'hui sont gardées
+    setDonnees((actuel) => ({ ...d, parametres, factures: d.factures || actuel.factures || [] }), { forcer: true })
     setNom(d.parametres?.nomBoulangerie || nom)
     setAdresse(d.parametres?.adresse || '')
     setTelephone(d.parametres?.telephone || '')
@@ -374,7 +375,7 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
         titre="Sauvegarde des données"
         description={`Enregistrement automatique sur cet appareil · ${donnees.produits.length} produits, ${nbJours} jour${nbJours > 1 ? 's' : ''} de saisie.`}
       >
-        <p className="aide">Exportez régulièrement une copie pour la conserver ou la transférer sur un autre appareil.</p>
+        <p className="aide">Exportez régulièrement une copie pour la conserver ou la transférer sur un autre appareil. Les photos des factures n’y sont pas : elles restent sur le serveur.</p>
         <div className="actions">
           <button className="btn btn-secondaire" onClick={exporter}><Download size={15} /> Exporter</button>
           <button className="btn btn-secondaire" onClick={() => fichier.current.click()}><Upload size={15} /> Restaurer</button>

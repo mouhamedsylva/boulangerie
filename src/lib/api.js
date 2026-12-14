@@ -14,9 +14,9 @@ const CLE_REJETS = 'boulangerie-sync-rejets'
 export const CLE_COPIE_AVANT_SERVEUR = 'boulangerie-donnees-v1-avant-serveur'
 const DELAI_REPRISE = 15000
 
-const COLLECTIONS = ['produits', 'abonnements', 'depenses', 'livraisons', 'ventes', 'comptages', 'farine', 'invendus', 'clotures', 'repas', 'wave', 'versements', 'decharges', 'sacs', 'matieres', 'journal', 'mouvements']
+const COLLECTIONS = ['produits', 'abonnements', 'depenses', 'livraisons', 'ventes', 'comptages', 'farine', 'invendus', 'clotures', 'repas', 'wave', 'versements', 'decharges', 'sacs', 'matieres', 'journal', 'mouvements', 'factures']
 
-class ErreurReseau extends Error {}
+export class ErreurReseau extends Error {}
 // Le serveur demande une (nouvelle) connexion : rien n'est perdu, les envois attendent
 export class ErreurConnexion extends Error {}
 
@@ -274,6 +274,8 @@ async function demarrerUneFois({ obtenirLocal, appliquer, localExiste }) {
       serveur = verifierDonnees(await api.get('/donnees'))
       majStatut({ message: `Ajouté au serveur depuis cet appareil : ${manquants.slice(0, 5).join(', ')}${manquants.length > 5 ? '…' : ''}` })
     }
+    // L'API en ligne connaît-elle les factures ? (non tant que sa mise à jour n'est pas déployée)
+    majStatut({ factures: Array.isArray(serveur.factures) })
     pret = true
     // Une modification a eu lieu pendant le chargement : on garde la version locale
     // (elle est en file d'attente vers le serveur)
@@ -317,7 +319,6 @@ export const auth = {
   verifier: (pin) => api.post('/auth/verifier', { pin }),
   changerPin: (ancien, nouveau) => api.post('/auth/pin', { ancien, nouveau }),
 }
-export { ErreurReseau }
 
 // Envoi manuel de toutes les données (Paramètres)
 export async function envoyerTout(donnees) {
