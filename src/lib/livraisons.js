@@ -74,6 +74,18 @@ function regrouper(details) {
   return [...groupes.values()]
 }
 
+// Livraisons regroupées par client (tous produits) : [{ client, quantite, montant }]
+export function livraisonsParClient(details) {
+  const groupes = new Map()
+  for (const d of details) {
+    const g = groupes.get(d.client) || { client: d.client, quantite: 0, montant: 0 }
+    g.quantite += d.quantite
+    g.montant += d.quantite * d.prix
+    groupes.set(d.client, g)
+  }
+  return [...groupes.values()].sort((a, b) => b.montant - a.montant || a.client.localeCompare(b.client))
+}
+
 // Pains réellement sortis du stock pour une ligne de livraison.
 // Par défaut : le même produit, la même quantité. Une ligne peut préciser un autre produit
 // (ex. 5 Pains Longs faits avec 15 Petits Pains : stockProduitId = Petits Pains, stockQuantite = 15).

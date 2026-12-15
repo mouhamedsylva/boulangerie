@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Store, Truck, TriangleAlert, Wheat } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
-import { ORIGINES_LIVRAISON, calculLivraisons, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsPeriode, livresParProduit, montantBoutique, resumeLignes, resumeSorties } from '../lib/livraisons'
+import { ORIGINES_LIVRAISON, calculLivraisons, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsParClient, livraisonsPeriode, livresParProduit, montantBoutique, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
 import { avecFarine, farineDuJour, formatKg, kgActivite, libelleSacs } from '../lib/farine'
 import { avecPatisserie, motArticle } from '../lib/activite'
@@ -479,14 +479,20 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                   <td className="num" data-label="Boutique">{formatNombre(total.fabrique)}</td>
                   <td className="num" data-label="Vendu">{formatNombre(total.vendu)}</td>
                   <td className="num" data-label="Restant">{formatNombre(total.restant)}</td>
-                  {avecLivraisons && <td className="num" data-label="Livré">{formatNombre(total.livre)}</td>}
+                  {avecLivraisons && <td className="num masque-mobile"></td>}
                   <td className="num" data-label="Montant">{formatFCFA(montantBoutique(total))}</td>
                 </tr>
                 {avecLivraisons && <>
-                  <tr className="ligne-recap">
-                    <td colSpan={6}>+ Livraisons ({formatNombre(total.livre)} {motArticle(donnees)}{total.livre > 1 ? 's' : ''})</td>
-                    <td className="num">{formatFCFA(total.montantLivre)}</td>
-                  </tr>
+                  {livraisonsParClient(lignes.flatMap((l) => l.detailsLivraisons)).map((c) => (
+                    <tr className="ligne-recap" key={c.client}>
+                      <td colSpan={5}>
+                        + Livraison {c.client} ({formatNombre(c.quantite)} {motArticle(donnees)}{c.quantite > 1 ? 's' : ''})
+                        {c.montant === 0 && <small className="discret"> · prix 0 FCFA, non compté</small>}
+                      </td>
+                      <td className="num masque-mobile">{formatNombre(c.quantite)}</td>
+                      <td className="num">{formatFCFA(c.montant)}</td>
+                    </tr>
+                  ))}
                   <tr className="ligne-recap">
                     <td colSpan={6}>Total boutique + livraisons</td>
                     <td className="num">{formatFCFA(total.montant)}</td>
