@@ -1,9 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import modeSombre from './scripts/modeSombre.js'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  // modeSombre : équivalent sombre des couleurs écrites en dur dans le CSS
+  plugins: [modeSombre(), react()],
   // Bibliothèques PDF chargées à la demande : on les pré-optimise au démarrage
   // pour éviter l'erreur « Outdated Optimize Dep » au premier export.
   optimizeDeps: {

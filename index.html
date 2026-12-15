@@ -8,6 +8,16 @@
     <meta name="theme-color" content="#94501a" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Gestion des inventaires – Boulangerie</title>
+    <script>
+      // Mode sombre appliqué avant l'affichage (voir src/lib/apparence.js)
+      try {
+        var c = localStorage.getItem('boulangerie-apparence') || 'auto'
+        if (c === 'sombre' || (c === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.dataset.mode = 'sombre'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0c0b0a')
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArchiveRestore, CircleCheck, Database, Download, FolderSync, HardDrive, History, KeyRound, Lock, MessageCircle, Plus, Store, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import { ArchiveRestore, CircleCheck, Database, Download, FolderSync, HardDrive, History, KeyRound, Lock, MessageCircle, Plus, Store, Trash2, TriangleAlert, Upload, Palette } from 'lucide-react'
 import { aujourdhui, formatDateFr } from '../lib/format'
 import { nouvelId, useStatutSynchro } from '../lib/store'
 import { numeroWhatsApp } from '../lib/livraisons'
@@ -113,6 +113,7 @@ import { EnTetePage } from '../components/ui'
 import { JournalComplet } from '../components/Journal'
 import { NB_COPIES_GARDEES, autoriserDossier, choisirDossier, dossierPossible, ecrireDansDossier, enregistrerCopie, etatDossier, lireCopie, listerCopies, oublierDossier, telecharger } from '../lib/sauvegardes'
 import { demander } from '../lib/confirmation'
+import { MODES } from '../lib/apparence'
 
 function Section({ icone: Icone, titre, description, children }) {
   return (
@@ -245,7 +246,7 @@ function SectionSauvegardes({ donnees, restaurer, afficher }) {
   )
 }
 
-export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
+export default function Parametres({ donnees, setDonnees, onVerrouiller, apparence }) {
   const [nom, setNom] = useState(donnees.parametres.nomBoulangerie)
   const [adresse, setAdresse] = useState(donnees.parametres.adresse || '')
   const [telephone, setTelephone] = useState(donnees.parametres.telephone || '')
@@ -350,6 +351,16 @@ export default function Parametres({ donnees, setDonnees, onVerrouiller }) {
           <div><button className="btn btn-principal">Enregistrer</button></div>
         </form>
       </Section>
+
+      {apparence && (
+        <Section icone={Palette} titre="Apparence" description="Mode clair ou sombre, sur cet appareil. « Automatique » suit le réglage du téléphone ou de l’ordinateur. Les documents (aperçus, PDF) restent sur fond blanc.">
+          <div className="segment" role="tablist" aria-label="Apparence">
+            {MODES.map((m) => (
+              <button type="button" role="tab" key={m.id} aria-selected={apparence.choix === m.id} onClick={() => apparence.choisir(m.id)}>{m.libelle}</button>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section icone={KeyRound} titre="Sécurité" description="Code PIN de 4 à 6 chiffres, vérifié par le serveur et demandé à chaque ouverture de l’application.">
         <form className="formulaire" onSubmit={changerPin}>

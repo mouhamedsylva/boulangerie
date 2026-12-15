@@ -1,4 +1,6 @@
-:root {
+/* Documents « papier » (aperçus PDF, rapports) : toujours en clair, même en mode sombre */
+:root,
+:root[data-mode='sombre'] .doc {
   /* Surfaces */
   --fond: #f6f5f3;
   --surface: #ffffff;
@@ -35,10 +37,12 @@
   background: var(--fond);
   -webkit-font-smoothing: antialiased;
   font-feature-settings: 'cv11', 'ss01';
+  color-scheme: light;
 }
 
 /* Thème Pâtisserie : appliqué quand l’activité Pâtisserie est choisie (App.jsx) */
-:root[data-theme='patisserie'] {
+:root[data-theme='patisserie'],
+:root[data-theme='patisserie'][data-mode='sombre'] .doc {
   --fond: #f8f4f6;
   --surface-2: #fcf8fa;
   --bordure: #ecdfe5;
@@ -52,6 +56,50 @@
   --lateral: #2b1621;
   --lateral-texte: #bba5b0;
 }
+
+/* ---------- Mode sombre (lib/apparence.js) ----------
+   Les autres couleurs du site sont converties à la compilation (scripts/modeSombre.js). */
+:root[data-mode='sombre'] {
+  --fond: #121110;
+  --surface: #1c1a18;
+  --surface-2: #23211f;
+  --bordure: #33302c;
+  --bordure-forte: #4a453f;
+  --encre: #f4f0ea;
+  --texte: #d8d2ca;
+  --discret: #a49c93;
+  --accent: #c8732c;
+  --accent-fonce: #f0a462;
+  --accent-doux: #33241a;
+  --accent-rgb: 200, 115, 44;
+  --accent-clair: #d9874a;
+  --accent-vif: #f0a462;
+  --lateral: #0c0b0a;
+  --lateral-texte: #a8a29e;
+  --encre-fond: #4a443d;
+  --succes: #4ade80; --succes-fond: #12261a;
+  --avert: #f2b24c;  --avert-fond: #2a2111; --avert-bord: #5a4519;
+  --danger: #f87171; --danger-fond: #2e1515;
+  --ombre: 0 1px 2px rgba(0, 0, 0, .4);
+  --ombre-haute: 0 12px 32px -8px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+}
+:root[data-theme='patisserie'][data-mode='sombre'] {
+  --fond: #141012;
+  --surface-2: #251c20;
+  --bordure: #382a31;
+  --bordure-forte: #523e48;
+  --accent: #b84d74;
+  --accent-fonce: #f29cbd;
+  --accent-doux: #361b27;
+  --accent-rgb: 184, 77, 116;
+  --accent-clair: #d0668f;
+  --accent-vif: #f29cbd;
+  --lateral: #0f090c;
+  --lateral-texte: #bba5b0;
+}
+:root[data-mode='sombre'] .doc { color: var(--texte); color-scheme: light; }
+:root[data-mode='sombre'] img:not([src$='.svg']) { filter: none; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; }

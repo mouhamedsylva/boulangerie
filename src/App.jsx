@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Boxes, CalendarRange, ChartColumn, FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Package, Settings, Truck } from 'lucide-react'
+import { Boxes, CalendarRange, ChartColumn, FileSignature, CalendarClock, CircleCheck, CloudOff, RefreshCw, TriangleAlert, ClipboardPen, Ellipsis, Wallet, Croissant, FileText, LayoutDashboard, Lock, Moon, Package, Settings, Sun, Truck } from 'lucide-react'
 import { useDonnees, useStatutSynchro } from './lib/store'
 import { sauvegardeQuotidienne } from './lib/sauvegardes'
 import Verrou from './components/Verrou'
 import { connexionRequise, enregistrerJeton } from './lib/auth'
 import { reprendreApresConnexion } from './lib/api'
 import SelecteurActivite from './components/SelecteurActivite'
+import { useApparence } from './lib/apparence'
 import { VUES, vueActivite } from './lib/activite'
 import TableauDeBord from './pages/TableauDeBord'
 import Saisie from './pages/Saisie'
@@ -104,6 +105,12 @@ export default function App() {
     if (activite === 'patisserie') document.documentElement.dataset.theme = 'patisserie'
     else delete document.documentElement.dataset.theme
   }, [activite])
+  // Mode clair / sombre : le bouton bascule vers l'autre mode (réglage complet dans Paramètres)
+  const apparence = useApparence()
+  const sombre = apparence.mode === 'sombre'
+  const basculerMode = () => apparence.choisir(sombre ? 'clair' : 'sombre')
+  const IconeMode = sombre ? Sun : Moon
+  const libelleMode = sombre ? 'Mode clair' : 'Mode sombre'
   const [menuPlus, setMenuPlus] = useState(false)
   const [, setHorloge] = useState(0)
   useEffect(() => {
@@ -162,6 +169,7 @@ export default function App() {
         </nav>
         <div className="barre-laterale-pied">
           <EtatSauvegarde heure={heure} />
+          <button onClick={basculerMode}><IconeMode size={16} /> {libelleMode}</button>
           <button onClick={verrouiller}><Lock size={16} /> Verrouiller</button>
         </div>
       </aside>
@@ -172,7 +180,10 @@ export default function App() {
             <span className="logo"><Croissant size={18} /></span>
             <strong>{nom}</strong>
           </div>
-          <button className="btn-icone" onClick={verrouiller} aria-label="Verrouiller"><Lock size={18} /></button>
+          <div className="barre-mobile-actions">
+            <button className="btn-icone" onClick={basculerMode} aria-label={libelleMode} title={libelleMode}><IconeMode size={18} /></button>
+            <button className="btn-icone" onClick={verrouiller} aria-label="Verrouiller"><Lock size={18} /></button>
+          </div>
         </header>
 
         <main className="contenu">
@@ -188,7 +199,7 @@ export default function App() {
           {page === 'decharges' && <Decharges {...propsActivite} />}
           {page === 'stock' && <Stock {...props} />}
           {page === 'previsions' && <Previsions {...propsActivite} />}
-          {page === 'parametres' && <Parametres {...props} onVerrouiller={verrouiller} />}
+          {page === 'parametres' && <Parametres {...props} onVerrouiller={verrouiller} apparence={apparence} />}
         </main>
       </div>
 

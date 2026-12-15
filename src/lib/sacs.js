@@ -1,7 +1,7 @@
 // Sacs de pains invendus (50 kg) vendus : un suivi par jour, à part.
-// donnees.sacs = [{ id: 'AAAA-MM-JJ', date, sacs, prix }] (prix = prix d'un sac, 1 200 FCFA par défaut)
+// donnees.sacs = [{ id: 'AAAA-MM-JJ', date, sacs, prix }] (prix = prix d'un sac, 1 000 FCFA par défaut)
 // Cet argent n'entre ni dans les ventes (chiffre d'affaires) ni dans la caisse.
-export const PRIX_SAC = 1200
+export const PRIX_SAC = 1000
 export const POIDS_SAC = 50 // kg
 
 // Sacs vendus le jour, ou null

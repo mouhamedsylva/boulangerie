@@ -19,6 +19,13 @@ La boulangerie et la pâtisserie sont **deux activités séparées**. En haut du
 - La **farine** est un **stock commun** : les sacs achetés servent aux deux activités. Vous entrez une fois le poids total de farine en stock ; ensuite, les kilos utilisés chaque jour par chaque activité sont retirés automatiquement.
 - La **clôture de la journée** et les **rapports WhatsApp** portent sur les deux activités : ventes, caisse et dépenses de chacune, dépenses communes, puis le résultat global.
 
+### Mode sombre
+L’application peut s’afficher en **mode sombre** (fond noir, plus reposant le soir) :
+- bouton **Mode sombre / Mode clair** en bas du menu à gauche, ou l’icône soleil/lune en haut de l’écran sur téléphone ;
+- **Paramètres › Apparence** : **Clair**, **Sombre** ou **Automatique** (suit le réglage du téléphone ou de l’ordinateur ; c’est le choix par défaut).
+
+Le choix est gardé **sur chaque appareil**. Les documents (aperçus, PDF, décharges) restent toujours sur fond blanc, pour l’impression.
+
 ## 2. Tableau de bord
 Page d'accueil : chiffre d'affaires du jour (comparé à la veille), pains vendus, stock restant, chiffre d'affaires du mois, graphique des 7 derniers jours et ventes par produit. Une carte **Bilan du mois** indique les ventes, les dépenses et le résultat (ventes − dépenses). Les alertes de stock y apparaissent, ainsi que les messages d’abonnement : **abonnement terminé** (rouge) et **abonnement bientôt terminé** (orange, 3 pains restants ou moins). Les **livraisons à faire aujourd’hui** (bleu) et les **livraisons en retard** (rouge) y sont aussi signalées.
 
@@ -153,7 +160,7 @@ Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une d
 
    Chaque champ peut être rempli seul. Videz un champ pour retirer sa saisie.
 8. **Repas du personnel** (facultatif) : notez la somme prise pour le **petit-déjeuner** et pour le **déjeuner** du personnel, en FCFA. Laissez vide s’il n’y a rien. Le total est **retiré de la vente totale de pain** du jour : chiffre d’affaires, « Total vendu » de l’inventaire et du PDF, bilan du mois, rapports WhatsApp et argent attendu en caisse. Le détail par produit reste le montant vendu avant déduction ; la ligne « Repas du personnel » apparaît dans la synthèse.
-9. **Invendus et pertes** (sous le tableau) : pour chaque produit, indiquez en pains ce que deviennent les pains restants : **Jetés**, **Donnés**, **Mis en sac** (sacs de 50 kg) et **Transformés** (chapelure, pain perdu…). La colonne **Sans destination** montre ce qui n’est pas encore renseigné. Les **pertes** = (jetés + donnés) × prix du pain. En dessous, **Sacs de pains invendus vendus** : le jour où vous vendez des sacs, notez le **nombre de sacs** (le **prix d’un sac** est de 1 200 FCFA par défaut, modifiable). Deux cartes affichent les **sacs vendus** et le **prix total**. Cet argent est **compté dans le chiffre d’affaires du jour** (ligne « Sacs de pains invendus » dans la clôture, les rapports et les statistiques) et dans l’**argent attendu en caisse** (ligne « Sacs de pains invendus » du Total de caisse). L’**Inventaire** (page, aperçu et PDF) reprend les pains invendus par produit (avec leur total) et les sacs vendus sur la période (nombre, prix total, détail par jour).
+9. **Invendus et pertes** (sous le tableau) : pour chaque produit, indiquez en pains ce que deviennent les pains restants : **Jetés**, **Donnés**, **Mis en sac** (sacs de 50 kg) et **Transformés** (chapelure, pain perdu…). La colonne **Sans destination** montre ce qui n’est pas encore renseigné. Les **pertes** = (jetés + donnés) × prix du pain. En dessous, **Sacs de pains invendus vendus** : le jour où vous vendez des sacs, notez le **nombre de sacs** (le **prix d’un sac** est de 1 000 FCFA par défaut, modifiable). Deux cartes affichent les **sacs vendus** et le **prix total**. Cet argent est **compté dans le chiffre d’affaires du jour** (ligne « Sacs de pains invendus » dans la clôture, les rapports et les statistiques) et dans l’**argent attendu en caisse** (ligne « Sacs de pains invendus » du Total de caisse). L’**Inventaire** (page, aperçu et PDF) reprend les pains invendus par produit (avec leur total) et les sacs vendus sur la période (nombre, prix total, détail par jour).
 
 Tout est **enregistré automatiquement** : il n'y a pas de bouton « Enregistrer ».
 
