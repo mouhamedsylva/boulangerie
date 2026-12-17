@@ -4,7 +4,7 @@ import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, f
 import { ORIGINES_LIVRAISON, calculLivraisons, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsParClient, livraisonsPeriode, livresParProduit, montantBoutique, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
 import { avecFarine, avecFarineCar, farineCars, farineDuJour, formatKg, kgActivite, libelleSacs } from '../lib/farine'
-import { avecPatisserie, motArticle } from '../lib/activite'
+import { activiteProduit, avecPatisserie, motArticle } from '../lib/activite'
 import { calculateurStock, depuisKg, matiereFarine, stockFarineA } from '../lib/stock'
 import { nouvelId } from '../lib/store'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
@@ -224,7 +224,8 @@ function FormStockFarine({ complet, setDonnees, date, apres, utilise, onFermer }
 
 // Tableau d'un car (matin ou soir) : production et ventes des produits à deux cars.
 // Les autres produits (une seule production par jour) se saisissent dans la vue « Journée ».
-function TableauCar({ car, lignes, produits, verrouille, modifier, basculerDeuxCars, mot }) {
+// produits : produits de la boulangerie (les seuls à pouvoir avoir deux cars) ; autres : la pâtisserie est affichée aussi
+function TableauCar({ car, lignes, produits, autres, verrouille, modifier, basculerDeuxCars, mot }) {
   const libelle = libelleCar(car)
   const rangs = lignes.filter((l) => l.cars).map((l) => ({ l, c: l.cars.find((x) => x.id === car) }))
   const total = rangs.reduce(
@@ -305,9 +306,9 @@ function TableauCar({ car, lignes, produits, verrouille, modifier, basculerDeuxC
           </table>
         </div>
       )}
-      {uneProduction.length > 0 && (
+      {(uneProduction.length > 0 || autres) && (
         <p className="aide aide-cars">
-          Une seule production par jour, à saisir dans « Journée » : {uneProduction.map((p) => p.nom).join(', ')}.
+          Une seule production par jour, à saisir dans « Journée » : {[...uneProduction.map((p) => p.nom), ...(autres ? ['la pâtisserie'] : [])].join(', ')}.
           Le montant ci-dessus ne compte que les ventes de la boutique de ce car ; les livraisons et le total du jour sont dans « Journée ».
         </p>
       )}
@@ -321,7 +322,10 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
   const [recap, setRecap] = useState(false)
   const [caisse, setCaisse] = useState(false)
   // Car affiché : car du matin, car du soir ou journée (mémorisé pendant la session)
-  const [vueCar, setVueCarEtat] = useState(() => sessionStorage.getItem('saisie-car') || carParDefaut())
+  const [vueCarChoisie, setVueCarEtat] = useState(() => sessionStorage.getItem('saisie-car') || carParDefaut())
+  // Les cars ne concernent que la boulangerie : en vue Pâtisserie, toujours la journée
+  const avecCarsVue = donnees.activite !== 'patisserie'
+  const vueCar = avecCarsVue ? vueCarChoisie : 'journee'
   const setVueCar = (v) => { sessionStorage.setItem('saisie-car', v); setVueCarEtat(v) }
   const fermerCaisse = useCallback(() => setCaisse(false), [])
   const verrouille = estCloture(donnees, date)
@@ -526,7 +530,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
 
       <JournalJour donnees={donnees} date={date} />
 
-      {produits.length > 0 && (
+      {avecCarsVue && produits.length > 0 && (
         <section className="carte selecteur-car">
           <div className="segment" role="tablist" aria-label="Car affiché">
             {VUES_CAR.map((v) => (
@@ -577,7 +581,8 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
             action={<button className="btn btn-principal" onClick={() => allerA('produits')}>Gérer les produits</button>}
           />
         ) : vueCar !== 'journee' ? (
-          <TableauCar car={vueCar} lignes={lignes} produits={produits.filter((p) => p.actif)} verrouille={verrouille}
+          <TableauCar car={vueCar} lignes={lignes} produits={produits.filter((p) => p.actif && activiteProduit(p) === 'boulangerie')}
+            autres={produits.filter((p) => p.actif && activiteProduit(p) === 'patisserie').length > 0} verrouille={verrouille}
             modifier={modifier} basculerDeuxCars={basculerDeuxCars} mot={motArticle(donnees)} />
         ) : (
           <div className="tableau-conteneur">

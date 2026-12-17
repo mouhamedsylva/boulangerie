@@ -1,9 +1,12 @@
+import { activiteProduit } from './activite'
+
 // Production en deux cars (fournées) : car du matin et car du soir.
 // Un produit « à deux cars » (produit.deuxCars) a, chaque jour, une production et des ventes
 // par car : saisies[date][produitId].cars = { matin: { fabrique, vendu }, soir: { fabrique, vendu } }.
 // fabrique et vendu de la saisie restent la SOMME des deux cars : l'inventaire, les statistiques,
 // la clôture et le serveur continuent de lire ces totaux sans changement.
 // Les autres produits (Pains Riches, Petits Pains…) ont une seule production par jour.
+// Les cars ne concernent que la boulangerie : la pâtisserie a toujours une seule production.
 // Une livraison indique son car (livraison.car, « matin » par défaut pour les anciens bons).
 
 export const CARS = [
@@ -12,7 +15,7 @@ export const CARS = [
 ]
 export const libelleCar = (id) => CARS.find((c) => c.id === id)?.libelle || 'Car du matin'
 
-export const aDeuxCars = (produit) => produit?.deuxCars === true
+export const aDeuxCars = (produit) => produit?.deuxCars === true && activiteProduit(produit) === 'boulangerie'
 export const carLivraison = (l) => (l?.car === 'soir' ? 'soir' : 'matin')
 // Car proposé par défaut à la caisse : le matin jusqu'à 15 h
 export const carParDefaut = (heure = new Date().getHours()) => (heure < 15 ? 'matin' : 'soir')

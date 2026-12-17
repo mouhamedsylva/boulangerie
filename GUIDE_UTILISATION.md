@@ -167,7 +167,7 @@ Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une d
 Tout est **enregistré automatiquement** : il n'y a pas de bouton « Enregistrer ».
 
 ### Car du matin et car du soir
-Certains pains sont produits en **deux cars** : le car du matin et le car du soir (par exemple Pains Longs et Pains Courts Campes). Les autres (Pains Riches, Petits Pains, Pains Gassama…) ont **une seule production** par jour.
+Certains pains sont produits en **deux cars** : le car du matin et le car du soir (par exemple Pains Longs et Pains Courts Campes). Les autres (Pains Riches, Petits Pains, Pains Gassama…) ont **une seule production** par jour. Les cars ne concernent que la **boulangerie** : la pâtisserie a toujours une seule production (en vue Pâtisserie, le sélecteur de car n’apparaît pas).
 - **Saisie journalière** : en haut de la page (au-dessus de la farine), choisissez **Car du matin**, **Car du soir** ou **Journée**.
   - **Farine utilisée** : dans *Car du matin* / *Car du soir*, notez les kilos de farine de ce car ; la farine de la journée (et donc le stock) est la somme des deux. Dans *Journée*, elle s’affiche en lecture seule (« car du matin … + car du soir … ») ; la farine de la pâtisserie se saisit dans *Journée*.
   - *Car du matin* / *Car du soir* : production (Boutique), ventes, restant, livraisons et montant de ce car, pour les produits à deux cars. Touchez sous le sélecteur les produits qui ont deux cars (ex. Pains Longs, Pains Courts Campes) ; touchez-les de nouveau pour revenir à une seule production.
