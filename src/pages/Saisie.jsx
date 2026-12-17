@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Store, Truck, TriangleAlert, Wheat } from 'lucide-react'
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
 import { ORIGINES_LIVRAISON, calculLivraisons, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsParClient, livraisonsPeriode, livresParProduit, montantBoutique, resumeLignes, resumeSorties } from '../lib/livraisons'
@@ -19,6 +19,11 @@ import { sacsPeriode } from '../lib/sacs'
 import ClotureJournee from '../components/ClotureJournee'
 import EtatCloture from '../components/EtatCloture'
 import { JournalJour } from '../components/Journal'
+import { CARS, aDeuxCars, avecCar, carLivraison, carParDefaut, carsDe, libelleCar } from '../lib/cars'
+
+const LIVRES_VIDE = { quantite: 0, montant: 0, boutique: 0, retour: 0, details: [], sorties: [], parCar: { matin: { quantite: 0, montant: 0, boutique: 0, retour: 0 }, soir: { quantite: 0, montant: 0, boutique: 0, retour: 0 } } }
+// Vues du tableau de saisie : un car, ou la journée entière (tous les produits, totaux)
+const VUES_CAR = [...CARS.map((c) => ({ id: c.id, libelle: c.libelle })), { id: 'journee', libelle: 'Journée' }]
 
 const CHAMPS = [
   ['fabrique', 'Boutique'],
@@ -204,11 +209,107 @@ function FormStockFarine({ complet, setDonnees, date, apres, utilise, onFermer }
   )
 }
 
+// Tableau d'un car (matin ou soir) : production et ventes des produits à deux cars.
+// Les autres produits (une seule production par jour) se saisissent dans la vue « Journée ».
+function TableauCar({ car, lignes, produits, verrouille, modifier, basculerDeuxCars, mot }) {
+  const libelle = libelleCar(car)
+  const rangs = lignes.filter((l) => l.cars).map((l) => ({ l, c: l.cars.find((x) => x.id === car) }))
+  const total = rangs.reduce(
+    (t, { l, c }) => ({
+      fabrique: t.fabrique + (c.valeurs.fabrique || 0), vendu: t.vendu + (c.valeurs.vendu || 0), restant: t.restant + c.restant,
+      livre: t.livre + c.livre, montant: t.montant + (c.valeurs.vendu || 0) * l.prix,
+    }),
+    { fabrique: 0, vendu: 0, restant: 0, livre: 0, montant: 0 },
+  )
+  const avecLivre = total.livre > 0
+  const uneProduction = produits.filter((p) => !aDeuxCars(p))
+  return (
+    <>
+      <div className="choix-deux-cars">
+        <span>Produits à deux cars :</span>
+        <div className="puces-articles">
+          {produits.map((p) => (
+            <button key={p.id} type="button" className={`puce${aDeuxCars(p) ? ' active' : ''}`} aria-pressed={aDeuxCars(p)}
+              disabled={verrouille} onClick={() => basculerDeuxCars(p)}>{p.nom}</button>
+          ))}
+        </div>
+      </div>
+      {rangs.length === 0 ? (
+        <Vide icone={PackageOpen} titre="Aucun produit à deux cars"
+          texte={`Touchez ci-dessus les ${mot}s produits au car du matin et au car du soir (ex. Pains Longs). Les autres se saisissent dans « Journée ».`} />
+      ) : (
+        <div className="tableau-conteneur">
+          <table className="tableau tableau-saisie">
+            <thead>
+              <tr>
+                <th>Produit · {libelle.toLowerCase()}</th>
+                <th className="num">Prix unitaire</th>
+                {CHAMPS.map(([, l]) => <th key={l} className="num col-saisie">{l}</th>)}
+                <th className="num">Restant</th>
+                {avecLivre && <th className="num">Livré</th>}
+                <th className="num">Montant</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rangs.map(({ l, c }) => (
+                <tr key={l.p.id} className={c.depassement ? 'ligne-alerte' : ''}>
+                  <td className="col-produit">
+                    <div className="cellule-produit">
+                      <VisuelProduit produit={l.p} className="miniature-produit" />
+                      <span className="nom">{l.p.nom}</span>
+                    </div>
+                  </td>
+                  <td className="num" data-label="Prix unitaire">{formatFCFA(l.prix)}</td>
+                  {CHAMPS.map(([champ, lib]) => (
+                    <td key={champ} className="num col-saisie" data-label={lib}>
+                      <input className="champ-quantite" type="number" inputMode="numeric" min="0" step="1" placeholder="0"
+                        aria-label={`${lib} — ${l.p.nom}, ${libelle.toLowerCase()}`}
+                        value={c.valeurs[champ] ?? ''} disabled={verrouille}
+                        onFocus={(e) => e.target.select()} onChange={(e) => modifier(l.p, champ, e.target.value, car)} />
+                    </td>
+                  ))}
+                  <td className="num" data-label="Restant">
+                    {c.depassement ? <Badge ton="avertissement" icone={TriangleAlert}>{formatNombre(c.restant)}</Badge> : formatNombre(c.restant)}
+                    {c.livreBoutique > 0 && <span className="sous-texte">dont {formatNombre(c.livreBoutique)} pour les livraisons</span>}
+                    {c.retour > 0 && <span className="sous-texte">dont {formatNombre(c.retour)} retourné{c.retour > 1 ? 's' : ''}</span>}
+                  </td>
+                  {avecLivre && <td className="num" data-label="Livré">{c.livre ? formatNombre(c.livre) : <span className="discret">—</span>}</td>}
+                  <td className="num fort" data-label="Montant">{formatFCFA((c.valeurs.vendu || 0) * l.prix)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total {libelle.toLowerCase()}</td>
+                <td className="num masque-mobile"></td>
+                <td className="num" data-label="Boutique">{formatNombre(total.fabrique)}</td>
+                <td className="num" data-label="Vendu">{formatNombre(total.vendu)}</td>
+                <td className="num" data-label="Restant">{formatNombre(total.restant)}</td>
+                {avecLivre && <td className="num" data-label="Livré">{formatNombre(total.livre)}</td>}
+                <td className="num" data-label="Montant">{formatFCFA(total.montant)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      {uneProduction.length > 0 && (
+        <p className="aide aide-cars">
+          Une seule production par jour, à saisir dans « Journée » : {uneProduction.map((p) => p.nom).join(', ')}.
+          Le montant ci-dessus ne compte que les ventes de la boutique de ce car ; les livraisons et le total du jour sont dans « Journée ».
+        </p>
+      )}
+    </>
+  )
+}
+
 // Saisie quotidienne : fabriqué et vendu par produit
 export default function Saisie({ donnees, setDonnees, allerA }) {
   const [date, setDate] = useState(aujourdhui())
   const [recap, setRecap] = useState(false)
   const [caisse, setCaisse] = useState(false)
+  // Car affiché : car du matin, car du soir ou journée (mémorisé pendant la session)
+  const [vueCar, setVueCarEtat] = useState(() => sessionStorage.getItem('saisie-car') || carParDefaut())
+  const setVueCar = (v) => { sessionStorage.setItem('saisie-car', v); setVueCarEtat(v) }
   const fermerCaisse = useCallback(() => setCaisse(false), [])
   const verrouille = estCloture(donnees, date)
   // Invendus de la veille revendus aujourd’hui (prix réduit)
@@ -237,15 +338,26 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
 
   const lignes = produits.map((p) => {
     const s = duJour[p.id] || { fabrique: 0, vendu: 0 }
-    const liv = livres.get(p.id) || { quantite: 0, montant: 0, boutique: 0, details: [], sorties: [] }
+    const liv = livres.get(p.id) || LIVRES_VIDE
     // Disponible à la vente = boutique − livraisons prises dans le stock de la boutique
     const disponible = (s.fabrique || 0) - liv.boutique
     const prix = s.prixVente ?? p.prix
     const rv = revente.get(p.id) || { quantite: 0, montant: 0 }
+    // Produit à deux cars : production, ventes et restant de chaque car
+    const cars = aDeuxCars(p)
+      ? CARS.map((c) => {
+          const v = carsDe(s)[c.id]
+          const pc = liv.parCar[c.id]
+          const dispo = (v.fabrique || 0) - pc.boutique
+          return { ...c, valeurs: v, livre: pc.quantite, livreBoutique: pc.boutique, retour: pc.retour, depassement: (v.vendu || 0) > dispo, restant: dispo - (v.vendu || 0) + pc.retour }
+        })
+      : null
     return {
+      cars, retour: liv.retour,
       p, s, disponible, prix, livre: liv.quantite, livreBoutique: liv.boutique, detailsLivraisons: liv.details, sortiesLivraisons: liv.sorties, revendu: rv.quantite,
-      depassement: (s.vendu || 0) > disponible,
-      restant: disponible - (s.vendu || 0),
+      depassement: cars ? cars.some((c) => c.depassement) : (s.vendu || 0) > disponible,
+      // Les pains retournés par les clients reviennent dans le restant (invendus)
+      restant: disponible - (s.vendu || 0) + liv.retour,
       montant: (s.vendu || 0) * prix + liv.montant + rv.montant,
       montantRevente: rv.montant,
       montantLivre: liv.montant,
@@ -278,15 +390,30 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
       ),
     }))
   }
-  const lignesCalcul = lignes.filter((l) => l.livre > 0 || l.livreBoutique > 0)
+  // Car d'où partent les pains d'une livraison (produits à deux cars)
+  function choisirCar(id, car) {
+    setDonnees((d) => ({
+      ...d,
+      livraisons: (d.livraisons || []).map((l) =>
+        l.id === id && carLivraison(l) !== car ? { ...l, car, historique: [...(l.historique || []), evenement(`Pains du ${libelleCar(car).toLowerCase()}`)] } : l,
+      ),
+    }))
+  }
+  const avecCars = (l) => l.lignes.some((x) => aDeuxCars(donnees.produits.find((p) => p.id === x.produitId)))
+  const lignesCalcul = lignes.filter((l) => l.livre > 0 || l.livreBoutique > 0 || l.retour > 0)
 
-  function modifier(produit, champ, valeur) {
+  // car : 'matin' | 'soir' pour un produit à deux cars (les totaux du jour sont recalculés)
+  function modifier(produit, champ, valeur, car) {
     // Champ vidé = non saisi ; « 0 » tapé = zéro saisi (affiché comme tel)
     const n = valeur === '' ? undefined : Math.max(0, parseInt(valeur, 10) || 0)
     setDonnees((d) => {
       const jour = { ...(d.saisies[date] || {}) }
-      const suivant = { ...(jour[produit.id] || {}), [champ]: n }
-      if (n === undefined) delete suivant[champ]
+      let suivant
+      if (car) suivant = avecCar(jour[produit.id], car, champ, n)
+      else {
+        suivant = { ...(jour[produit.id] || {}), [champ]: n }
+        if (n === undefined) delete suivant[champ]
+      }
       // Le prix est figé à la première vente : un changement de prix
       // ultérieur ne modifie pas les ventes passées.
       if (champ === 'vendu' && n > 0 && suivant.prixVente == null) suivant.prixVente = produit.prix
@@ -295,13 +422,23 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
     })
   }
 
+  // Produit à deux cars (matin et soir) ou à une seule production : choisi dans la saisie
+  function basculerDeuxCars(produit) {
+    setDonnees((d) => ({ ...d, produits: d.produits.map((p) => (p.id === produit.id ? { ...p, deuxCars: !aDeuxCars(p) } : p)) }))
+  }
+
   function reprendreProductionVeille() {
     setDonnees((d) => {
       const jour = { ...(d.saisies[date] || {}) }
       for (const p of produits) {
         const qte = veille[p.id]?.fabrique
         if (qte > 0 && !(jour[p.id]?.fabrique > 0)) {
-          jour[p.id] = { ...(jour[p.id] || {}), fabrique: qte }
+          if (aDeuxCars(p)) {
+            const hier = carsDe(veille[p.id])
+            let s = jour[p.id]
+            for (const c of CARS) if (hier[c.id].fabrique > 0) s = avecCar(s, c.id, 'fabrique', hier[c.id].fabrique)
+            jour[p.id] = s
+          } else jour[p.id] = { ...(jour[p.id] || {}), fabrique: qte }
         }
       }
       return { ...d, saisies: { ...d.saisies, [date]: jour } }
@@ -406,6 +543,19 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
           )}
         </div>
 
+        {produits.length > 0 && (
+          <div className="selecteur-car">
+            <div className="segment" role="tablist" aria-label="Car affiché">
+              {VUES_CAR.map((v) => (
+                <button type="button" role="tab" key={v.id} aria-selected={vueCar === v.id} onClick={() => setVueCar(v.id)}>{v.libelle}</button>
+              ))}
+            </div>
+            <span className="aide">{vueCar === 'journee'
+              ? 'Tous les produits et le total de la journée (car du matin + car du soir).'
+              : `Production et ventes du ${libelleCar(vueCar).toLowerCase()}.`}</span>
+          </div>
+        )}
+
         {produits.length === 0 ? (
           <Vide
             icone={PackageOpen}
@@ -413,6 +563,9 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
             texte={`Ajoutez vos ${motArticle(donnees)}s dans le catalogue pour commencer la saisie.`}
             action={<button className="btn btn-principal" onClick={() => allerA('produits')}>Gérer les produits</button>}
           />
+        ) : vueCar !== 'journee' ? (
+          <TableauCar car={vueCar} lignes={lignes} produits={produits.filter((p) => p.actif)} verrouille={verrouille}
+            modifier={modifier} basculerDeuxCars={basculerDeuxCars} mot={motArticle(donnees)} />
         ) : (
           <div className="tableau-conteneur">
             <table className="tableau tableau-saisie">
@@ -427,8 +580,9 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                 </tr>
               </thead>
               <tbody>
-                {lignes.map(({ p, s, prix, livre, livreBoutique, depassement, restant, montant, montantLivre }) => (
-                  <tr key={p.id} className={depassement ? 'ligne-alerte' : ''}>
+                {lignes.map(({ p, s, prix, livre, livreBoutique, retour, depassement, restant, montant, montantLivre, cars }) => (
+                  <Fragment key={p.id}>
+                  <tr className={`${depassement ? 'ligne-alerte' : ''}${cars ? ' ligne-deux-cars' : ''}`}>
                     <td className="col-produit">
                       <div className="cellule-produit">
                         <VisuelProduit produit={p} className="miniature-produit" />
@@ -440,7 +594,12 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                       {formatFCFA(prix)}
                       {s.prixVente != null && s.prixVente !== p.prix && <span className="sous-texte">prix du jour</span>}
                     </td>
-                    {CHAMPS.map(([champ, libelle]) => (
+                    {cars ? CHAMPS.map(([champ, libelle]) => (
+                      <td key={champ} className="num col-saisie total-cars" data-label={`${libelle} (2 cars)`}>
+                        {s[champ] != null ? formatNombre(s[champ]) : <span className="discret">—</span>}
+                        <span className="sous-texte">{cars.map((c) => `${c.court} ${formatNombre(c.valeurs[champ] || 0)}`).join(' + ')}</span>
+                      </td>
+                    )) : CHAMPS.map(([champ, libelle]) => (
                       <td key={champ} className="num col-saisie" data-label={libelle}>
                         <input
                           className="champ-quantite"
@@ -463,13 +622,15 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                       ) : (
                         <span className={restant === 0 && s.fabrique ? 'discret' : ''}>{formatNombre(restant)}</span>
                       )}
-                      {livreBoutique > 0 && <span className="sous-texte">dont {formatNombre(livreBoutique)} pour les livraisons</span>}
+                      {!cars && livreBoutique > 0 && <span className="sous-texte">dont {formatNombre(livreBoutique)} pour les livraisons</span>}
+                      {!cars && retour > 0 && <span className="sous-texte">dont {formatNombre(retour)} retourné{retour > 1 ? 's' : ''}</span>}
                     </td>
                     {avecLivraisons && (
                       <td className="num" data-label="Livré">{livre ? formatNombre(livre) : <span className="discret">—</span>}</td>
                     )}
                     <td className="num fort" data-label="Montant">{formatFCFA(montantBoutique({ montant, montantLivre }))}</td>
                   </tr>
+                  </Fragment>
                 ))}
               </tbody>
               <tfoot>
@@ -486,7 +647,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                   {livraisonsParClient(lignes.flatMap((l) => l.detailsLivraisons)).map((c) => (
                     <tr className="ligne-recap" key={c.client}>
                       <td colSpan={5}>
-                        + Livraison {c.client} ({formatNombre(c.quantite)} {motArticle(donnees)}{c.quantite > 1 ? 's' : ''})
+                        + Livraison {c.client} ({formatNombre(c.quantite)} {motArticle(donnees)}{c.quantite > 1 ? 's' : ''}{c.retour > 0 ? `, ${formatNombre(c.retour)} retourné${c.retour > 1 ? 's' : ''} déduit${c.retour > 1 ? 's' : ''}` : ''})
                         {c.montant === 0 && <small className="discret"> · prix 0 FCFA, non compté</small>}
                       </td>
                       <td className="num masque-mobile">{formatNombre(c.quantite)}</td>
@@ -510,7 +671,7 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
               {lignesCalcul.map((l) => (
                 <li key={l.p.id}>
                   <span className="nom">{l.p.nom}</span>
-                  <span>Restant : {calculRestant({ fabrique: l.s.fabrique, vendu: l.s.vendu, sorties: l.sortiesLivraisons, restant: l.restant })}</span>
+                  <span>Restant : {calculRestant({ fabrique: l.s.fabrique, vendu: l.s.vendu, sorties: l.sortiesLivraisons, retour: l.retour, restant: l.restant })}</span>
                   <span>Montant : {calculMontant({ vendu: l.s.vendu || 0, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente })}</span>
                   {l.livre > 0 && <span>Livraisons, comptées à part : {calculLivraisons({ montantLivre: l.montantLivre, details: l.detailsLivraisons })}</span>}
                 </li>
@@ -542,6 +703,14 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
                     </span>
                   </div>
                   <div className="origine-choix">
+                    {avecCars(l) && (
+                      <div className="segment" role="tablist" aria-label={`Car — ${l.client}`}>
+                        {CARS.map((c) => (
+                          <button type="button" role="tab" key={c.id} aria-selected={carLivraison(l) === c.id}
+                            disabled={verrouille} onClick={() => choisirCar(l.id, c.id)}>{c.libelle}</button>
+                        ))}
+                      </div>
+                    )}
                     {choix === null && <Badge ton="avertissement">À choisir</Badge>}
                     <div className="segment" role="tablist" aria-label={`Origine des ${motArticle(donnees)}s — ${l.client}`}>
                       {ORIGINES_LIVRAISON.map((o) => (

@@ -5,7 +5,9 @@ import { wavePeriode } from './wave'
 import { sacsPeriode } from './sacs'
 
 // Calcule l'inventaire par produit sur une période [debut, fin] (dates AAAA-MM-JJ)
-// Stock restant = fabriqué − vendu − livraisons prises dans le stock de la boutique.
+// Stock restant = fabriqué − vendu − livraisons prises dans le stock de la boutique
+//                 + pains retournés par les clients (ils reviennent comme invendus).
+// livreBoutique = pains de la boutique partis en livraison, retours déduits.
 // Les livraisons « produits à part » (commandées la veille) ne sortent pas de ce stock.
 // Montant = ventes boutique (prix enregistré au moment de la vente)
 //         + livraisons effectuées (prix figé sur le bon de livraison)
@@ -17,7 +19,7 @@ export function calculerInventaire(donnees, debut, fin) {
   const lignes = new Map()
   const ligne = (produit) => {
     if (!lignes.has(produit.id)) {
-      lignes.set(produit.id, { produit, fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, detailsLivraisons: [], sortiesLivraisons: [], montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0, prix: new Set() })
+      lignes.set(produit.id, { produit, fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, retour: 0, detailsLivraisons: [], sortiesLivraisons: [], montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0, prix: new Set() })
     }
     return lignes.get(produit.id)
   }
@@ -42,7 +44,8 @@ export function calculerInventaire(donnees, debut, fin) {
     if (!produit) continue
     const l = ligne(produit)
     l.livre += liv.quantite
-    l.livreBoutique += liv.boutique
+    l.livreBoutique += liv.boutique - liv.retour
+    l.retour += liv.retour
     l.detailsLivraisons.push(...liv.details)
     l.sortiesLivraisons.push(...liv.sorties)
     l.montantLivre += liv.montant
@@ -73,6 +76,7 @@ export function calculerInventaire(donnees, debut, fin) {
       livre: l.livre,
       sortis: l.vendu + l.livre,
       livreBoutique: l.livreBoutique,
+      retour: l.retour,
       detailsLivraisons: l.detailsLivraisons,
       sortiesLivraisons: l.sortiesLivraisons,
       restant: l.fabrique - l.vendu - l.livreBoutique,
@@ -89,6 +93,7 @@ export function calculerInventaire(donnees, debut, fin) {
       vendu: t.vendu + l.vendu,
       livre: t.livre + l.livre,
       livreBoutique: t.livreBoutique + l.livreBoutique,
+      retour: t.retour + l.retour,
       sortis: t.sortis + l.sortis,
       restant: t.restant + l.restant,
       montant: t.montant + l.montant,
@@ -96,7 +101,7 @@ export function calculerInventaire(donnees, debut, fin) {
       revendu: t.revendu + l.revendu,
       montantRevente: t.montantRevente + l.montantRevente,
     }),
-    { fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, sortis: 0, restant: 0, montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0 },
+    { fabrique: 0, vendu: 0, livre: 0, livreBoutique: 0, retour: 0, sortis: 0, restant: 0, montant: 0, montantLivre: 0, revendu: 0, montantRevente: 0 },
   )
 
   // Sacs de pains invendus vendus : comptés dans les ventes (et la caisse), pas dans les lignes produits

@@ -1,7 +1,7 @@
 import { calculLivraisons, calculMontant, calculRestant } from './livraisons'
 import { bornesPeriode, formatMois, formatNombre, formatPourcent, parseISODate } from './format'
 import { depensesPayees, depensesPeriode } from './depenses'
-import { estPayee } from './livraisons'
+import { estPayee, montantLivraison } from './livraisons'
 import { detailRestant, formatKg, libelleSacs } from './farine'
 import { Mots } from './activite'
 
@@ -42,16 +42,16 @@ export function observations(lignes) {
 }
 
 export const RAPPEL_CALCUL =
-  'Stock restant = boutique - vendu - livraisons prises dans le stock de la boutique ; les livraisons « produits à part » ne touchent pas ce stock. Le montant d’un produit = ventes de la boutique ; les livraisons sont ajoutées sous le total. Montants calculés au prix en vigueur au moment de chaque vente ou livraison.'
+  'Stock restant = boutique - vendu - livraisons prises dans le stock de la boutique ; les livraisons « produits à part » ne touchent pas ce stock ; les pains retournés par les clients y reviennent (invendus) et sont déduits des livraisons. Le montant d’un produit = ventes de la boutique ; les livraisons sont ajoutées sous le total. Montants calculés au prix en vigueur au moment de chaque vente ou livraison.'
 
 // Détail du calcul des lignes ayant des livraisons (restant et montant)
 export function calculsLivraisons(lignes) {
   return lignes
-    .filter((l) => l.livre > 0)
+    .filter((l) => l.livre > 0 || l.retour > 0)
     .map((l) => ({
       id: l.id,
       nom: l.nom,
-      restant: calculRestant({ fabrique: l.fabrique, vendu: l.vendu, sorties: l.sortiesLivraisons, restant: l.restant }),
+      restant: calculRestant({ fabrique: l.fabrique, vendu: l.vendu, sorties: l.sortiesLivraisons, retour: l.retour, restant: l.restant }),
       montant: calculMontant({ vendu: l.vendu, prix: l.prix, montant: l.montant, montantLivre: l.montantLivre, montantRevente: l.montantRevente }),
       livraisons: calculLivraisons({ montantLivre: l.montantLivre, details: l.detailsLivraisons }),
     }))
@@ -79,7 +79,7 @@ export function depensesDuMois(donnees, debut, fin) {
 export function sectionsComplementaires(abonnements = [], depenses = [], livraisons = []) {
   const totalAbonnements = abonnements.reduce((t, a) => t + a.montant, 0)
   const totalDepenses = depenses.reduce((t, d) => t + d.montant, 0)
-  const montant = (l) => l.lignes.reduce((t, x) => t + x.quantite * x.prix, 0)
+  const montant = montantLivraison
   return {
     abonnements,
     depenses,

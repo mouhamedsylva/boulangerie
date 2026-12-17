@@ -57,47 +57,45 @@
   --lateral-texte: #bba5b0;
 }
 
-/* ---------- Mode sombre (lib/apparence.js) ----------
+/* ---------- Mode sombre (lib/apparence.js) : couleurs du thème VS Code « Night Owl » ----------
    Les autres couleurs du site sont converties à la compilation (scripts/modeSombre.js). */
 :root[data-mode='sombre'] {
-  --fond: #121110;
-  --surface: #1c1a18;
-  --surface-2: #23211f;
-  --bordure: #33302c;
-  --bordure-forte: #4a453f;
-  --encre: #f4f0ea;
-  --texte: #d8d2ca;
-  --discret: #a49c93;
-  --accent: #c8732c;
-  --accent-fonce: #f0a462;
-  --accent-doux: #33241a;
-  --accent-rgb: 200, 115, 44;
-  --accent-clair: #d9874a;
-  --accent-vif: #f0a462;
-  --lateral: #0c0b0a;
-  --lateral-texte: #a8a29e;
-  --encre-fond: #4a443d;
-  --succes: #4ade80; --succes-fond: #12261a;
-  --avert: #f2b24c;  --avert-fond: #2a2111; --avert-bord: #5a4519;
-  --danger: #f87171; --danger-fond: #2e1515;
-  --ombre: 0 1px 2px rgba(0, 0, 0, .4);
-  --ombre-haute: 0 12px 32px -8px rgba(0, 0, 0, .7);
+  --fond: #011627;
+  --surface: #0b2942;
+  --surface-2: #0e2f4c;
+  --bordure: #1d3b53;
+  --bordure-forte: #2c5170;
+  --encre: #e4ebf5;
+  --texte: #d6deeb;
+  --discret: #8fa7bd;
+  --accent: #7e57c2;
+  --accent-fonce: #c792ea;
+  --accent-doux: #1f2552;
+  --accent-rgb: 126, 87, 194;
+  --accent-clair: #9d7ad9;
+  --accent-vif: #c792ea;
+  --accent-texte: #c792ea;
+  --lateral: #01111d;
+  --lateral-texte: #8fa7bd;
+  --encre-fond: #1d3b53;
+  --kpi-fond: #0b2942;
+  --succes: #22da6e; --succes-fond: #0a2e30;
+  --avert: #ecc48d;  --avert-fond: #232a33; --avert-bord: #5c4d33;
+  --danger: #f2716f; --danger-fond: #2a1a2c;
+  --ombre: 0 1px 2px rgba(1, 10, 20, .5);
+  --ombre-haute: 0 12px 32px -8px rgba(1, 10, 20, .8);
   color-scheme: dark;
 }
 :root[data-theme='patisserie'][data-mode='sombre'] {
-  --fond: #141012;
-  --surface-2: #251c20;
-  --bordure: #382a31;
-  --bordure-forte: #523e48;
-  --accent: #b84d74;
-  --accent-fonce: #f29cbd;
-  --accent-doux: #361b27;
-  --accent-rgb: 184, 77, 116;
-  --accent-clair: #d0668f;
-  --accent-vif: #f29cbd;
-  --lateral: #0f090c;
-  --lateral-texte: #bba5b0;
+  --accent: #c2477a;
+  --accent-fonce: #ff86a8;
+  --accent-doux: #2c1e3e;
+  --accent-rgb: 194, 71, 122;
+  --accent-clair: #e0699a;
+  --accent-vif: #ff86a8;
+  --accent-texte: #ff86a8;
 }
+:root[data-mode='sombre'] ::selection { background: #1d3b53; color: #fff; }
 :root[data-mode='sombre'] .doc { color: var(--texte); color-scheme: light; }
 :root[data-mode='sombre'] img:not([src$='.svg']) { filter: none; }
 

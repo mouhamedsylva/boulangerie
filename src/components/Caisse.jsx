@@ -9,6 +9,7 @@ import {
 import { categorieProduit } from '../lib/produits'
 import { nouvelId } from '../lib/store'
 import VisuelProduit from './VisuelProduit'
+import { CARS, aDeuxCars, carParDefaut } from '../lib/cars'
 import { demander } from '../lib/confirmation'
 
 // Montants rapides proposés pour le paiement en espèces
@@ -34,8 +35,11 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
   const [ticketValide, setTicketValide] = useState(null)
   const [vueMobile, setVueMobile] = useState('produits')
   const [historique, setHistorique] = useState(false)
+  // Car du matin / du soir : les ventes des produits à deux cars vont sur ce car
+  const [car, setCar] = useState(carParDefaut)
 
   const produits = donnees.produits.filter((p) => p.actif).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
+  const avecCars = produits.some(aDeuxCars)
   const categories = ['Tous', ...new Set(produits.map(categorieProduit))]
   const q = recherche.trim().toLowerCase()
   const visibles = produits.filter(
@@ -45,7 +49,7 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
   const lignes = panier.map((x) => {
     const p = donnees.produits.find((pp) => pp.id === x.produitId)
     const prix = prixDuJour(donnees, date, p)
-    const dispo = stockDisponible(donnees, date, p.id)
+    const dispo = stockDisponible(donnees, date, p.id, car)
     return { ...x, p, prix, sousTotal: prix * x.quantite, depasse: dispo != null && x.quantite > dispo, dispo }
   })
   const total = lignes.reduce((t, l) => t + l.sousTotal, 0)
@@ -112,6 +116,7 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
       mode,
       recu: mode === 'especes' && montantRecu ? montantRecu : null,
       annule: false,
+      ...(lignesTicket.some((x) => aDeuxCars(donnees.produits.find((p) => p.id === x.produitId))) ? { car } : {}),
     }
     setDonnees((d) => enregistrerTicket(d, ticket))
     setTicketValide(ticket)
@@ -141,6 +146,13 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
                 <p>{formatDateLongue(date)} · {nbTickets} ticket{nbTickets > 1 ? 's' : ''} · {formatFCFA(caisseDuJour)}</p>
               </div>
             </div>
+            {avecCars && (
+              <div className="segment caisse-car" role="tablist" aria-label="Car">
+                {CARS.map((c) => (
+                  <button type="button" role="tab" key={c.id} aria-selected={car === c.id} onClick={() => setCar(c.id)}>{c.libelle}</button>
+                ))}
+              </div>
+            )}
             <button className="btn-icone caisse-fermer" onClick={fermer} aria-label="Fermer la caisse"><X size={20} /></button>
           </header>
 
@@ -160,7 +172,7 @@ export default function Caisse({ donnees, setDonnees, onFermer }) {
 
           <div className="caisse-grille">
             {visibles.map((p) => {
-              const dispo = stockDisponible(donnees, date, p.id)
+              const dispo = stockDisponible(donnees, date, p.id, car)
               const n = qtePanier(p.id)
               const reste = dispo == null ? null : dispo - n
               return (

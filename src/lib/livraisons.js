@@ -1,8 +1,12 @@
 import { formatNombre } from './format'
+import { carLivraison } from './cars'
 // Livraisons de pains aux clients, avec traçabilité
 // Une livraison :
 // { id, numero, date, heure, client, telephone, lieu, livreur, note,
-//   lignes: [{ produitId, nom, quantite, prix }],   // nom et prix figés à la saisie
+//   car: 'matin' | 'soir',                          // car (fournée) d'où partent les pains
+//   lignes: [{ produitId, nom, quantite, prix, retour }],   // nom et prix figés à la saisie
+//   // retour = pains rapportés par le client : déduits du bon (non payés), ils reviennent
+//   // dans le restant du produit et comptent comme invendus (pertes ou sacs).
 //   statut: 'a-livrer' | 'livree' | 'annulee', paye: boolean,
 //   historique: [{ le: date-heure ISO, action }] }
 //
@@ -14,8 +18,16 @@ export const STATUTS_LIVRAISON = {
   annulee: { libelle: 'Annulée', ton: 'neutre' },
 }
 
+// Pains retournés d'une ligne, et pains gardés par le client (quantité livrée − retours)
+export const retourLigne = (x) => Math.max(0, Math.min(x.retour || 0, x.quantite || 0))
+export const qteNette = (x) => (x.quantite || 0) - retourLigne(x)
+
 export function montantLivraison(l) {
-  return l.lignes.reduce((t, x) => t + x.quantite * x.prix, 0)
+  return l.lignes.reduce((t, x) => t + qteNette(x) * x.prix, 0)
+}
+
+export function retoursLivraison(l) {
+  return l.lignes.reduce((t, x) => t + retourLigne(x), 0)
 }
 
 // Une livraison dont le montant est indiqué est payée à la livraison (comptée directement) ;
@@ -25,7 +37,7 @@ export function estPayee(l) {
 }
 
 export function quantiteLivraison(l) {
-  return l.lignes.reduce((t, x) => t + x.quantite, 0)
+  return l.lignes.reduce((t, x) => t + qteNette(x), 0)
 }
 
 export function evenement(action) {
@@ -67,8 +79,9 @@ function regrouper(details) {
   const groupes = new Map()
   for (const d of details) {
     const cle = `${d.client}|${d.prix}|${d.boutique}`
-    const g = groupes.get(cle) || { ...d, quantite: 0 }
+    const g = groupes.get(cle) || { ...d, quantite: 0, retour: 0 }
     g.quantite += d.quantite
+    g.retour += d.retour || 0
     groupes.set(cle, g)
   }
   return [...groupes.values()]
@@ -78,8 +91,9 @@ function regrouper(details) {
 export function livraisonsParClient(details) {
   const groupes = new Map()
   for (const d of details) {
-    const g = groupes.get(d.client) || { client: d.client, quantite: 0, montant: 0 }
+    const g = groupes.get(d.client) || { client: d.client, quantite: 0, montant: 0, retour: 0 }
     g.quantite += d.quantite
+    g.retour += d.retour || 0
     g.montant += d.quantite * d.prix
     groupes.set(d.client, g)
   }
@@ -96,10 +110,11 @@ export function sortieStock(x) {
 
 // Texte du calcul du restant d'une ligne : « 20 en boutique − 9 vendus − 10 livrés (Mame Berthé) = 1 »
 // sorties : pains retirés du stock de ce produit pour les livraisons (livresParProduit)
-export function calculRestant({ fabrique, vendu, sorties = [], restant }) {
+export function calculRestant({ fabrique, vendu, sorties = [], retour = 0, restant }) {
   const fmt = fmtN
   const livres = sorties.map((d) => `− ${fmt(d.quantite)} ${d.pour ? `pour ${d.pour}` : `livré${d.quantite > 1 ? 's' : ''}`} (${d.client})`)
-  return [`${fmt(fabrique)} en boutique`, `− ${fmt(vendu)} vendu${vendu > 1 ? 's' : ''}`, ...livres].join(' ') + ` = ${fmt(restant)}`
+  const retours = retour > 0 ? [`+ ${fmt(retour)} retourné${retour > 1 ? 's' : ''} par les clients`] : []
+  return [`${fmt(fabrique || 0)} en boutique`, `− ${fmt(vendu || 0)} vendu${vendu > 1 ? 's' : ''}`, ...livres, ...retours].join(' ') + ` = ${fmt(restant)}`
 }
 
 // Montant d'une ligne de produit = ventes de la boutique (et revente des invendus).
@@ -115,33 +130,44 @@ export function calculMontant({ vendu, prix, montant, montantLivre = 0, montantR
 
 // Texte des livraisons d'une ligne : « 70 × 110 Aliou, 10 × 130 Mame Berthé [boutique] = 9 000 FCFA »
 export function calculLivraisons({ montantLivre = 0, details = [] }) {
-  const det = regrouper(details).map((d) => `${fmtN(d.quantite)} × ${fmtN(d.prix)} ${d.client}${d.boutique ? ' [boutique]' : ''}`).join(', ')
+  const det = regrouper(details).map((d) => `${fmtN(d.quantite)} × ${fmtN(d.prix)} ${d.client}${d.retour ? ` (${fmtN(d.retour)} retourné${d.retour > 1 ? 's' : ''})` : ''}${d.boutique ? ' [boutique]' : ''}`).join(', ')
   return `${det} = ${fmtN(montantLivre)} FCFA`
 }
 
 // Livraisons effectuées : quantités et montants par produit (pour l'inventaire)
+// quantite, montant = pains gardés par les clients (retours déduits)
 // boutique = quantité prise dans le stock de la boutique (retirée du restant)
+// retour = pains rapportés par les clients : ils reviennent dans le restant du produit livré
+// parCar = { matin: { quantite, montant, boutique, retour }, soir: { … } } : la même chose, car par car
 // details = [{ client, numero, date, quantite, prix, boutique }] de chaque livraison (ventes du produit)
 // sorties = [{ client, numero, quantite, pour }] : pains retirés du stock de CE produit. Une ligne
 // peut être prise dans le stock d'un autre produit (pour = « 5 Pains Longs »).
 export function livresParProduit(donnees, debut, fin) {
   const parProduit = new Map()
   const entree = (id) => {
-    if (!parProduit.has(id)) parProduit.set(id, { quantite: 0, montant: 0, boutique: 0, details: [], sorties: [] })
+    if (!parProduit.has(id)) parProduit.set(id, { quantite: 0, montant: 0, boutique: 0, retour: 0, details: [], sorties: [], parCar: { matin: { quantite: 0, montant: 0, boutique: 0, retour: 0 }, soir: { quantite: 0, montant: 0, boutique: 0, retour: 0 } } })
     return parProduit.get(id)
   }
   for (const l of livraisonsPeriode(donnees, debut, fin)) {
     if (l.statut !== 'livree') continue
+    const car = carLivraison(l)
     for (const x of l.lignes) {
       const p = entree(x.produitId)
-      p.quantite += x.quantite
-      p.montant += x.quantite * x.prix
-      if (x.quantite > 0) p.details.push({ client: l.client, numero: l.numero, date: l.date, quantite: x.quantite, prix: x.prix, boutique: depuisBoutique(l) })
+      const net = qteNette(x)
+      const retour = retourLigne(x)
+      p.quantite += net
+      p.montant += net * x.prix
+      p.retour += retour
+      p.parCar[car].retour += retour
+      p.parCar[car].quantite += net
+      p.parCar[car].montant += net * x.prix
+      if (x.quantite > 0) p.details.push({ client: l.client, numero: l.numero, date: l.date, quantite: net, retour, prix: x.prix, boutique: depuisBoutique(l), car })
       if (!depuisBoutique(l)) continue
       const so = sortieStock(x)
       if (!(so.quantite > 0)) continue
       const st = entree(so.produitId)
       st.boutique += so.quantite
+      st.parCar[car].boutique += so.quantite
       st.sorties.push({ client: l.client, numero: l.numero, quantite: so.quantite, pour: so.autre ? `${fmtN(x.quantite)} ${x.nom}` : null })
     }
   }
@@ -162,7 +188,7 @@ export function enRetard(l, jour) {
 }
 
 export function resumeLignes(l) {
-  return l.lignes.map((x) => `${x.quantite} ${x.nom}`).join(', ')
+  return l.lignes.map((x) => `${x.quantite} ${x.nom}${retourLigne(x) ? ` (${retourLigne(x)} retourné${retourLigne(x) > 1 ? 's' : ''})` : ''}`).join(', ')
 }
 
 // « 15 Petits Pains pour 5 Pains Longs » : lignes prises dans le stock d'un autre produit
@@ -245,7 +271,7 @@ export function livraisonsEncaissees(donnees, date) {
   const liste = []
   for (const l of livraisonsPeriode(donnees, date, date)) {
     if (l.statut !== 'livree' || !estPayee(l)) continue
-    const montant = l.lignes.filter((x) => produits.has(x.produitId)).reduce((t, x) => t + x.quantite * x.prix, 0)
+    const montant = l.lignes.filter((x) => produits.has(x.produitId)).reduce((t, x) => t + qteNette(x) * x.prix, 0)
     if (montant > 0) liste.push({ client: l.client, numero: l.numero, montant })
   }
   return { montant: liste.reduce((t, x) => t + x.montant, 0), liste }
@@ -274,7 +300,7 @@ export function livraisonsEcoles(donnees, jour) {
       e.mois.montant += montantLivraison(l)
       e.mois.livraisons += 1
       e.mois.jours.add(l.date)
-      for (const x of l.lignes || []) e.mois.produits.set(x.nom, (e.mois.produits.get(x.nom) || 0) + x.quantite)
+      for (const x of l.lignes || []) e.mois.produits.set(x.nom, (e.mois.produits.get(x.nom) || 0) + qteNette(x))
     }
     ecoles.set(cle, e)
   }

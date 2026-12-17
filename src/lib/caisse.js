@@ -1,12 +1,14 @@
 import { activiteComptage } from './activite'
 import { livresParProduit } from './livraisons'
+import { aDeuxCars, ajouterVenteCar, carsDe } from './cars'
 
 // Caisse : ventes au comptoir enregistrées ticket par ticket.
 // Chaque ticket alimente la saisie du jour (saisies[date][produit].vendu),
 // donc l'inventaire, le tableau de bord et le PDF restent cohérents.
 //
 // Ticket : { id, numero, date, le (ISO), lignes: [{ produitId, nom, quantite, prix }],
-//            total, mode: 'especes' | 'wave' | 'orange-money', recu, annule }
+//            total, mode: 'especes' | 'wave' | 'orange-money', recu, annule,
+//            car: 'matin' | 'soir' }  (car : ventes des produits à deux cars)
 
 export const MODES_PAIEMENT = [
   { id: 'especes', libelle: 'Espèces' },
@@ -21,12 +23,18 @@ export function prixDuJour(donnees, date, produit) {
   return donnees.saisies[date]?.[produit.id]?.prixVente ?? produit.prix
 }
 
-// Stock disponible au comptoir (null si la production du jour n'est pas saisie)
-export function stockDisponible(donnees, date, produitId) {
+// Stock disponible au comptoir (null si la production du jour n'est pas saisie).
+// Produit à deux cars : stock du car choisi.
+export function stockDisponible(donnees, date, produitId, car = 'matin') {
   const s = donnees.saisies[date]?.[produitId]
+  const liv = livresParProduit(donnees, date, date).get(produitId)
+  if (aDeuxCars(donnees.produits.find((p) => p.id === produitId))) {
+    const v = carsDe(s)[car]
+    if (!v.fabrique) return null
+    return v.fabrique - (v.vendu || 0) - (liv?.parCar[car].boutique || 0)
+  }
   if (!s?.fabrique) return null
-  const boutique = livresParProduit(donnees, date, date).get(produitId)?.boutique || 0
-  return s.fabrique - (s.vendu || 0) - boutique
+  return s.fabrique - (s.vendu || 0) - (liv?.boutique || 0)
 }
 
 export function numeroTicket(donnees, date) {
@@ -36,11 +44,13 @@ export function numeroTicket(donnees, date) {
 }
 
 // Ajoute (sens = 1) ou retire (sens = -1) les quantités d'un ticket dans la saisie du jour
-function reporter(saisies, date, lignes, sens) {
+// produits : catalogue (produits à deux cars : la vente va sur le car du ticket)
+function reporter(saisies, date, lignes, sens, produits = [], car = 'matin') {
   const jour = { ...(saisies[date] || {}) }
   for (const x of lignes) {
-    const s = { ...(jour[x.produitId] || {}) }
-    s.vendu = Math.max(0, (s.vendu || 0) + sens * x.quantite)
+    let s = { ...(jour[x.produitId] || {}) }
+    if (aDeuxCars(produits.find((p) => p.id === x.produitId))) s = ajouterVenteCar(s, car, sens * x.quantite)
+    else s.vendu = Math.max(0, (s.vendu || 0) + sens * x.quantite)
     if (sens > 0 && s.prixVente == null) s.prixVente = x.prix
     jour[x.produitId] = s
   }
@@ -48,7 +58,7 @@ function reporter(saisies, date, lignes, sens) {
 }
 
 export function enregistrerTicket(d, ticket) {
-  return { ...d, saisies: reporter(d.saisies, ticket.date, ticket.lignes, 1), ventes: [...(d.ventes || []), ticket] }
+  return { ...d, saisies: reporter(d.saisies, ticket.date, ticket.lignes, 1, d.produits, ticket.car), ventes: [...(d.ventes || []), ticket] }
 }
 
 export function annulerTicket(d, id) {
@@ -56,7 +66,7 @@ export function annulerTicket(d, id) {
   if (!t || t.annule) return d
   return {
     ...d,
-    saisies: reporter(d.saisies, t.date, t.lignes, -1),
+    saisies: reporter(d.saisies, t.date, t.lignes, -1, d.produits, t.car),
     ventes: d.ventes.map((x) => (x.id === id ? { ...x, annule: true } : x)),
   }
 }

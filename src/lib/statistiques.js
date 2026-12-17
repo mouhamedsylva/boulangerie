@@ -5,7 +5,7 @@ import { calculerInventaire } from './inventaire'
 import { depensesPayees, depensesPeriode, repartitionParArticle, totalDepenses } from './depenses'
 import { farinePeriode, formatKg, kgActivite } from './farine'
 import { DESTINATIONS, bilanInvendus, invendusParProduit } from './invendus'
-import { depuisBoutique, estPayee, livraisonsPeriode, livresParProduit } from './livraisons'
+import { depuisBoutique, estPayee, livraisonsPeriode, livresParProduit, qteNette } from './livraisons'
 import { chronologieCaisse } from './fondCaisse'
 import { wavePeriode } from './wave'
 import { ACTIVITES, AFFECTATIONS_DEPENSE, Mots, activiteDepense, activiteProduit, avecPatisserie, motArticle, vueActivite } from './activite'
@@ -244,8 +244,8 @@ export function calculerStatistiques(donnees, debut, fin) {
   let painsAPart = 0
   for (const l of livrees) {
     const lignesActivite = l.lignes.filter((x) => ids.has(x.produitId))
-    const pains = lignesActivite.reduce((s, x) => s + x.quantite, 0)
-    const montant = lignesActivite.reduce((s, x) => s + x.quantite * x.prix, 0)
+    const pains = lignesActivite.reduce((s, x) => s + qteNette(x), 0)
+    const montant = lignesActivite.reduce((s, x) => s + qteNette(x) * x.prix, 0)
     if (!pains) continue
     const cle = l.client.trim().toLowerCase()
     const c = clients.get(cle) || { client: l.client.trim(), pains: 0, montant: 0, livraisons: 0, aEncaisser: 0 }

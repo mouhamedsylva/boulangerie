@@ -20,7 +20,7 @@ La boulangerie et la pâtisserie sont **deux activités séparées**. En haut du
 - La **clôture de la journée** et les **rapports WhatsApp** portent sur les deux activités : ventes, caisse et dépenses de chacune, dépenses communes, puis le résultat global.
 
 ### Mode sombre
-L’application peut s’afficher en **mode sombre** (fond noir, plus reposant le soir) :
+L’application peut s’afficher en **mode sombre** (fond bleu nuit inspiré du thème « Night Owl » de VS Code, plus reposant le soir) :
 - bouton **Mode sombre / Mode clair** en bas du menu à gauche, ou l’icône soleil/lune en haut de l’écran sur téléphone ;
 - **Paramètres › Apparence** : **Clair**, **Sombre** ou **Automatique** (suit le réglage du téléphone ou de l’ordinateur ; c’est le choix par défaut).
 
@@ -59,6 +59,8 @@ Une livraison à 0 FCFA (réglée en fin de mois) n’est pas attendue dans la c
 - **Nouvelle livraison** : client (les clients déjà livrés sont proposés, avec leur téléphone et leur lieu), téléphone, lieu, date, heure prévue, livreur, puis les pains (produit, quantité, prix). Le prix proposé est celui du catalogue ; il peut être modifié pour un tarif client. Une note est possible.
 - Chaque livraison reçoit un **numéro de bon** unique : `LIV-AAAAMMJJ-001`, `-002`…
 - Statuts : *À livrer* → **Livrée** (bouton « Livrée »). Une livraison non livrée après sa date passe *En retard*.
+- **Changer le statut** : cliquez sur le statut d’un bon (*Livrée*, *À livrer*, *Annulée*) pour choisir **Livrée**, **À livrer** ou **Annulée** (motif demandé). Une livraison annulée par erreur se **rétablit** ainsi (ou avec **Rétablir** dans le bon). Chaque changement est noté dans l’historique du bon.
+- Le crayon **Modifier** reste disponible pour toutes les livraisons, même annulées.
 - **Livraison avec un montant** : dès que le bon indique une somme (prix × quantité supérieur à 0), la livraison est considérée **payée** à la livraison. Elle n’apparaît jamais « À encaisser » et son montant compte directement dans les ventes et l’inventaire.
 - **Paiement en fin de mois** : les livraisons livrées **sans montant** (0 FCFA) restent *Fin de mois* jusqu’au règlement. L’onglet **Relevés du mois** regroupe, pour chaque client, les livraisons du mois choisi : nombre, pains, total, reste à régler et statut (*À encaisser*, *Partiellement réglé*, *Réglé*).
   - L’œil ouvre le **relevé du client** ; **Envoyer le relevé** l’envoie sur WhatsApp au numéro du client (détail daté de chaque bon et montant à régler).
@@ -163,6 +165,18 @@ Onglet **Décharges** (menu de gauche ; sur téléphone, dans « Plus »). Une d
 9. **Invendus et pertes** (sous le tableau) : pour chaque produit, indiquez en pains ce que deviennent les pains restants : **Jetés**, **Donnés**, **Mis en sac** (sacs de 50 kg) et **Transformés** (chapelure, pain perdu…). La colonne **Sans destination** montre ce qui n’est pas encore renseigné. Les **pertes** = (jetés + donnés) × prix du pain. En dessous, **Sacs de pains invendus vendus** : le jour où vous vendez des sacs, notez le **nombre de sacs** (le **prix d’un sac** est de 1 000 FCFA par défaut, modifiable). Deux cartes affichent les **sacs vendus** et le **prix total**. Cet argent est **compté dans le chiffre d’affaires du jour** (ligne « Sacs de pains invendus » dans la clôture, les rapports et les statistiques) et dans l’**argent attendu en caisse** (ligne « Sacs de pains invendus » du Total de caisse). L’**Inventaire** (page, aperçu et PDF) reprend les pains invendus par produit (avec leur total) et les sacs vendus sur la période (nombre, prix total, détail par jour).
 
 Tout est **enregistré automatiquement** : il n'y a pas de bouton « Enregistrer ».
+
+### Car du matin et car du soir
+Certains pains sont produits en **deux cars** : le car du matin et le car du soir (par exemple Pains Longs et Pains Courts Campes). Les autres (Pains Riches, Petits Pains, Pains Gassama…) ont **une seule production** par jour.
+- **Saisie journalière** : en haut du tableau, choisissez **Car du matin**, **Car du soir** ou **Journée**.
+  - *Car du matin* / *Car du soir* : production (Boutique), ventes, restant, livraisons et montant de ce car, pour les produits à deux cars. Touchez sous le sélecteur les produits qui ont deux cars (ex. Pains Longs, Pains Courts Campes) ; touchez-les de nouveau pour revenir à une seule production.
+  - *Journée* : tous les produits. Les produits à une seule production se saisissent ici ; pour ceux à deux cars, la ligne montre le total (matin + soir), utilisé partout ailleurs (inventaire, statistiques, clôture), avec les livraisons et le total du jour.
+- Les jours saisis avant ce changement sont comptés sur le car du matin.
+- **Caisse (Vendre)** : choisissez en haut *Car du matin* ou *Car du soir* (le matin est proposé jusqu’à 15 h) ; les ventes des produits à deux cars vont sur ce car.
+- **Livraisons** : un bon qui contient un produit à deux cars indique son **car**. Si les pains sont pris dans le stock de la boutique, ils sont retirés du restant de ce car. Le car se change aussi dans la carte « Livraisons du jour » de la saisie.
+
+### Pains retournés par un client
+Dans le bon de livraison (crayon **Modifier**), chaque ligne a un champ **Retournés par le client**. Les pains retournés sont **déduits du bon** : le client ne paie que les pains gardés (montant, relevé du mois, chiffre d’affaires). Ils reviennent dans le **restant** du produit (« dont N retournés ») et comptent comme **invendus** : indiquez ensuite s’ils sont jetés, donnés ou mis en sac.
 
 ### Clôture de la journée
 En fin de journée, après avoir noté les invendus, la farine et compté la caisse :

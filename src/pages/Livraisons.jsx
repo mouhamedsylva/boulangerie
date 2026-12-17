@@ -1,16 +1,17 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Ban, Banknote, CalendarX, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, School, MessageCircle, PackageCheck, Pencil, Phone, Plus, Search, Trash2, Truck, User,
+  Ban, Banknote, CalendarX, ChevronLeft, ChevronRight, Clock, Eye, FileText, HandCoins, MapPin, School, MessageCircle, PackageCheck, Pencil, Phone, Plus, RotateCcw, Search, Trash2, Truck, User,
 } from 'lucide-react'
 import { PREMIER_JOUR, PREMIER_MOIS, ajouterJours, ajouterMois, aujourdhui, formatDateFr, formatDateLongue, formatFCFA, formatMois, formatNombre } from '../lib/format'
 import {
-  ORIGINES_LIVRAISON, PRIX_PAIN_ECOLE, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, livraisonsEcoles, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, quantiteLivraison, resumeLignes, resumeSorties,
+  ORIGINES_LIVRAISON, PRIX_PAIN_ECOLE, STATUTS_LIVRAISON, STATUTS_RELEVE, clientsConnus, estDansReleve, estPayee, numeroWhatsApp, relevesMois, livraisonsEcoles, enRetard, evenement, formatHorodatage, montantLivraison, numeroLivraison, qteNette, quantiteLivraison, retourLigne, resumeLignes, resumeSorties,
 } from '../lib/livraisons'
 import { nouvelId } from '../lib/store'
 import { livraisonsManquantes } from '../lib/habitudes'
 import { avecJournal, entreeJournal } from '../lib/journal'
 import { Badge, EnTetePage, Kpi, Modale, Vide } from '../components/ui'
 import { demander } from '../lib/confirmation'
+import { CARS, aDeuxCars, carLivraison, libelleCar } from '../lib/cars'
 
 const VUES = [
   ['jour', 'Jour'],
@@ -19,11 +20,14 @@ const VUES = [
   ['toutes', 'Historique'],
 ]
 
-function BadgesLivraison({ l, jour }) {
+function BadgesLivraison({ l, jour, onStatut }) {
   const s = STATUTS_LIVRAISON[l.statut]
+  const badge = <Badge ton={enRetard(l, jour) ? 'danger' : s.ton}>{enRetard(l, jour) ? 'En retard' : s.libelle}</Badge>
   return (
     <div className="badges">
-      <Badge ton={enRetard(l, jour) ? 'danger' : s.ton}>{enRetard(l, jour) ? 'En retard' : s.libelle}</Badge>
+      {onStatut ? (
+        <button type="button" className="badge-bouton" title="Changer le statut" aria-label={`Changer le statut du bon ${l.numero}`} onClick={onStatut}>{badge}</button>
+      ) : badge}
       {l.statut !== 'annulee' && (estPayee(l) ? <Badge ton="succes">Payée</Badge> : <Badge>Fin de mois</Badge>)}
     </div>
   )
@@ -60,6 +64,7 @@ export default function Livraisons({ donnees, setDonnees }) {
   const [recherche, setRecherche] = useState('')
   const [edition, setEdition] = useState(null)
   const [detailId, setDetailId] = useState(null)
+  const [statutId, setStatutId] = useState(null)
   const [erreur, setErreur] = useState('')
 
   const livraisons = useMemo(() => donnees.livraisons || [], [donnees.livraisons])
@@ -105,6 +110,7 @@ export default function Livraisons({ donnees, setDonnees }) {
     )
 
   const detail = livraisons.find((l) => l.id === detailId)
+  const aStatut = livraisons.find((l) => l.id === statutId)
 
   function majLivraison(id, modif, action) {
     setDonnees((d) => ({
@@ -125,10 +131,11 @@ export default function Livraisons({ donnees, setDonnees }) {
             livreur: l.livreur || '', note: l.note || '',
             // Origine des pains : à choisir si elle n'a jamais été renseignée
             depuisBoutique: typeof l.depuisBoutique === 'boolean' ? l.depuisBoutique : null,
-            lignes: l.lignes.map((x) => ({ ...x, quantite: String(x.quantite), prix: String(x.prix), stockProduitId: x.stockProduitId || '', stockQuantite: x.stockQuantite != null ? String(x.stockQuantite) : '' })),
+            car: carLivraison(l),
+            lignes: l.lignes.map((x) => ({ ...x, quantite: String(x.quantite), prix: String(x.prix), retour: x.retour ? String(x.retour) : '', stockProduitId: x.stockProduitId || '', stockQuantite: x.stockQuantite != null ? String(x.stockQuantite) : '' })),
           }
         : {
-            client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '', depuisBoutique: null, dejaLivree: false,
+            client: '', telephone: '', lieu: '', date: vue === 'jour' ? date : jour, heure: '', livreur: '', note: '', depuisBoutique: null, dejaLivree: false, car: null,
             lignes: produitsActifs[0]
               ? [{ produitId: produitsActifs[0].id, nom: produitsActifs[0].nom, quantite: '', prix: String(produitsActifs[0].prix), stockProduitId: '', stockQuantite: '' }]
               : [],
@@ -142,6 +149,7 @@ export default function Livraisons({ donnees, setDonnees }) {
     setEdition({
       client: m.client, telephone: l?.telephone || '', lieu: l?.lieu || '', date: m.date, heure: '', livreur: l?.livreur || '', note: '',
       depuisBoutique: typeof l?.depuisBoutique === 'boolean' ? l.depuisBoutique : null,
+      car: l?.car ?? null,
       dejaLivree: !m.aujourdhui,
       lignes: (l?.lignes || []).map((x) => ({ produitId: x.produitId, nom: x.nom, quantite: String(x.quantite), prix: String(x.prix), stockProduitId: x.stockProduitId || '', stockQuantite: x.stockQuantite != null ? String(x.stockQuantite) : '' })),
     })
@@ -186,7 +194,7 @@ export default function Livraisons({ donnees, setDonnees }) {
   }
 
   const totalSaisi = edition
-    ? edition.lignes.reduce((t, x) => t + (parseInt(x.quantite, 10) || 0) * (parseInt(x.prix, 10) || 0), 0)
+    ? edition.lignes.reduce((t, x) => t + Math.max(0, (parseInt(x.quantite, 10) || 0) - (parseInt(x.retour, 10) || 0)) * (parseInt(x.prix, 10) || 0), 0)
     : 0
 
   function enregistrer(e) {
@@ -197,6 +205,9 @@ export default function Livraisons({ donnees, setDonnees }) {
     const lignes = edition.lignes
       .map((x) => {
         const ligne = { produitId: x.produitId, nom: x.nom, quantite: parseInt(x.quantite, 10), prix: parseInt(x.prix, 10) }
+        // Pains retournés par le client (déduits du bon)
+        const retour = String(x.retour ?? '').trim() === '' ? 0 : parseInt(x.retour, 10)
+        if (retour !== 0) ligne.retour = Number.isInteger(retour) ? retour : NaN
         // Pains pris dans le stock d'un autre produit (seulement si les pains viennent de la boutique)
         if (edition.depuisBoutique === true && x.stockProduitId && x.stockProduitId !== x.produitId) {
           ligne.stockProduitId = x.stockProduitId
@@ -209,9 +220,13 @@ export default function Livraisons({ donnees, setDonnees }) {
     if (lignes.some((x) => !Number.isInteger(x.prix) || x.prix < 0)) return setErreur('Chaque prix doit être un nombre entier (FCFA).')
     if (typeof edition.depuisBoutique !== 'boolean') return setErreur('Indiquez d’où viennent les pains : stock de la boutique ou produits à part.')
     if (lignes.some((x) => x.stockProduitId && !(x.stockQuantite > 0))) return setErreur('Indiquez combien de pains ont été pris dans le stock de l’autre produit.')
+    if (lignes.some((x) => x.retour != null && !(x.retour >= 0 && x.retour <= x.quantite))) return setErreur('Les pains retournés doivent être un nombre entier, au plus égal à la quantité livrée.')
+    const besoinCar = lignes.some((x) => aDeuxCars(donnees.produits.find((p) => p.id === x.produitId)))
+    if (besoinCar && !edition.car) return setErreur('Indiquez le car d’où partent les pains : car du matin ou car du soir.')
     const valeurs = {
       client, telephone: edition.telephone.trim(), lieu: edition.lieu.trim(), date: edition.date, heure: edition.heure,
       livreur: edition.livreur.trim(), note: edition.note.trim(), lignes, depuisBoutique: edition.depuisBoutique,
+      car: besoinCar ? edition.car : undefined,
     }
     if (edition.id) {
       majLivraison(edition.id, (l) => ({ ...l, ...valeurs }), 'Livraison modifiée')
@@ -255,6 +270,14 @@ export default function Livraisons({ donnees, setDonnees }) {
     const motif = prompt(`Annuler la livraison ${l.numero} pour ${l.client} ?\nMotif (facultatif) :`, '')
     if (motif === null) return
     majLivraison(l.id, (x) => ({ ...x, statut: 'annulee' }), `Livraison annulée${motif.trim() ? ` : ${motif.trim()}` : ''}`)
+  }
+  // Changement de statut (bouton du badge) : livrée, à livrer, annulée ou rétablie
+  function changerStatut(l, statut) {
+    setStatutId(null)
+    if (statut === l.statut) return
+    if (statut === 'annulee') return annuler(l)
+    if (statut === 'livree') return majLivraison(l.id, (x) => ({ ...x, statut }), l.statut === 'annulee' ? 'Livraison rétablie : livrée' : `Livrée${l.livreur ? ` par ${l.livreur}` : ''}`)
+    majLivraison(l.id, (x) => ({ ...x, statut }), l.statut === 'annulee' ? 'Livraison rétablie : à livrer' : 'Remise à livrer')
   }
   async function supprimer(l) {
     if (!(await demander({ titre: 'Supprimer le bon', message: `Supprimer définitivement le bon ${l.numero} (${l.client}) ?`, details: 'Son historique sera perdu.', confirmer: 'Supprimer', danger: true }))) return
@@ -469,12 +492,12 @@ export default function Livraisons({ donnees, setDonnees }) {
                     <td data-label="Bon">
                       <span className="code">{l.numero}</span>
                       <span className="sous-texte discret">
-                        {vue === 'jour' ? '' : `${formatDateFr(l.date)} `}{l.heure ? `à ${l.heure}` : vue === 'jour' ? 'heure libre' : ''}
+                        {vue === 'jour' ? '' : `${formatDateFr(l.date)} `}{l.heure ? `à ${l.heure}` : vue === 'jour' ? 'heure libre' : ''}{l.car ? ` · ${libelleCar(l.car)}` : ''}
                       </span>
                     </td>
                     <td data-label="Pains">{resumeLignes(l)}</td>
                     <td className={`num fort${montantLivraison(l) > 0 ? '' : ' texte-danger'}`} data-label="Montant">{montantLivraison(l) > 0 ? formatFCFA(montantLivraison(l)) : 'À encaisser'}</td>
-                    <td data-label="Statut"><BadgesLivraison l={l} jour={jour} /></td>
+                    <td data-label="Statut"><BadgesLivraison l={l} jour={jour} onStatut={() => setStatutId(l.id)} /></td>
                     <td className="col-actions">
                       {l.statut === 'a-livrer' && (
                         <button className="btn btn-secondaire btn-compact" onClick={() => marquerLivree(l)}>
@@ -484,11 +507,9 @@ export default function Livraisons({ donnees, setDonnees }) {
                       <button className="btn-icone" title="Détail et historique" aria-label={`Détail ${l.numero}`} onClick={() => setDetailId(l.id)}>
                         <Eye size={16} />
                       </button>
-                      {l.statut !== 'annulee' && (
-                        <button className="btn-icone" title="Modifier" aria-label={`Modifier ${l.numero}`} onClick={() => ouvrir(l)}>
-                          <Pencil size={16} />
-                        </button>
-                      )}
+                      <button className="btn-icone" title="Modifier" aria-label={`Modifier ${l.numero}`} onClick={() => ouvrir(l)}>
+                        <Pencil size={16} />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -567,11 +588,21 @@ export default function Livraisons({ donnees, setDonnees }) {
                         onChange={(e) => changerLigne(i, 'prix', e.target.value)} aria-label="Prix unitaire" />
                       <span>FCFA</span>
                     </div>
-                    <span className="num fort">{formatFCFA((parseInt(x.quantite, 10) || 0) * (parseInt(x.prix, 10) || 0))}</span>
+                    <span className="num fort">{formatFCFA(Math.max(0, (parseInt(x.quantite, 10) || 0) - (parseInt(x.retour, 10) || 0)) * (parseInt(x.prix, 10) || 0))}</span>
                     <button type="button" className="btn-icone" aria-label="Retirer la ligne" disabled={edition.lignes.length === 1}
                       onClick={() => setEdition((e) => ({ ...e, lignes: e.lignes.filter((_, j) => j !== i) }))}>
                       <Trash2 size={16} />
                     </button>
+                  </div>
+                  <div className="ligne-stock ligne-retour">
+                    <span>Retournés par le client</span>
+                    <input type="number" inputMode="numeric" min="0" step="1" placeholder="0" value={x.retour ?? ''}
+                      onChange={(e) => changerLigne(i, 'retour', e.target.value)} aria-label={`Pains retournés — ${x.nom}`} />
+                    <span className="sous-texte">
+                      {(parseInt(x.retour, 10) || 0) > 0
+                        ? `Déduits du bon : le client garde ${Math.max(0, (parseInt(x.quantite, 10) || 0) - (parseInt(x.retour, 10) || 0))} ${x.nom}. Les pains retournés comptent comme invendus.`
+                        : 'Facultatif : pains rapportés par le client, non payés.'}
+                    </span>
                   </div>
                   {edition.depuisBoutique === true && (
                     <div className="ligne-stock">
@@ -599,6 +630,19 @@ export default function Livraisons({ donnees, setDonnees }) {
               </div>
               <div><button type="button" className="btn-lien" onClick={ajouterLigne}><Plus size={14} /> Ajouter un pain</button></div>
             </div>
+
+            {edition.lignes.some((x) => aDeuxCars(donnees.produits.find((p) => p.id === x.produitId))) && (
+              <div className="champ">
+                <span>Car</span>
+                <div className="segment" role="tablist" aria-label="Car">
+                  {CARS.map((c) => (
+                    <button type="button" role="tab" key={c.id} aria-selected={edition.car === c.id}
+                      onClick={() => setEdition({ ...edition, car: c.id })}>{c.libelle}</button>
+                  ))}
+                </div>
+                <span className="sous-texte">{edition.car ? `Les pains partent avec le ${libelleCar(edition.car).toLowerCase()}.` : 'À choisir : car du matin ou car du soir ?'}</span>
+              </div>
+            )}
 
             <div className="champ">
               <span>Origine des pains</span>
@@ -693,6 +737,31 @@ export default function Livraisons({ donnees, setDonnees }) {
         )}
       </Modale>
 
+      {/* ---------- Statut d'un bon ---------- */}
+      <Modale
+        ouverte={!!aStatut}
+        titre={aStatut ? `Statut du bon ${aStatut.numero}` : ''}
+        onFermer={() => setStatutId(null)}
+        pied={<button className="btn btn-secondaire" onClick={() => setStatutId(null)}>Fermer</button>}
+      >
+        {aStatut && (
+          <div className="choix-statut">
+            <p className="aide">{aStatut.client} · {resumeLignes(aStatut)} · {formatDateFr(aStatut.date)}</p>
+            {[
+              ['livree', PackageCheck, 'Livrée', 'Les pains ont été remis au client.'],
+              ['a-livrer', Truck, 'À livrer', 'La livraison n’est pas encore faite.'],
+              ['annulee', Ban, 'Annulée', 'La livraison n’a pas eu lieu : elle ne compte plus (motif demandé).'],
+            ].map(([statut, Icone, libelle, aide]) => (
+              <button key={statut} type="button" className={`choix-statut-option${aStatut.statut === statut ? ' actif' : ''}${statut === 'annulee' ? ' danger' : ''}`}
+                aria-pressed={aStatut.statut === statut} onClick={() => changerStatut(aStatut, statut)}>
+                <Icone size={18} aria-hidden="true" />
+                <span><strong>{libelle}{aStatut.statut === statut ? ' (actuel)' : ''}</strong><small>{aide}</small></span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Modale>
+
       {/* ---------- Détail et historique ---------- */}
       <Modale
         ouverte={!!detail}
@@ -702,7 +771,10 @@ export default function Livraisons({ donnees, setDonnees }) {
         pied={detail && (
           <>
             {detail.statut === 'annulee' ? (
-              <button className="btn btn-secondaire texte-danger" onClick={() => supprimer(detail)}><Trash2 size={15} /> Supprimer</button>
+              <>
+                <button className="btn btn-secondaire texte-danger" onClick={() => supprimer(detail)}><Trash2 size={15} /> Supprimer</button>
+                <button className="btn btn-secondaire" onClick={() => setStatutId(detail.id)}><RotateCcw size={15} /> Rétablir</button>
+              </>
             ) : (
               <button className="btn btn-secondaire" onClick={() => annuler(detail)}><Ban size={15} /> Annuler la livraison</button>
             )}
@@ -727,7 +799,7 @@ export default function Livraisons({ donnees, setDonnees }) {
                   {detail.lieu && <span><MapPin size={14} /> {detail.lieu}</span>}
                   {detail.telephone && <span><Phone size={14} /> {detail.telephone}</span>}
                   {detail.livreur && <span><User size={14} /> Livreur : {detail.livreur}</span>}
-                  <span><Clock size={14} /> {formatDateLongue(detail.date)}{detail.heure ? ` à ${detail.heure}` : ''}</span>
+                  <span><Clock size={14} /> {formatDateLongue(detail.date)}{detail.heure ? ` à ${detail.heure}` : ''}{detail.car ? ` · ${libelleCar(detail.car)}` : ''}</span>
                 </div>
               </div>
               <BadgesLivraison l={detail} jour={jour} />
@@ -741,9 +813,12 @@ export default function Livraisons({ donnees, setDonnees }) {
                 {detail.lignes.map((x) => (
                   <tr key={x.produitId}>
                     <td className="nom">{x.nom}</td>
-                    <td className="num">{formatNombre(x.quantite)}</td>
+                    <td className="num">
+                      {formatNombre(qteNette(x))}
+                      {retourLigne(x) > 0 && <span className="sous-texte">{formatNombre(x.quantite)} livrés − {formatNombre(retourLigne(x))} retournés</span>}
+                    </td>
                     <td className="num">{formatFCFA(x.prix)}</td>
-                    <td className="num fort">{formatFCFA(x.quantite * x.prix)}</td>
+                    <td className="num fort">{formatFCFA(qteNette(x) * x.prix)}</td>
                   </tr>
                 ))}
               </tbody>

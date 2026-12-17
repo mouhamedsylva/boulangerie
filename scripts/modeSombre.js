@@ -1,5 +1,6 @@
 // Mode sombre : à la compilation, chaque couleur écrite en dur dans index.css et App.css
-// reçoit son équivalent sombre (même teinte, clarté inversée). Les variables (--fond, --encre…)
+// reçoit son équivalent sombre (même teinte, clarté inversée ; les gris prennent le bleu nuit
+// du thème « Night Owl »). Les variables (--fond, --encre…)
 // ont leurs valeurs sombres dans index.css ; ce module ne traite que les autres couleurs.
 // Les règles sont ajoutées à la fin du fichier, sous :where(:root[data-mode='sombre']) :
 // même spécificité que la règle d'origine, donc l'ordre des règles du site est respecté.
@@ -52,6 +53,10 @@ function lire(texte) {
 const ecrire = (rgb, alpha) =>
   alpha < 1 ? `rgba(${rgb.join(', ')}, ${+alpha.toFixed(3)})` : `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 
+// Gris (peu saturés) : ils prennent la teinte bleu nuit du thème Night Owl (#011627)
+const NUIT = versOklch([1, 22, 39]).h
+const teinte = (c, chroma) => (c.C < 0.03 ? { h: NUIT, C: chroma } : null)
+
 // sorte : 'fond' (arrière-plans), 'texte' (couleur du texte), 'bord' (bordures, ombres, traits)
 function assombrir(texte, sorte) {
   const { rgb, alpha } = lire(texte)
@@ -59,15 +64,17 @@ function assombrir(texte, sorte) {
   if (alpha < 0.3) return texte // voiles et reflets légers : inchangés
   if (sorte === 'texte') {
     if (c.L > 0.62) return texte // déjà clair (texte blanc sur fond coloré…)
-    return ecrire(versRgb({ L: Math.min(0.92, Math.max(0.74, 1.13 - c.L)), C: Math.min(c.C, 0.15), h: c.h }), alpha)
+    return ecrire(versRgb({ L: Math.min(0.92, Math.max(0.74, 1.13 - c.L)), C: Math.min(c.C, 0.15), h: c.h, ...teinte(c, 0.025) }), alpha)
   }
   if (sorte === 'bord') {
     if (c.L < 0.7) return texte
-    return ecrire(versRgb({ L: 0.3 + (1 - c.L) * 0.6, C: Math.min(c.C * 0.5, 0.05), h: c.h }), alpha)
+    return ecrire(versRgb({ L: 0.3 + (1 - c.L) * 0.6, C: Math.min(c.C * 0.5, 0.05), h: c.h, ...teinte(c, 0.045) }), alpha)
   }
-  if (c.L < 0.8) return texte // fonds foncés ou saturés (barre latérale, boutons) : inchangés
+  // Gris foncés (bouton actif du menu…) : même clarté, teinte bleu nuit
+  if (c.L < 0.4 && c.C < 0.03) return ecrire(versRgb({ L: Math.max(c.L, 0.24), C: 0.045, h: NUIT }), alpha)
+  if (c.L < 0.8) return texte // fonds foncés ou saturés (boutons) : inchangés
   if (c.L > 0.995 && c.C < 0.005 && alpha === 1) return 'var(--surface)'
-  return ecrire(versRgb({ L: 0.2 + (1 - c.L) * 1.1, C: Math.min(c.C * 0.6, 0.06), h: c.h }), alpha)
+  return ecrire(versRgb({ L: 0.2 + (1 - c.L) * 1.1, C: Math.min(c.C * 0.6, 0.06), h: c.h, ...teinte(c, 0.045) }), alpha)
 }
 
 const COULEUR = /#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d[^)]*\)/g

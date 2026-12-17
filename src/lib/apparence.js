@@ -20,7 +20,7 @@ function appliquer(choix) {
   const racine = document.documentElement
   if (mode === 'sombre') racine.dataset.mode = 'sombre'
   else delete racine.dataset.mode
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'sombre' ? '#0c0b0a' : '#94501a')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'sombre' ? '#011627' : '#94501a')
 }
 
 const abonnes = new Set()

@@ -12,7 +12,7 @@ const DONNEES_INITIALES = {
     { id: 'p3', nom: 'Pain au chocolat', prix: 250, actif: true },
     { id: 'p4', nom: 'Croissant', prix: 250, actif: true },
   ],
-  // saisies[date][produitId] = { fabrique, vendu, prixVente }
+  // saisies[date][produitId] = { fabrique, vendu, prixVente, cars? } (cars : produits à deux cars, voir lib/cars.js)
   saisies: {},
   // abonnements clients : voir lib/abonnements.js
   abonnements: [],
