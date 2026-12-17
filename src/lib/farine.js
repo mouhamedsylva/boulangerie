@@ -3,6 +3,7 @@
 //   kg           = farine utilisée par la boulangerie dans la journée
 //   kgPatisserie = farine utilisée par la pâtisserie (même stock de farine)
 //   restant      = farine restant en stock (fin de journée), commune aux deux activités
+//   kgCars       = { matin?, soir? } : farine de la boulangerie par car ; kg = leur somme
 
 import { KG_PAR_SAC, stockFarineA } from './stock'
 import { aujourdhui } from './format'
@@ -30,6 +31,31 @@ export function avecFarine(d, date, champ, valeur) {
   const autres = (d.farine || []).filter((f) => f.date !== date)
   if (suivant.kg === undefined && suivant.kgPatisserie === undefined && suivant.restant === undefined) return { ...d, farine: autres }
   return { ...d, farine: [...autres, suivant].sort((a, b) => a.date.localeCompare(b.date)) }
+}
+
+// Farine de la boulangerie par car. Ancienne saisie (kg sans détail) : comptée sur le car du matin.
+export function farineCars(f) {
+  if (f?.kgCars) return { matin: f.kgCars.matin ?? null, soir: f.kgCars.soir ?? null }
+  return { matin: f?.kg ?? null, soir: null }
+}
+
+// Farine utilisée par un car (valeur undefined = effacée) ; kg = somme des deux cars
+export function avecFarineCar(d, date, car, valeur) {
+  const actuel = (d.farine || []).find((f) => f.date === date) || {}
+  const cars = { ...farineCars(actuel), [car]: valeur ?? null }
+  const kgCars = Object.fromEntries(Object.entries(cars).filter(([, v]) => v != null))
+  const vide = Object.keys(kgCars).length === 0
+  const total = vide ? undefined : Math.round(Object.values(kgCars).reduce((t, v) => t + v, 0) * 100) / 100
+  const suite = avecFarine(d, date, 'kg', total)
+  return {
+    ...suite,
+    farine: (suite.farine || []).map((f) => {
+      if (f.date !== date) return f
+      const reste = { ...f }
+      delete reste.kgCars
+      return vide ? reste : { ...reste, kgCars }
+    }),
+  }
 }
 
 // Utilisée : somme de la période (pour l'activité de la vue, ou les deux).

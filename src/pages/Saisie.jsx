@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Copy, Lock, PackageOpen, Store, Truck, Trian
 import { PREMIER_JOUR, ajouterJours, aujourdhui, bornerJour, formatDateLongue, formatFCFA, formatNombre } from '../lib/format'
 import { ORIGINES_LIVRAISON, calculLivraisons, calculMontant, calculRestant, depuisBoutique, evenement, livraisonsParClient, livraisonsPeriode, livresParProduit, montantBoutique, resumeLignes, resumeSorties } from '../lib/livraisons'
 import VisuelProduit from '../components/VisuelProduit'
-import { avecFarine, farineDuJour, formatKg, kgActivite, libelleSacs } from '../lib/farine'
+import { avecFarine, avecFarineCar, farineCars, farineDuJour, formatKg, kgActivite, libelleSacs } from '../lib/farine'
 import { avecPatisserie, motArticle } from '../lib/activite'
 import { calculateurStock, depuisKg, matiereFarine, stockFarineA } from '../lib/stock'
 import { nouvelId } from '../lib/store'
@@ -76,16 +76,23 @@ function LigneKg({ id, titre, description, valeur, aide, onValeur, verrouille })
 // Farine du jour. Un seul stock de farine pour les deux activités :
 // chacune note les kilos qu'elle a utilisés ; le stock (poids entré une fois + achats − farine utilisée)
 // est calculé automatiquement.
-function ChampFarine({ donnees, setDonnees, date, verrouille }) {
+// vueCar : 'matin' | 'soir' (farine de la boulangerie de ce car) ou 'journee' (total, et pâtisserie)
+function ChampFarine({ donnees, setDonnees, date, verrouille, vueCar = 'journee' }) {
   const complet = donnees.complet || donnees
   const jour = farineDuJour(complet, date)
   const enregistrer = (champ) => (v) => setDonnees((d) => avecFarine(d, date, champ, v))
   const [saisieStock, setSaisieStock] = useState(false)
   const deux = avecPatisserie(complet)
   const vue = donnees.activite || 'tout'
+  const parCar = vueCar !== 'journee'
+  const cars = farineCars(jour)
+  // Journée : farine de la boulangerie détaillée par car = total en lecture seule
+  const totalCars = !parCar && !!jour.kgCars
   const lignes = [
-    vue !== 'patisserie' && { champ: 'kg', id: 'farine-jour', titre: deux ? 'Farine utilisée — boulangerie' : 'Farine utilisée', description: deux ? 'Kilos pris dans le stock de farine pour le pain' : 'Kilos de farine utilisés dans la journée' },
-    deux && vue !== 'boulangerie' && { champ: 'kgPatisserie', id: 'farine-patisserie', titre: 'Farine utilisée — pâtisserie', description: 'Kilos pris dans le même stock de farine' },
+    vue !== 'patisserie' && (parCar
+      ? { champ: 'kg', car: vueCar, id: `farine-${vueCar}`, titre: `Farine utilisée — ${libelleCar(vueCar).toLowerCase()}`, description: deux ? 'Kilos pris dans le stock de farine pour le pain de ce car' : 'Kilos de farine utilisés pour ce car', valeur: cars[vueCar] }
+      : { champ: 'kg', id: 'farine-jour', titre: deux ? 'Farine utilisée — boulangerie' : 'Farine utilisée', description: totalCars ? `Car du matin ${formatKg(cars.matin || 0)} kg + car du soir ${formatKg(cars.soir || 0)} kg (à modifier dans chaque car)` : deux ? 'Kilos pris dans le stock de farine pour le pain' : 'Kilos de farine utilisés dans la journée', lectureSeule: totalCars }),
+    deux && vue !== 'boulangerie' && !parCar && { champ: 'kgPatisserie', id: 'farine-patisserie', titre: 'Farine utilisée — pâtisserie', description: 'Kilos pris dans le même stock de farine' },
   ].filter(Boolean)
   // Stock calculé : la veille au soir, puis après la farine utilisée ce jour
   const calc = calculateurStock(complet)
@@ -108,18 +115,24 @@ function ChampFarine({ donnees, setDonnees, date, verrouille }) {
     <section className="carte champ-farine">
       <span className="kpi-icone"><Wheat size={18} /></span>
       <div className="champ-farine-lignes">
-        {lignes.map((l) => (
-          <LigneKg
-            key={l.champ}
-            id={l.id}
-            titre={l.titre}
-            description={l.description}
-            valeur={jour[l.champ]}
-            aide={jour[l.champ] != null ? libelleSacs(jour[l.champ]) : 'Non saisie'}
-            onValeur={enregistrer(l.champ)}
-            verrouille={verrouille}
-          />
-        ))}
+        {lignes.map((l) => {
+          const valeur = l.car ? l.valeur : jour[l.champ]
+          return (
+            <LigneKg
+              key={`${l.champ}-${l.car || 'jour'}-${l.lectureSeule ? 'total' : ''}`}
+              id={l.id}
+              titre={l.titre}
+              description={l.description}
+              valeur={valeur}
+              aide={valeur != null ? libelleSacs(valeur) : 'Non saisie'}
+              onValeur={l.car ? (v) => setDonnees((d) => avecFarineCar(d, date, l.car, v)) : enregistrer(l.champ)}
+              verrouille={verrouille || l.lectureSeule}
+            />
+          )
+        })}
+        {parCar && vue !== 'patisserie' && (
+          <p className="discret champ-farine-total">Farine de la journée (boulangerie) : {jour.kg != null ? `${formatKg(jour.kg)} kg` : 'non saisie'}{deux && vue !== 'boulangerie' ? ' · la farine de la pâtisserie se saisit dans « Journée »' : ''}</p>
+        )}
         <div className="ligne-farine ligne-farine-stock">
           <span className="libelle-stock">
             <strong>Farine en stock</strong>
@@ -513,7 +526,20 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
 
       <JournalJour donnees={donnees} date={date} />
 
-      <ChampFarine key={date} donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />
+      {produits.length > 0 && (
+        <section className="carte selecteur-car">
+          <div className="segment" role="tablist" aria-label="Car affiché">
+            {VUES_CAR.map((v) => (
+              <button type="button" role="tab" key={v.id} aria-selected={vueCar === v.id} onClick={() => setVueCar(v.id)}>{v.libelle}</button>
+            ))}
+          </div>
+          <span className="aide">{vueCar === 'journee'
+            ? 'Toute la journée : tous les produits, la farine et les totaux (car du matin + car du soir).'
+            : `Farine utilisée, production et ventes du ${libelleCar(vueCar).toLowerCase()}.`}</span>
+        </section>
+      )}
+
+      <ChampFarine key={date} donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} vueCar={vueCar} />
 
       {donnees.activite !== 'patisserie' && <ChampRepas donnees={donnees} setDonnees={setDonnees} date={date} verrouille={verrouille} />}
 
@@ -542,19 +568,6 @@ export default function Saisie({ donnees, setDonnees, allerA }) {
             </button>
           )}
         </div>
-
-        {produits.length > 0 && (
-          <div className="selecteur-car">
-            <div className="segment" role="tablist" aria-label="Car affiché">
-              {VUES_CAR.map((v) => (
-                <button type="button" role="tab" key={v.id} aria-selected={vueCar === v.id} onClick={() => setVueCar(v.id)}>{v.libelle}</button>
-              ))}
-            </div>
-            <span className="aide">{vueCar === 'journee'
-              ? 'Tous les produits et le total de la journée (car du matin + car du soir).'
-              : `Production et ventes du ${libelleCar(vueCar).toLowerCase()}.`}</span>
-          </div>
-        )}
 
         {produits.length === 0 ? (
           <Vide

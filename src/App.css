@@ -1574,8 +1574,9 @@ button.photo-absente { cursor: pointer; }
 .choix-statut-option small { color: var(--discret); font-size: .8rem; }
 
 /* Saisie : car du matin, car du soir ou journée */
-.selecteur-car { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: 0 1.35rem 1rem; }
-.choix-deux-cars { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: 0 1.25rem 1rem; font-size: .85rem; color: var(--texte); }
+.selecteur-car { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1.1rem; }
+.champ-farine-total { margin: 0; font-size: .82rem; }
+.choix-deux-cars { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .9rem 1.35rem 1rem; font-size: .85rem; color: var(--texte); }
 .choix-deux-cars > span { font-weight: 600; }
 .aide-cars { padding: .75rem 1.35rem 1rem; }
 .tableau-saisie .total-cars { font-weight: 700; color: var(--encre); }
